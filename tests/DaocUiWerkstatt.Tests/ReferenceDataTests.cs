@@ -21,7 +21,7 @@ public class ReferenceDataTests
     public void KnownSampleValues_ArePresent()
     {
         var rd = ReferenceData.Default;
-        // Stichproben aus dem DAoCEd-Datensatz
+        // spot checks from the DAoCEd data set
         Assert.True(rd.Max.ContainsKey("group_health0"));
         Assert.Equal("100", rd.Max["group_health0"]);
         Assert.True(rd.Colors.ContainsKey("index_color_1"));

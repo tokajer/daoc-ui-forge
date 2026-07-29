@@ -3,15 +3,15 @@ using SkiaSharp;
 namespace DaocUiWerkstatt.Core.Formats;
 
 /// <summary>
-/// Dekodiert TGA-Texturen: Typ 2 (unkomprimiert) und Typ 10 (RLE),
-/// jeweils 24 oder 32 Bit. Portiert aus <c>decodeTGA</c> der
-/// HTML-Fassung. Browser können TGA nicht nativ, .NET auch nicht —
-/// daher eigener Dekoder (reine Byte-Arithmetik).
+/// Decodes TGA textures: type 2 (uncompressed) and type 10 (RLE), 24 or 32 bit
+/// each. Ported from <c>decodeTGA</c> of the HTML original. Browsers cannot
+/// read TGA natively, and neither can .NET — hence a decoder of our own (plain
+/// byte arithmetic).
 ///
-/// Eigenheiten, die erhalten bleiben müssen:
-/// - Pixel liegen als BGR(A) vor und werden nach RGBA umsortiert.
-/// - Bit 5 des Deskriptorbytes (0x20) bestimmt den Ursprung:
-///   gesetzt = oben-links, sonst unten-links → senkrecht spiegeln.
+/// Quirks that have to be preserved:
+/// - Pixels arrive as BGR(A) and are reordered to RGBA.
+/// - Bit 5 of the descriptor byte (0x20) decides the origin: set means
+///   top-left, otherwise bottom-left → flip vertically.
 /// </summary>
 public static class TgaDecoder
 {
@@ -32,7 +32,7 @@ public static class TgaDecoder
         int bytes = bpp >> 3;
         if (bytes < 3) return null;
 
-        // Farbtabellenlänge überspringen, falls vorhanden.
+        // Skip the colour map length, if there is one.
         int cmLen = cmType != 0 ? (d[5] | (d[6] << 8)) : 0;
         int cmEntryBytes = cmType != 0 ? (d[7] >> 3) : 0;
         int p = 18 + idlen + cmLen * cmEntryBytes;

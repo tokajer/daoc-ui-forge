@@ -6,73 +6,71 @@ using static DaocUiWerkstatt.Core.Render.RenderMath;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Zeichnet ein einzelnes Element eines Fensters. Portiert aus
-/// <c>renderEl</c> der HTML-Fassung (Zeile 1272–1986).
+/// Draws a single element of a window. Ported from <c>renderEl</c> of the
+/// HTML original (lines 1272–1986).
 ///
-/// <para><b>Warum aufgezeichnet und nicht direkt gezeichnet.</b>
-/// Das Original baut einen losgelösten <c>&lt;div&gt;</c>, zeichnet darin
-/// in lokalen Koordinaten und setzt <c>left</c>/<c>top</c> ERST DANACH
-/// (Zeile 1956). Das ist kein Zufall: Die randbezogene Ausrichtung
-/// (<c>OffsetRight</c>, <c>OffsetBottom</c>, Zentrieren) braucht die
-/// endgültige Breite und Höhe, und die stammt bei den meisten Elementtypen
-/// erst aus der Vorlage. Ein <c>SKCanvas</c> will die Verschiebung aber vor
-/// dem Zeichnen wissen. Deshalb wird der Inhalt in eine
-/// <see cref="SKPicture"/> aufgezeichnet und anschließend verschoben und
-/// beschnitten abgespielt — das genaue Gegenstück zum losgelösten
-/// DOM-Knoten. So bleibt die Reihenfolge des Originals erhalten, statt die
-/// Größenermittlung vom Zeichnen zu trennen und dabei auseinanderzulaufen.</para>
+/// <para><b>Why this records instead of drawing straight away.</b> The
+/// original builds a detached <c>&lt;div&gt;</c>, draws into it in local
+/// coordinates and sets <c>left</c>/<c>top</c> ONLY AFTERWARDS (line 1956).
+/// That is no accident: edge-relative alignment (<c>OffsetRight</c>,
+/// <c>OffsetBottom</c>, centring) needs the final width and height, and for
+/// most element types those only come out of the template. An
+/// <c>SKCanvas</c>, however, wants to know the offset before drawing. So the
+/// content is recorded into an <see cref="SKPicture"/> and then replayed
+/// shifted and clipped — the exact counterpart of the detached DOM node. That
+/// keeps the order of the original instead of separating size measurement
+/// from drawing and letting the two drift apart.</para>
 ///
-/// <para><b>Synchron.</b> Im Original war das <c>async</c> und brauchte
-/// einen <c>renderSeq</c>-Abbruchzähler. Hier lädt der
-/// <see cref="TextureCache"/> beim ersten Zugriff und behält das Ergebnis,
-/// darum entfällt die Nebenläufigkeit (SKILL §5).</para>
+/// <para><b>Synchronous.</b> This was <c>async</c> in the original and needed
+/// a <c>renderSeq</c> cancellation counter. Here the
+/// <see cref="TextureCache"/> loads on first access and keeps the result, so
+/// the concurrency goes away (SKILL §5).</para>
 /// </summary>
 public static partial class ElementRenderer
 {
     /// <summary>
-    /// Aufzeichnungsfläche. Großzügig, weil die endgültige Größe des
-    /// Elements zu diesem Zeitpunkt noch nicht feststeht; beim Abspielen
-    /// wird ohnehin auf die Elementfläche beschnitten.
+    /// Recording area. Generous, because the final size of the element is not
+    /// yet known at this point; the replay clips to the element box anyway.
     /// </summary>
     private static readonly SKRect RecordArea = new(-4096, -4096, 8192, 8192);
 
-    /// <summary>Standardfarbe für Beschriftungen auf Knöpfen (<c>#f0e6d0</c>).</summary>
+    /// <summary>Default colour for labels on buttons (<c>#f0e6d0</c>).</summary>
     private static readonly SKColor LabelOnButton = new(0xF0, 0xE6, 0xD0);
 
-    /// <summary>Standardfarbe für freistehende Textfelder (<c>#e8dcc0</c>).</summary>
+    /// <summary>Default colour for free-standing text fields (<c>#e8dcc0</c>).</summary>
     private static readonly SKColor LabelStandalone = new(0xE8, 0xDC, 0xC0);
 
-    /// <summary>Gedämpfte Textfarbe für Listen und Textbereiche (<c>#c8bfa8</c>).</summary>
+    /// <summary>Muted text colour for lists and text areas (<c>#c8bfa8</c>).</summary>
     private static readonly SKColor TextMuted = new(0xC8, 0xBF, 0xA8);
 
     /// <summary>
-    /// Ein Element auf die Fläche zeichnen.
+    /// Draw one element onto the surface.
     /// </summary>
-    /// <param name="canvas">Zielfläche des Fensters.</param>
-    /// <param name="ctx">Paket, Texturen, Schriften, Schalter.</param>
-    /// <param name="def">Der XML-Knoten des Elements.</param>
-    /// <param name="winW">Fensterbreite (für Ausrichtung und Wachstum).</param>
-    /// <param name="winH">Fensterhöhe.</param>
+    /// <param name="canvas">Target surface of the window.</param>
+    /// <param name="ctx">Package, textures, fonts, switches.</param>
+    /// <param name="def">The XML node of the element.</param>
+    /// <param name="winW">Window width (for alignment and growing).</param>
+    /// <param name="winH">Window height.</param>
     /// <returns>
-    /// Das gezeichnete Element samt Lage — Grundlage für Mausauswahl,
-    /// Elementbaum und Prüfbericht. <c>null</c> bei unbekanntem Typ
-    /// (im Original <c>default: return null</c>).
+    /// The drawn element together with its place — the basis for mouse
+    /// picking, the element tree and the inspection report. <c>null</c> for an
+    /// unknown type (<c>default: return null</c> in the original).
     /// </returns>
     public static RenderedElement? Render(SKCanvas canvas, RenderContext ctx,
         XElement def, double winW, double winH)
     {
         var s = new ElState(ctx, def, winW, winH);
 
-        // --- Vorspann (Original 1273–1306) ---------------------------
+        // --- Preamble (original 1273–1306) ---------------------------
         var pos = Pt(def, "Position") ?? new SKPoint(0, 0);
         s.W = Num(Xml.Tx(def, "Width"));
         s.H = Num(Xml.Tx(def, "Height"));
 
-        // Manche Def-Typen benennen ihre Vorlage anders.
+        // Some Def types name their template differently.
         s.TplName = First(def, "TemplateName", "Templatename",
             "HRButtonTemplateName", "ImageAreaTemplateName", "IconTemplateName");
 
-        // Verweist das Element auf eine Vorlage, die es im Paket nicht gibt?
+        // Does the element point at a template the package does not have?
         string? missingTpl = null;
         if (s.TplName.Length > 0 && s.TplName != "none" && FindAny(ctx, s.TplName) is null)
         {
@@ -83,10 +81,10 @@ public static partial class ElementRenderer
         s.Align = Xml.Sub(def, "Alignment");
         double left = pos.X, top = pos.Y;
 
-        // GrowWidth/GrowHeight: Das Element füllt das Fenster und wächst mit.
-        // WICHTIG (SKILL §4): Gemessen wird ab dem Startpunkt des Elements.
-        // Würde stattdessen die laufende Inhaltsgröße einbezogen, schaukelt
-        // sich die Fenstergröße bei jedem Durchgang weiter hoch.
+        // GrowWidth/GrowHeight: the element fills the window and grows with
+        // it. IMPORTANT (SKILL §4): measured from the element's starting
+        // point. Taking the running content size into account instead would
+        // ratchet the window size up on every pass.
         if (s.Align is not null)
         {
             if (Flag(s.Align, "GrowWidth"))
@@ -95,35 +93,35 @@ public static partial class ElementRenderer
                 s.H = Math.Max(s.H, (ctx.GrowH != 0 ? ctx.GrowH : winH) - pos.Y);
         }
 
-        // Anzeigetexte OHNE Trimmen lesen: führende Leerzeichen sind in
-        // DAoC-Paketen Ausrichtung, kein Zufall (siehe Xml.TxDisplay).
+        // Read display text WITHOUT trimming: in DAoC packages leading
+        // spaces are alignment, not an accident (see Xml.TxDisplay).
         s.Text = FirstDisplay(def, "Data", "Label", "Text");
         s.FontName = First(def, "FontName", "Font");
 
-        // --- Inhalt aufzeichnen (Original 1308–1934) -----------------
+        // --- Record the content (original 1308–1934) -----------------
         var recorder = new SKPictureRecorder();
         var rec = recorder.BeginRecording(RecordArea);
         bool known = Dispatch(rec, s);
         using var picture = recorder.EndRecording();
         recorder.Dispose();
 
-        if (!known) return null;   // Original: default: return null
+        if (!known) return null;   // original: default: return null
 
-        // --- Randbezogene Ausrichtung (Original 1936–1959) -----------
-        // Jetzt stehen W/H fest.
+        // --- Edge-relative alignment (original 1936–1959) ------------
+        // W/H are settled now.
         if (s.Align is not null)
         {
-            /* OffsetRight/OffsetBottom legen fest, an welchem Rand ein
-               Element beim Vergrößern des Fensters „klebt".
+            /* OffsetRight/OffsetBottom decide which edge an element sticks
+               to when the window is enlarged.
 
-               Senkrecht: <OffsetBottom> misst IMMER vom unteren Rand —
-               auch zusammen mit TopLeft. In custom3 bildet die betroffene
-               Gruppe (Balken, Prozentwert, Realm-Rank/Level/Rp,
-               Trennlinie) so eine zusammenhängende Fußzeile.
+               Vertically, <OffsetBottom> ALWAYS measures from the bottom
+               edge — together with TopLeft as well. In custom3 the group
+               concerned (bar, percentage, realm rank/level/rp, separator)
+               forms a coherent footer that way.
 
-               Waagerecht gilt das bewusst NICHT: Knopfreihen wie in
-               stats_index_window tragen TopLeft+OffsetRight und würden
-               sich sonst in der Reihenfolge umkehren. (SKILL §4) */
+               Horizontally this deliberately does NOT hold: button rows such
+               as the one in stats_index_window carry TopLeft+OffsetRight and
+               would otherwise come out in reverse order. (SKILL §4) */
             bool anchored = Flag(s.Align, "TopLeft");
             if (!anchored && (Flag(s.Align, "Right") || Flag(s.Align, "EndAligned")
                               || Flag(s.Align, "OffsetRight")))
@@ -144,28 +142,28 @@ public static partial class ElementRenderer
 
         float bx = (float)JsRound(left), by = (float)JsRound(top);
 
-        // Ohne <Width>/<Height> war der Kasten im Original inhaltsgroß.
-        // Für die Trefferfläche zählt daher die gemessene Ausdehnung — ohne
-        // sie wäre ein Textfeld ohne <Width> null Pixel breit und nicht
-        // anklickbar.
+        // Without <Width>/<Height> the box was content-sized in the
+        // original. So the measured extent counts for the hit area — without
+        // it a text field lacking <Width> would be zero pixels wide and not
+        // clickable.
         float visW = s.W != 0 ? (float)JsRound(s.W) : s.ContentW;
         float visH = s.H != 0 ? (float)JsRound(s.H) : s.ContentH;
         var bounds = new SKRect(bx, by, bx + visW, by + visH);
 
-        /* --- Prüfbericht: Textur deklariert, aber nicht im Paket ------
-           Die Vorlage ist da, es wurde aber keine Texturfläche gezeichnet.
-           Ohne Markierung bliebe ein leerer Rahmen stehen, der wie ein
-           echtes Bedienelement aussieht (Original 1965–1984).
+        /* --- Report: texture declared, but not in the package ---------
+           The template is there, yet no texture area was drawn. Without a
+           marker an empty frame would sit there looking like a real control
+           (original 1965–1984).
 
-           ABWEICHUNG VOM ORIGINAL (bewusst): Dort hängt die Bedingung an
-           `el.childElementCount`. Die Zeichenfunktionen geben aber immer
-           einen Host-<div> zurück, der bedingungslos angehängt wird — bei
-           einfachen Bild- und Knopfelementen ist die Zahl also nie 0, und
-           die Markierung greift genau da nicht, wo ihr eigener Kommentar
-           sie vorsieht. Nur die Zweige, in denen der Autor zusätzlich
-           `if(...childElementCount)` geschrieben hat, markieren überhaupt.
-           Hier zählt stattdessen, ob Texturpixel gezeichnet wurden und ob
-           der Zweig schon selbst einen Ersatz gezeigt hat. */
+           DELIBERATE DEVIATION FROM THE ORIGINAL: there the condition hangs
+           off `el.childElementCount`. But the drawing functions always return
+           a host <div> that the caller appends unconditionally — for plain
+           image and button elements the count is therefore never 0, and the
+           marker fails to fire in exactly the place its own comment intends.
+           Only the branches where the author additionally wrote
+           `if(...childElementCount)` mark anything at all. What counts here
+           instead is whether texture pixels were drawn and whether the branch
+           already showed a substitute of its own. */
         var noTex = missingTpl is null && !s.Drew && !s.ShowedSubstitute
             ? TexturesOutsidePackage(ctx, def, s.TplName)
             : Array.Empty<string>();
@@ -180,16 +178,16 @@ public static partial class ElementRenderer
         };
         result.Bounds = bounds;
 
-        if (s.Hidden) return result;   // display:none — Lage gilt, Inhalt nicht
+        if (s.Hidden) return result;   // display:none — the box counts, the content does not
 
-        // --- Abspielen ------------------------------------------------
+        // --- Replay ---------------------------------------------------
         canvas.Save();
-        // .el { overflow:hidden } — aber NUR auf den Achsen, deren Größe
-        // wirklich deklariert ist. Ohne <Width> war der Kasten im Original
-        // inhaltsbreit und hat nichts abgeschnitten; würde hier auf 0
-        // beschnitten, verschwände der Inhalt vollständig.
-        // CheckBoxDef schaltet den Beschnitt ganz ab (overflow:visible),
-        // weil seine Beschriftung neben dem Kästchen steht.
+        // .el { overflow:hidden } — but ONLY on the axes whose size is
+        // actually declared. Without <Width> the box was content-wide in the
+        // original and clipped nothing; clipping to 0 here would make the
+        // content vanish entirely.
+        // CheckBoxDef turns clipping off completely (overflow:visible),
+        // because its label sits beside the box.
         if (s.ClipContent)
             canvas.ClipRect(new SKRect(bx, by,
                 s.W != 0 ? bx + (float)JsRound(s.W) : RecordArea.Right,
@@ -198,7 +196,7 @@ public static partial class ElementRenderer
         canvas.DrawPicture(picture);
         canvas.Restore();
 
-        // Marker zuletzt, damit sie über dem Inhalt liegen.
+        // Markers last, so they end up above the content.
         if (ctx.Options.MarkMissing && missingTpl is not null)
             Placeholders.MissingTemplate(canvas, bounds);
         else if (noTex.Count > 0)
@@ -208,8 +206,8 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Typverzweigung. Gibt false zurück, wenn der Typ unbekannt ist —
-    /// im Original der Zweig <c>default: return null</c>.
+    /// Type dispatch. Returns false when the type is unknown — the
+    /// <c>default: return null</c> branch of the original.
     /// </summary>
     private static bool Dispatch(SKCanvas c, ElState s)
     {
@@ -260,9 +258,9 @@ public static partial class ElementRenderer
         }
     }
 
-    // --- gemeinsame Helfer -------------------------------------------
+    // --- shared helpers ----------------------------------------------
 
-    /// <summary>Erster nichtleerer Textwert aus mehreren Schreibweisen.</summary>
+    /// <summary>First non-empty text value out of several spellings.</summary>
     private static string First(XElement? node, params string[] tags)
     {
         foreach (var t in tags)
@@ -274,9 +272,8 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Wie <see cref="First"/>, aber für Anzeigetexte: erhält führende
-    /// Leerzeichen, die als Ausrichtung gemeint sind
-    /// (siehe <see cref="Xml.TxDisplay"/>).
+    /// Like <see cref="First"/>, but for display text: keeps leading spaces
+    /// that are meant as alignment (see <see cref="Xml.TxDisplay"/>).
     /// </summary>
     private static string FirstDisplay(XElement? node, params string[] tags)
     {
@@ -288,13 +285,13 @@ public static partial class ElementRenderer
         return "";
     }
 
-    /// <summary>Ein Ja/Nein-Feld im DAoC-Sinn: genau der Text „true".</summary>
+    /// <summary>A yes/no field in the DAoC sense: exactly the text "true".</summary>
     private static bool Flag(XElement? node, string tag) => Xml.Tx(node, tag) == "true";
 
     /// <summary>
-    /// Zahl, bei der 0 als „nicht gesetzt" gilt. Bildet das JS-Muster
-    /// <c>num(tx(x,'Height'),16)||16</c> nach: ein fehlender Wert UND eine
-    /// ausdrückliche 0 führen beide zum Rückfall.
+    /// A number where 0 counts as "not set". Mirrors the JS pattern
+    /// <c>num(tx(x,'Height'),16)||16</c>: a missing value AND an explicit 0
+    /// both fall back.
     /// </summary>
     private static double NumNz(string? s, double fallback)
     {
@@ -303,8 +300,8 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Erster Wert ungleich 0. Bildet die JS-Kette <c>a||b||c</c> auf
-    /// Zahlenwerten nach, bei der 0 als „nicht gesetzt" gilt.
+    /// First value that is not 0. Mirrors the JS chain <c>a||b||c</c> on
+    /// numbers, where 0 counts as "not set".
     /// </summary>
     private static double FirstNonZero(params double[] values)
     {
@@ -313,16 +310,16 @@ public static partial class ElementRenderer
         return 0;
     }
 
-    /// <summary>Vorlage ohne Typvorgabe suchen (im Original <c>findTpl(name)</c>).</summary>
+    /// <summary>Find a template without a type hint (<c>findTpl(name)</c> in the original).</summary>
     private static XElement? FindAny(RenderContext ctx, string? name) =>
         Ingest.PackageLoader.FindTemplate(ctx.Package, name);
 
     /// <summary>
-    /// Wert- und Maximumtabellen nachschlagen: erst die genaue
-    /// Schreibweise, dann klein geschrieben — genau wie
-    /// <c>A.s[ad]!==undefined?A.s[ad]:A.s[adl]</c> im Original. Absichtlich
-    /// KEINE weitergehende Suche: der Zweig „kein Wert gefunden" ist im
-    /// Original ein echter Fall mit eigener Behandlung.
+    /// Look up the value and maximum tables: exact spelling first, then
+    /// lower-cased — exactly like
+    /// <c>A.s[ad]!==undefined?A.s[ad]:A.s[adl]</c> in the original.
+    /// Deliberately NO wider search: "no value found" is a real branch with
+    /// its own handling in the original.
     /// </summary>
     private static string? RefValue(IReadOnlyDictionary<string, string> table, string key)
     {
@@ -331,8 +328,8 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Farbtabelle nachschlagen. Hier sucht das Original ausdrücklich
-    /// unabhängig von der Groß-/Kleinschreibung (Zeile 1593).
+    /// Look up the colour table. Here the original explicitly searches
+    /// case-insensitively (line 1593).
     /// </summary>
     private static string? RefColor(IReadOnlyDictionary<string, string> table, string key)
     {
@@ -344,8 +341,8 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Füllgrad aus den Referenzwerten: Wert/Maximum, sonst ein Wert, der
-    /// als Prozentangabe taugt. <c>null</c>, wenn beides fehlschlägt.
+    /// Fill level from the reference values: value/maximum, otherwise a value
+    /// that works as a percentage. <c>null</c> when both fail.
     /// </summary>
     private static double? RefFraction(RenderContext ctx, string adapter, out double raw)
     {
@@ -361,10 +358,10 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Texturen, die eine vorhandene Vorlage deklariert, die aber nicht im
-    /// Paket liegen. Der übliche Fall ist ein Verweis in den Spielordner
-    /// (<c>atlantis/emoticons.tga</c>) — das ist KEIN Paketfehler und wird
-    /// im Prüfbericht getrennt ausgewiesen (SKILL §4).
+    /// Textures that an existing template declares but that are not in the
+    /// package. The usual case is a reference into the game folder
+    /// (<c>atlantis/emoticons.tga</c>) — that is NOT a package error and is
+    /// reported separately (SKILL §4).
     /// </summary>
     private static IReadOnlyList<string> TexturesOutsidePackage(
         RenderContext ctx, XElement def, string tplName)
@@ -392,9 +389,9 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Laufender Zustand eines Elements. Im Original waren das lokale
-    /// Variablen von <c>renderEl</c>; die Fallzweige verändern sie, darum
-    /// eine Klasse statt eines Wertetyps.
+    /// Running state of one element. These were local variables of
+    /// <c>renderEl</c> in the original; the case branches mutate them, hence
+    /// a class rather than a value type.
     /// </summary>
     private sealed class ElState
     {
@@ -418,54 +415,54 @@ public static partial class ElementRenderer
         public string Text { get; set; } = "";
         public string FontName { get; set; } = "";
 
-        /// <summary>Breite/Höhe — die Fallzweige verfeinern sie aus der Vorlage.</summary>
+        /// <summary>Width/height — the case branches refine them from the template.</summary>
         public double W { get; set; }
 
         public double H { get; set; }
 
-        /// <summary>Wurde tatsächlich etwas gezeichnet? Steuert die Behelfsdarstellung.</summary>
+        /// <summary>Was anything actually drawn? Governs the stand-in shapes.</summary>
         public bool Drew { get; set; }
 
         /// <summary>
-        /// Gemessene Inhaltsbreite, wenn kein &lt;Width&gt; gesetzt ist.
-        /// Im Original bestimmte dort der Inhalt die Kastenbreite
-        /// (CSS shrink-to-fit, weil <c>el.style.width</c> nur bei
-        /// <c>if(w)</c> gesetzt wurde). Fließt NICHT in die Ausrichtung ein —
-        /// die rechnet weiter mit <see cref="W"/> = 0, sonst verschieben sich
-        /// rechts verankerte Elemente. Nur für Beschnitt und Trefferfläche.
+        /// Measured content width when no &lt;Width&gt; is set. In the
+        /// original the content determined the box width there (CSS
+        /// shrink-to-fit, because <c>el.style.width</c> was only set under
+        /// <c>if(w)</c>). This does NOT feed into alignment — that keeps
+        /// computing with <see cref="W"/> = 0, otherwise right-anchored
+        /// elements shift. For clipping and the hit area only.
         /// </summary>
         public float ContentW { get; set; }
 
         public float ContentH { get; set; }
 
         /// <summary>
-        /// Der Zweig hat bereits einen eigenen Ersatz gezeigt (Streifen­muster,
-        /// Behelfsfläche, Verlauf). Dann bleibt die allgemeine
-        /// „Textur fehlt"-Markierung weg — sonst lägen zwei Marker
-        /// übereinander.
+        /// The branch already showed a substitute of its own (stripes, a
+        /// stand-in area, a gradient). The general "texture missing" marker
+        /// then stays away — otherwise two markers would sit on top of each
+        /// other.
         /// </summary>
         public bool ShowedSubstitute { get; set; }
 
-        /// <summary>display:none — nur bei Wirkungssymbolen ohne passenden Zustand.</summary>
+        /// <summary>display:none — only for effect icons without a matching state.</summary>
         public bool Hidden { get; set; }
 
-        /// <summary>overflow:hidden (Regelfall). CheckBoxDef schaltet es ab.</summary>
+        /// <summary>overflow:hidden (the rule). CheckBoxDef turns it off.</summary>
         public bool ClipContent { get; set; } = true;
 
-        // --- Bequemlichkeit ------------------------------------------
+        // --- convenience ---------------------------------------------
         public TextureCache Tex => Ctx.Textures;
         public FontProvider Fonts => Ctx.Fonts;
         public RenderOptions Opt => Ctx.Options;
 
-        /// <summary>Vorlage des Elements suchen, bevorzugt in den erwarteten Typen.</summary>
+        /// <summary>Find the element's template, preferring the expected types.</summary>
         public XElement? Tpl(params string[] preferredTags) =>
             Ingest.PackageLoader.FindTemplate(Ctx.Package, TplName, preferredTags);
 
-        /// <summary>Beliebige Vorlage nach Namen suchen.</summary>
+        /// <summary>Find any template by name.</summary>
         public XElement? Find(string? name, params string[] preferredTags) =>
             Ingest.PackageLoader.FindTemplate(Ctx.Package, name, preferredTags);
 
-        /// <summary>Die Elementfläche in lokalen Koordinaten.</summary>
+        /// <summary>The element box in local coordinates.</summary>
         public SKRect Box => new(0, 0, (float)W, (float)H);
     }
 }

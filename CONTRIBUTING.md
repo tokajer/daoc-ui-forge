@@ -1,6 +1,6 @@
-# Mitwirken
+# Contributing
 
-## Erste Schritte
+## First steps
 
 ```bash
 dotnet restore
@@ -9,29 +9,35 @@ dotnet test
 dotnet run --project src/DaocUiWerkstatt.App
 ```
 
-## Wichtigste Regel
+## The most important rule
 
-Vor Arbeiten an Ingest, Rendering, Dekodern oder Geometrie **den Skill
-lesen**: `.claude/skills/daoc-format/SKILL.md`. Er enthält Ziel, Quelle
-und die nicht offensichtlichen Format-Eigenheiten des DAoC-UI-Formats,
-die schon einmal teuer wiederentdeckt wurden.
+Before working on ingest, rendering, decoders or geometry, **read the skill**:
+`.claude/skills/daoc-format/SKILL.md`. It holds the goal, the source and the
+non-obvious quirks of the DAoC UI format that have already been rediscovered the
+expensive way once.
 
-Die maßgebliche Referenz für jedes Verhalten ist die ursprüngliche
-HTML-Fassung `daoc-ui-editor.html`. Im Zweifel dort nachsehen, nicht aus
-dem Gedächtnis rekonstruieren.
+The authoritative reference for every behaviour is the original HTML version,
+`daoc-ui-editor.html`. When in doubt, look there rather than reconstructing from
+memory.
 
-## Grundsätze
+## Principles
 
-- `DaocUiWerkstatt.Core` referenziert **keine** UI-Bibliothek. Diese
-  Trennung hält die Formatlogik headless testbar.
-- Jede portierte Einheit bekommt einen Test, der ihren Kernfall
-  festnagelt — bevor sie als fertig gilt.
-- Textblöcke nie über Zeichenpositionen ersetzen, immer über eindeutige
-  Suchmuster (Lehre aus dem Original).
-- Echte UI-Pakete nicht einchecken (fremdes Urheberrecht). Lokale
-  Testpakete in `testpackages/` (steht in `.gitignore`).
+- `DaocUiWerkstatt.Core` references **no** UI library. That separation keeps the
+  format logic testable headless.
+- Every ported unit gets a test that pins down its core case — before it counts
+  as done.
+- Never replace blocks of text by character position, always by a unique search
+  pattern (a lesson from the original).
+- Do not check real UI packages in (someone else's copyright). Keep local test
+  packages in `testpackages/` (which is in `.gitignore`).
 
-## Stil
+## Language
 
-`.editorconfig` wird angewandt: 4 Leerzeichen in C#, 2 in XML/JSON/YAML,
-dateiweite Namespaces, System-Usings zuerst.
+Code, comments and documentation are **English**. The interface is English as
+well; German is planned as a second, selectable language, which is why
+user-visible strings should stay easy to collect in one place.
+
+## Style
+
+`.editorconfig` applies: 4 spaces in C#, 2 in XML/JSON/YAML, file-scoped
+namespaces, System usings first.

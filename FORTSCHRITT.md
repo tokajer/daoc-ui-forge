@@ -1,39 +1,38 @@
-# FORTSCHRITT — laufendes Sitzungsprotokoll
+# PROGRESS — the running session log
 
-> **Zweck.** Diese Datei ist das Gedächtnis über Sitzungen hinweg. Geht
-> ein Chat oder eine Coding-Session verloren, lässt sich hier ablesen, wo
-> genau weiterzumachen ist. Sie wird **am Ende jeder Sitzung
-> aktualisiert** (siehe `.claude/skills/daoc-format/SKILL.md` §8).
+> **Purpose.** This file is the memory across sessions. Should a chat or a coding
+> session get lost, it says exactly where to carry on. It is **updated at the end
+> of every session** (see `.claude/skills/daoc-format/SKILL.md` §8).
 >
-> Beim Wiedereinstieg zuerst diese Datei lesen, dann den Skill.
+> When picking the work back up, read this file first, then the skill.
 
 ---
 
-## Momentaner Stand
+## Where things stand
 
-**Datum der letzten Aktualisierung:** 2026-07-29
-**Aktuelle Phase:** **Die Zeichenschicht ist vollständig.** `WindowRenderer`
-portiert und getestet. Als Nächstes: das **Vorschau-Control** in der App —
-`SKBitmap` anzeigen, Elemente über `RenderedElement.Bounds` auswählen.
-**Branch:** main. Zwei Commits (`523ba09 init`, `2e63bc1 renderEl portiert`);
-die Arbeit dieser Sitzung ist auf Wunsch des Nutzers **noch nicht
-committet**.
-**Baut/Tests laufen durch?** **Ja.** `dotnet build` fehlerfrei (0 Warnungen),
-`dotnet test` 66/66 bestanden, .NET 10 auf Linux. Darin enthalten ist ein
-Integrationstest gegen das echte Paket. Rauchtest über
-`tools/DaocUiWerkstatt.Rauchtest`: **107 Fenster, 3114 Elemente,
-0 Ausnahmen, 0 unbekannte Elementtypen.**
+**Last updated:** 2026-07-30
+**Current phase:** **The drawing layer and the preview are done.** The app loads a
+package, lists its windows, draws the selected one, offers the tab row and the view
+switches, and reports the element that was clicked. Next: the **property editor**.
+**Language:** the project switched to **English** on 2026-07-30 — code, comments,
+documentation and the interface. German is planned as a selectable second language.
+**Branch:** main. Three commits (`523ba09 init`, `2e63bc1 renderEl portiert`,
+`87b2327 WindowRenderer.cs`). The work of 2026-07-30 — the preview control and the
+switch to English — is **not committed**; the user commits themselves.
+**Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
+`dotnet test` 66/66, .NET 10 on Linux. That includes an integration test against
+the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
+**107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
 
-> Die 3114 sind kein Verlust gegenüber den 3331 der letzten Sitzung: das
-> Paket hat 3331 Elementknoten, 217 davon gehören zu Reitern, die nicht der
-> aktive sind. Die zählte der damalige Rauchtest mit, weil er `renderEl`
-> ohne Fensterebene aufrief. `<Visible>false</Visible>` kommt im Paket kein
-> einziges Mal vor.
+> The 3114 are not a loss against the 3331 of the earlier session: the package has
+> 3331 element nodes, 217 of which belong to tabs other than the active one. The
+> earlier smoke test counted those because it called `renderEl` without a window
+> level. `<Visible>false</Visible>` does not occur in the package even once.
 
-> **Build auf dieser Maschine:** Das System-`dotnet` unter `/usr/bin/dotnet`
-> ist verwaist (`dotnet-host` ohne SDK, `host/fxr` leer) und bricht mit
-> „does not contain any version-numbered child folders" ab. Das SDK liegt
-> im Benutzerverzeichnis. Vor jedem Aufruf setzen:
+> **Building on this machine:** the system `dotnet` under `/usr/bin/dotnet` is
+> orphaned (`dotnet-host` without an SDK, `host/fxr` empty) and fails with "does
+> not contain any version-numbered child folders". The SDK lives in the user's home
+> directory. Before every call:
 >
 > ```bash
 > export DOTNET_ROOT=$HOME/.dotnet
@@ -42,339 +41,395 @@ Integrationstest gegen das echte Paket. Rauchtest über
 
 ---
 
-## Fertig (portiert und mit Test)
+## Done (ported and tested)
 
-- [x] Projektstruktur, Solution, `Directory.Build.props`, CI, .gitignore
-- [x] TGA-Dekoder (`Core/Formats/TgaDecoder.cs`) — Typ 2 + RLE, 24/32 Bit
-- [x] DDS-Dekoder (`Core/Formats/DdsDecoder.cs`) — DXT1/3/5 + BGRA
-- [x] `BitmapBuilder` (RGBA→SKBitmap, TGA-Spiegelung)
-- [x] TTF-Metriken (`Core/Formats/TtfMetrics.cs`) — Zeilenhöhe
-- [x] Modell (`Package`, `WindowDef`, `FontRef`, `Xml`-Helfer)
-- [x] Ingest (`Core/Ingest/PackageLoader.cs`) — Ordner + ZIP, alle Regeln
-- [x] Pfadauflösung (`Core/Ingest/FileResolver.cs`)
-- [x] Referenzdaten (`Core/Reference/*.json` + `ReferenceData.cs`)
-- [x] App-Grundgerüst (Avalonia): Paket laden, Fensterliste anzeigen
-- [x] Velopack-Anbindung (`App/UpdateService.cs`, Hook in `Program.cs`)
-- [x] Tests: Dekoder, Metrik, Ingest, Referenzdaten
-- [x] Umstieg auf **.NET 10** (`Directory.Build.props`, CI, Avalonia 11.3.18)
-- [x] `Xml.Tx`/`Sub`/`NameOf` nehmen `null` an (wie `tx` im Original)
-- [x] `SkiaSharp.NativeAssets.Linux` in den Tests — sonst kein headless Skia
-- [x] Render-Grundlagen `Core/Render/` (siehe unten)
+- [x] Project structure, solution, `Directory.Build.props`, CI, .gitignore
+- [x] TGA decoder (`Core/Formats/TgaDecoder.cs`) — type 2 + RLE, 24/32 bit
+- [x] DDS decoder (`Core/Formats/DdsDecoder.cs`) — DXT1/3/5 + BGRA
+- [x] `BitmapBuilder` (RGBA→SKBitmap, TGA flipping)
+- [x] TTF metrics (`Core/Formats/TtfMetrics.cs`) — line height
+- [x] Model (`Package`, `WindowDef`, `FontRef`, `Xml` helpers)
+- [x] Ingest (`Core/Ingest/PackageLoader.cs`) — folder + ZIP, every rule
+- [x] Path resolution (`Core/Ingest/FileResolver.cs`)
+- [x] Reference data (`Core/Reference/*.json` + `ReferenceData.cs`)
+- [x] Velopack wiring (`App/UpdateService.cs`, hook in `Program.cs`)
+- [x] Tests: decoders, metrics, ingest, reference data
+- [x] Move to **.NET 10** (`Directory.Build.props`, CI, Avalonia 11.3.18)
+- [x] `Xml.Tx`/`Sub`/`NameOf` accept `null` (like `tx` in the original)
+- [x] `SkiaSharp.NativeAssets.Linux` in the tests — no headless Skia without it
 
-## Render-Schicht (`Core/Render/`, ~2700 Zeilen)
+## Drawing layer (`Core/Render/`, ~3100 lines)
 
-- [x] `RenderMath.cs` — `num`/`pt`/`rgba`; `Num` bildet `parseFloat` nach
-      (führender Zahlteil, „16px" → 16, unvollständiger Exponent zählt
-      nicht). Dazu **`JsRound`** — siehe „Entscheidungen"
-- [x] `TextureCache.cs` — `loadTex` + `slice`. Fehlschläge werden mit
-      gecacht; Nächster-Nachbar statt Glättung
+- [x] `RenderMath.cs` — `num`/`pt`/`rgba`; `Num` mirrors `parseFloat` (leading
+      numeric part, "16px" → 16, an incomplete exponent does not count). Plus
+      **`JsRound`** — see "decisions"
+- [x] `TextureCache.cs` — `loadTex` + `slice`. Failures are cached too; nearest
+      neighbour rather than smoothing
 - [x] `NineSlice.cs` — `drawHResize`/`drawVResize`/`drawFullResize`/`drawArea`.
-      Dehnbare Bereiche werden **gekachelt**, letzte Kachel beschnitten
-- [x] `FontProvider.cs` — `fontInfo`/`fontPx`/`fontLine`; `<Height>` ist
-      Zeilenhöhe, Schriftgröße = `Height / LineHeightEm`
-- [x] `TextDrawer.cs` — Labels mit halbem Durchschuss (CSS-Zeilenkasten
-      nachgerechnet), 1-px-Schatten, abweichende Zeilenhöhe für den Chat,
-      farbige Textstücke (`DrawRuns`) für Hotspots
-- [x] `SampleData.cs` — `adapterOf`/`dummyFor`, Referenzdaten vor Regeln
-- [x] `RenderContext.cs` / `RenderOptions.cs` — ersetzen die globalen
-      Variablen des Originals; `RenderedElement` ersetzt die DOM-Knoten
-- [x] **`Placeholders.cs`** (neu) — die Behelfsdarstellungen, die im
-      Original CSS waren: Streifenmuster, gestrichelte Rahmen, Verläufe,
-      „Textur liegt im Spielordner"-Markierung
-- [x] **`ElementRenderer.cs` + `.Images` / `.Text` / `.Controls`** —
-      `renderEl` vollständig, alle 24 Elementtypen. Aufgeteilt nach
-      Familien, weil eine Datei mit 1400 Zeilen nicht mehr lesbar wäre
-- [x] Tests: `ElementRendererTests.cs`, 27 Fälle — Geometrieregeln aus
-      SKILL §4, Zustände, Prüfbericht, und **drei Pixeltests** für die
-      Kette Aufzeichnen → Verschieben → Beschneiden
-- [x] `Xml.TxDisplay` — Anzeigetexte ohne Trimmen (siehe „Entscheidungen")
-- [x] **`WindowRenderer.cs`** — `renderWindow` vollständig: Reiter,
-      Inhaltsausdehnung, Titelzone, Überstand über den Fensterrand.
-      Ergebnis ist `RenderedWindow` (Bild, Lage, Reiter, Rahmenangaben,
-      Prüfzahlen)
-- [x] Tests: `WindowRendererTests.cs`, 19 Fälle — darunter der
-      Community-Fall (versteckte Reiter dehnen das Fenster nicht) und drei
-      Pixeltests für Titelzone, Überstand und `GrowWidth`
-- [x] **`tools/DaocUiWerkstatt.Rauchtest`** — Rauchtest gegen ein echtes
-      Paket, schreibt auf Wunsch alle Fenster als PNG. Ersetzt das
-      Scratchpad-Skript der letzten Sitzung
-- [x] `EchtesPaketTests.cs` — die `check.js`-Idee als Test. Pfad aus
-      `DAOC_PKG`, Rückfall auf `ui-files/custom`; ohne Paket still übersprungen
+      Stretchable areas are **tiled**, the last tile clipped
+- [x] `FontProvider.cs` — `fontInfo`/`fontPx`/`fontLine`; `<Height>` is the line
+      height, font size = `Height / LineHeightEm`
+- [x] `TextDrawer.cs` — labels with half-leading (the CSS line box recomputed),
+      1 px shadow, a different line height for the chat, coloured runs
+      (`DrawRuns`) for hotspots
+- [x] `SampleData.cs` — `adapterOf`/`dummyFor`, reference data before rules
+- [x] `RenderContext.cs` / `RenderOptions.cs` — they replace the global variables
+      of the original; `RenderedElement` replaces the DOM nodes
+- [x] `Placeholders.cs` — the stand-in shapes that were CSS in the original:
+      stripes, dashed borders, gradients, the "texture lives in the game folder"
+      marker, title zone, declared-size guide
+- [x] `ElementRenderer.cs` + `.Images` / `.Text` / `.Controls` — `renderEl` in
+      full, all 24 element types. Split by family, because one file of 1400 lines
+      stops being readable
+- [x] **`WindowRenderer.cs`** — `renderWindow` in full: tabs, content extent,
+      title zone, overflow past the window edge. The result is `RenderedWindow`
+      (image, origin, tabs, frame data, findings)
+- [x] Tests: `ElementRendererTests.cs` (27 cases) and `WindowRendererTests.cs`
+      (19 cases) — the geometry rules from SKILL §4, states, the report, and six
+      pixel tests
+- [x] `Xml.TxDisplay` — display text without trimming (see "decisions")
 
-## Offen (in empfohlener Reihenfolge)
+## App (`src/DaocUiWerkstatt.App/`)
 
-- [ ] **Vorschau-Control in der App** (SKBitmap anzeigen, Element-Auswahl über
-      `RenderedElement.Bounds`) — `MainWindow.axaml` hat dafür noch einen
-      Text-Platzhalter. Dazu die Reiterleiste aus `RenderedWindow.Tabs` und
-      die Statuszeile aus `DeclaredWidth`/`ContentWidth`/`MissingTemplateCount`
-      (im Original der Text in `#dims`)
-- [ ] Eigenschaften-Editor (Baum + Feldbearbeitung → XML-Baum)
-- [ ] Speichern/Export (einzelne XML + ZIP)
-- [ ] Prüfbericht (fehlende Vorlagen/Texturen)
-- [ ] `ClientLoadAction` (aus Spielordner laden)
-- [ ] `CreateFontAction` (TTF erzeugen)
-- [ ] Eigene Tests für `NineSlice` (`drawHResize`/`drawVResize`) und
-      `TextureCache` — bislang nur indirekt über die Pixeltests abgedeckt
+- [x] Skeleton: load a package (folder/ZIP), window list with a filter
+- [x] **`PreviewControl.cs`** — the stage: window image scaled nearest-neighbour,
+      grid, game backdrop, selection marker, hit testing over
+      `RenderedElement.Bounds`
+- [x] **`MainWindow`** — stage bar (zoom, grid, backdrop, sample data, mark
+      missing, drag zone, state), the tab row from `RenderedWindow.Tabs`, the
+      status line of the original (`#dims`), and a read-only pane for the element
+      that was clicked
+- [x] Open a package (and optionally one window) straight from the command line
 
----
+## Tools and inspection
 
-## Offene Fragen / Prüfpunkte
+- [x] **`tools/DaocUiWerkstatt.SmokeTest`** — renders a real package, writes PNGs
+      on request. Replaces the scratchpad script of the earlier session
+- [x] `RealPackageTests.cs` — the `check.js` idea as a test. Path from `DAOC_PKG`,
+      falling back to `ui-files/custom`; silently skipped without a package
 
-- ~~SkiaSharp `GetPixel` bei `SKAlphaType.Unpremul`~~ — **geklärt
-  2026-07-29:** liefert straight Alpha wie erwartet, die Dekoder-Tests
-  bestehen unverändert. Dekoderarithmetik bleibt, wie sie ist.
-- ~~`unsafe`-Block in `BitmapBuilder`~~ — **geklärt:** baut fehlerfrei,
-  `AllowUnsafeBlocks` bleibt.
-- ~~Paketversionen anheben~~ — **erledigt:** .NET 10, Avalonia 11.3.18,
-  SkiaSharp 2.88.8. `System.Text.Encoding.CodePages` entfiel (ab .NET 10
-  im Framework).
-- `XDocument`-Serialisierung vs. saubere Diffs beim Speichern
-  (ARCHITEKTUR §6). Entscheidung fällt erst beim Export-Feature.
-  **Noch offen.**
-- ~~Render-Schicht ist ungetestet~~ — **erledigt für `ElementRenderer` und
-  `WindowRenderer`** (46 Fälle). `NineSlice` und `TextureCache` sind nur
-  indirekt über die Pixeltests abgedeckt; eigene Fälle für
-  `drawHResize`/`drawVResize` fehlen noch (steht in „Offen").
-- ~~Kein Rauchtest gegen ein echtes Paket~~ — **erledigt 2026-07-29.**
-  Ein echtes Paket liegt in `ui-files/` (gitignoriert): `ui-files/custom`
-  ist das UI-Paket, `ui-files/atlantis` der Spielordner.
-- ~~Der Rauchtest lag im Scratchpad und ist nicht im Repo~~ — **erledigt:**
-  jetzt `tools/DaocUiWerkstatt.Rauchtest` (in der Solution) plus
-  `EchtesPaketTests.cs` im Testlauf.
-- **`ui-files/atlantis` wird noch nicht mitgeladen.** `emoticons` verweist
-  auf `atlantis/emoticons.tga` und gilt darum als nicht ladbar — korrekt
-  laut SKILL §4, aber der Ordner liegt jetzt vor. Das ist genau der Fall
-  für `ClientLoadAction`.
-- **Kosmetik im künftigen Prüfbericht:** `none` und nicht deklarierte Namen
-  (`g_bghighlight`, `no_map`) landen in `MissingTextures`. Das ist
-  originalgetreu (`slice` filtert „none" nicht, Zeile 924), im Bericht aber
-  Rauschen. Beim Bau des Prüfberichts herausfiltern.
-- Beim `ElementRenderer` ist die Trefferfläche von Elementen **ohne**
-  `<Width>` die gemessene Textbreite (`ContentW`). Für mehrzeilige oder
-  nachträglich geänderte Texte könnte sie danebenliegen — beim Bau des
-  Vorschau-Controls prüfen, ob die Auswahl sich richtig anfühlt.
-- **48 der 107 Fenster ragen über ihre deklarierte Größe hinaus**, das Bild
-  ist dort größer als `<Width>`/`<Height>`. Das Vorschau-Control muss darum
-  mit `RenderedWindow.Origin` rechnen (Fensterpunkt (0,0) im Bild) und darf
-  Mauskoordinaten nicht direkt als Fensterkoordinaten nehmen. Beim Kompass
-  ist der Unterschied groß: 14 × 14 deklariert, 66 × 66 gezeichnet.
-- **Der Prüfbericht kann `RenderedWindow` direkt auswerten**:
-  `Failures` (Ausnahmen je Element), `MissingTemplateCount`, `Clipped`.
-  Beim echten Paket sind das genau die zwei schon bekannten Fälle
-  (`nonefloating_healthbar_13`, `group_member_graphic`).
-- Kleine Abweichung in den Referenzdaten: `Reference/a.json` hat 366
-  Skalar-/146 Text-Adapter, `daoced/data/adapters/` zählt ~424/~157
-  Zeilen. Vermutlich Leer- und Kommentarzeilen, evtl. auch echte Lücken.
-  Maßgeblich ist die HTML-Fassung, daher unkritisch — bei fehlenden
-  Beispielwerten aber der erste Ort zum Nachsehen.
+## Open (in the recommended order)
+
+- [ ] **Property editor** — a tree view plus field editing, with changes going onto
+      the XML tree. `RenderedElement.Def` is the node that was clicked; the
+      read-only pane on the right already shows the fields it should make editable
+- [ ] Saving and export (individual XML + ZIP)
+- [ ] Inspection report (missing templates/textures)
+- [ ] Localisation: English primary, German as a selectable second language.
+      Collect the user-visible strings while doing it
+- [ ] `ClientLoadAction` (load from the game folder)
+- [ ] `CreateFontAction` (create a TTF)
+- [ ] Tests of their own for `NineSlice` (`drawHResize`/`drawVResize`) and
+      `TextureCache` — so far covered only indirectly through the pixel tests
 
 ---
 
-## Entscheidungen (damit sie nicht neu diskutiert werden)
+## Open questions and checkpoints
 
-- Sprache/Stack: **C# / .NET, Avalonia, SkiaSharp.** Grund: ein Skia-
-  Backend zeichnet plattformgleich. Tauri/WebView verworfen.
-- Updates: **Velopack** (Windows exe/Setup, Linux AppImage).
-- `Core` bleibt **UI-frei** (nur SkiaSharp), damit Tests headless laufen.
-- Zielframework **zentral** in `Directory.Build.props` (aktuell `net8.0`).
-- Referenzdaten als **eingebettete JSON**, nicht als Code.
-- Maßgebliche Verhaltensreferenz: **`reference-original/daoc-ui-editor.html`**.
-- Zielframework **`net10.0`** (2026-07-29). Damit entfällt das Paket
-  `System.Text.Encoding.CodePages` — ISO-8859-1 kommt aus dem Framework.
-- Der Textur-Zugriff heißt **`TextureCache`**, nicht `Slicer` wie in der
-  ursprünglichen Planung: `loadTex` und `slice` gehören zusammen, weil der
-  Cache genau zwischen ihnen sitzt.
-- **Synchron zeichnen.** Im Original war `renderEl`/`renderWindow` `async`
-  und brauchte einen `renderSeq`-Abbruchzähler. Die C#-Fassung lädt
-  Texturen über den Cache und zeichnet synchron — der Zähler entfällt.
-- Zustand der Zeichenschicht steckt in **`RenderContext`** (statt globaler
-  Variablen), Ergebnis-Elemente in **`RenderedElement`** (statt DOM-Knoten).
-  Darüber laufen später Mausauswahl, Elementbaum und Prüfbericht.
-- **Elemente werden aufgezeichnet, nicht direkt gezeichnet.** Das Original
-  baut einen losgelösten `<div>`, zeichnet in lokalen Koordinaten und setzt
-  `left`/`top` erst danach — denn die Randausrichtung braucht die
-  endgültige Größe, und die kommt meist erst aus der Vorlage. Ein `SKCanvas`
-  will die Verschiebung vorher wissen. Lösung: `SKPictureRecorder`,
-  anschließend verschoben und beschnitten abspielen. Das ist das direkte
-  Gegenstück zum DOM-Knoten und hält den Port zeilenweise vergleichbar.
-  **Nicht** in „erst messen, dann zeichnen" umbauen — dann läuft die
-  Größenermittlung von der Zeichenlogik weg.
-- **`RenderMath.JsRound` statt `Math.Round`.** C# rundet bankerskonform
-  (0,5 → 0), JavaScript immer aufwärts, und bei negativen Werten weichen
-  beide zusätzlich ab. Das verschiebt zentrierte Elemente und Sprite-Stufen
-  um einen Pixel. Überall verwenden, wo das Original `Math.round` benutzt.
-- **Abweichung beim Marker „Textur nicht im Paket".** Im Original hängt er
-  an `el.childElementCount`, das aber nie 0 ist, weil `drawHResize` & Co.
-  immer einen Host-`<div>` zurückgeben — der Marker greift dort also
-  ausgerechnet bei einfachen Bild- und Knopfelementen nicht. Hier zählt
-  stattdessen: keine Texturpixel gezeichnet **und** der Zweig hat keinen
-  eigenen Ersatz gezeigt (`ElState.ShowedSubstitute`). Bewusste Abweichung,
-  begründet im Kopfkommentar von `ElementRenderer.cs`.
-- **Anzeigetexte werden nicht getrimmt** (`Xml.TxDisplay`). DAoC-Pakete
-  richten Text über führende Leerzeichen aus: in `custom3_window.xml` steht
-  `<Data>         %</Data>`, damit das Prozentzeichen hinter dem
-  Zahlenwert landet. Das Original trimmt ausnahmslos (`tx`, Zeile 488) und
-  zeigt dort „% 87" statt „87 %". Bewusste Abweichung, weil Ziel §1
-  „pixelgenau wie im Spiel" lautet. Mehrzeilige Werte werden weiter
-  getrimmt — dort ist der Umbruch nur XML-Einrückung. `Xml.Tx` bleibt
-  unverändert, Zahlen und Namen brauchen das Trimmen.
-- **`RenderContext.Tabs` und `.ActiveTab` sind öffentlich**, weil die App
-  daraus die Reiterleiste über der Vorschau baut (im Original `drawTabBar`).
-  `GrowW`/`GrowH` bleiben `internal` — die setzt nur der `WindowRenderer`.
-- **Das Fenster wird ebenfalls aufgezeichnet und dann verschoben.** Derselbe
-  Griff wie eine Ebene tiefer, aus demselben Grund: Elemente dürfen auf
-  negativen Positionen liegen (Kompass in einem 14 × 14-Fenster), das
-  Original schiebt dafür die Zeichenfläche im DOM nachträglich zurecht, ein
-  `SKBitmap` braucht seine Größe aber vorher. `RenderedWindow.Origin` sagt,
-  wo der Fensterpunkt (0,0) im Bild liegt; die Lage der Elemente ist schon
-  umgerechnet.
-- **Der Überstand wird an den tatsächlichen Elementkästen gemessen**, nicht
-  an den deklarierten Größen wie im Original. Dort liest die Messung
-  `el.style.width`, was ohne `<Width>` leer ist und als 0 zählt — im Browser
-  ragte der Inhalt dann einfach unbemerkt aus dem Rahmen heraus. Ein Bild
-  kann das nicht: was außerhalb liegt, ist weg. Darum zählt hier
-  `RenderedElement.Bounds` (mit der gemessenen Inhaltsbreite). Bewusste
-  Abweichung, im Kopfkommentar von `WindowRenderer.cs` begründet.
-- **Eckknöpfe werden gemeldet, aber nicht gemalt** (`WindowChrome`). Das
-  Original legt dafür `<div class="wbtn wclose">` & Co. an — zu denen es
-  keine einzige CSS-Regel gibt, sie sind also ohne Größe und ohne Farbe.
-  Das Format nennt nur den Versatz (`ResizeButtonOffsetX/Y`), keine Größe.
-  Eine zu erfinden hieße, Pixel zu malen, die es nicht gibt; die Angaben
-  gehen darum als Daten an die App.
-- **Was ins Bild gehört und was nicht.** Im Bild: Fensterpixel, die
-  Titelzone (nur bei `ShowZones`, im Original sonst durchsichtig) und die
-  Hilfslinie um die deklarierte Größe bei Überstand. **Nicht** im Bild: der
-  gestrichelte Auswahlrahmen (`.dw.sel`) und der schwache Umriss um die
-  Zeichenfläche (`.dw .surface::before`) — beides Zubehör der Vorschau und
-  Sache des Controls, sonst steckt es im Bildexport mit drin.
-- **`WindowRenderer.MaxSurface` = 8192** als Notbremse. Eine vertippte
-  fünfstellige `<Position>` würde sonst Hunderte Megabyte belegen. Greift
-  sie, sagt `RenderedWindow.Clipped` das — beim echten Paket nie.
-- **Ausnahmen einzelner Elemente werden gesammelt, nicht verschluckt.** Das
-  Original hat `catch(e){ el=null; }`; ein kaputtes Element darf das Fenster
-  nicht mitnehmen. Sichtbar bleibt der Fehlschlag hier trotzdem, über
-  `RenderedWindow.Failures` — sonst sucht man ihn im Prüfbericht vergebens.
-- **Original-DAoCEd (Java) liegt lokal in `daoced/`** als Vergleichs­referenz,
-  ist aber **gitignoriert** (856 MB, fremdes Urheberrecht). Interessant sind
-  daraus `daoced/data/` (Adapter-, Ereignis-, Pufferlisten, `uimain.xml`)
-  und `daoced/help/`.
+- ~~SkiaSharp `GetPixel` with `SKAlphaType.Unpremul`~~ — **settled 2026-07-29:**
+  it delivers straight alpha as expected and the decoder tests pass unchanged. The
+  decoder arithmetic stays as it is.
+- ~~the `unsafe` block in `BitmapBuilder`~~ — **settled:** builds without error,
+  `AllowUnsafeBlocks` stays.
+- ~~raise package versions~~ — **done:** .NET 10, Avalonia 11.3.18,
+  SkiaSharp 2.88.8. `System.Text.Encoding.CodePages` fell away (in the framework
+  as of .NET 10).
+- `XDocument` serialisation versus clean diffs on save (ARCHITEKTUR §6). The
+  decision falls due with the export feature. **Still open.**
+- ~~the drawing layer is untested~~ — **done for `ElementRenderer` and
+  `WindowRenderer`** (46 cases). `NineSlice` and `TextureCache` are covered only
+  indirectly through the pixel tests; cases of their own are still missing (they
+  are in "open").
+- ~~no smoke test against a real package~~ — **done 2026-07-29.** A real package
+  lives in `ui-files/` (gitignored): `ui-files/custom` is the UI package,
+  `ui-files/atlantis` the game folder.
+- ~~the smoke test lived in a scratchpad and is not in the repository~~ —
+  **done:** `tools/DaocUiWerkstatt.SmokeTest` (in the solution) plus
+  `RealPackageTests.cs` in the test run.
+- **`ui-files/atlantis` is still not loaded along.** `emoticons` refers to
+  `atlantis/emoticons.tga` and therefore counts as unloadable — correct per
+  SKILL §4, but the folder is right there. This is exactly the case for
+  `ClientLoadAction`.
+- **Cosmetics in the future report:** `none` and undeclared names
+  (`g_bghighlight`, `no_map`) end up in `MissingTextures`. That is faithful to the
+  original (`slice` does not filter "none", line 924), but noise in a report.
+  Filter them out when building the report.
+- In the `ElementRenderer` the hit area of elements **without** `<Width>` is the
+  measured text width (`ContentW`). For multi-line or subsequently changed text it
+  could be off — worth watching now that the preview control makes selection
+  visible.
+- **48 of the 107 windows reach beyond their declared size**, and the image is
+  larger than `<Width>`/`<Height>` there. The preview control therefore works with
+  `RenderedWindow.Origin` (where the window's point (0,0) sits in the image). With
+  the compass the difference is large: 14 × 14 declared, 66 × 66 drawn.
+- **The report can evaluate `RenderedWindow` directly**: `Failures` (exceptions per
+  element), `MissingTemplateCount`, `Clipped`. With the real package those are
+  exactly the two already known cases (`nonefloating_healthbar_13`,
+  `group_member_graphic`).
+- **Element picking has not been verified by an automated click.** The geometry it
+  relies on (`Bounds`, `Origin`) is covered by tests, and the app was checked by
+  screenshot, but no test drives a real click. Worth doing when the property editor
+  arrives, because that is when a mis-hit becomes expensive.
+- A small discrepancy in the reference data: `Reference/a.json` has 366 scalar and
+  146 text adapters, while `daoced/data/adapters/` counts roughly 424 and 157
+  lines. Probably blank and comment lines, possibly real gaps too. The HTML version
+  is authoritative, so this is not critical — but it is the first place to look
+  when a sample value is missing.
+- **The namespace is still `DaocUiWerkstatt`** while the repository is called
+  `daoc-ui-forge` and the window title reads "DAoC UI Forge". Renaming the
+  namespace, the assemblies and the project files is mechanical but touches every
+  file; worth doing in one deliberate pass rather than in passing.
 
 ---
 
-## Sitzungs-Logbuch (neueste zuerst)
+## Decisions (so they are not discussed again)
 
-### 2026-07-29 (3) — `WindowRenderer`: die Zeichenschicht ist vollständig
+- Language/stack: **C# / .NET, Avalonia, SkiaSharp.** Reason: one Skia backend
+  draws identically on every platform. Tauri/WebView rejected.
+- Updates: **Velopack** (Windows exe/setup, Linux AppImage).
+- `Core` stays **free of UI** (SkiaSharp only), so tests run headless.
+- The target framework lives **centrally** in `Directory.Build.props`
+  (`net10.0` since 2026-07-29). That removed the package
+  `System.Text.Encoding.CodePages` — ISO-8859-1 comes from the framework.
+- Reference data as **embedded JSON**, not as code.
+- The authoritative behaviour reference is
+  **`reference-original/daoc-ui-editor.html`**.
+- **English is the language of the project** (2026-07-30): code, comments,
+  documentation, interface. German is planned as a selectable second language.
+  Sample values are English too, because the game is — and a UI editor has to show
+  the string widths that will actually occur.
+- Texture access is called **`TextureCache`**, not `Slicer` as originally planned:
+  `loadTex` and `slice` belong together, because the cache sits exactly between
+  them.
+- **Draw synchronously.** In the original `renderEl`/`renderWindow` were `async`
+  and needed a `renderSeq` abort counter. The C# version loads textures through the
+  cache and draws synchronously — the counter falls away.
+- The state of the drawing layer lives in **`RenderContext`** (instead of global
+  variables), the resulting elements in **`RenderedElement`** (instead of DOM
+  nodes). Mouse picking, the element tree and the report all run off those.
+- **Elements are recorded, not drawn directly.** The original builds a detached
+  `<div>`, draws in local coordinates and only then sets `left`/`top` — because
+  edge alignment needs the final size, and that mostly comes out of the template.
+  An `SKCanvas` wants the offset beforehand. The answer: `SKPictureRecorder`, then
+  replayed shifted and clipped. That is the direct counterpart of the DOM node and
+  keeps the port comparable line by line. Do **not** rebuild it into "measure
+  first, then draw" — the size determination would drift away from the drawing
+  logic.
+- **`RenderMath.JsRound` instead of `Math.Round`.** C# rounds to even (0.5 → 0),
+  JavaScript always up, and for negative values the two differ again. That shifts
+  centred elements and sprite levels by a pixel. Use it everywhere the original
+  uses `Math.round`.
+- **A deliberate deviation on the "texture not in the package" marker.** In the
+  original it hangs off `el.childElementCount`, which is never 0 because
+  `drawHResize` and friends always return a host `<div>` — so the marker fails
+  precisely on plain image and button elements. What counts here instead: no
+  texture pixels drawn **and** the branch showed no substitute of its own
+  (`ElState.ShowedSubstitute`). A deliberate deviation, justified in the header
+  comment of `ElementRenderer.cs`.
+- **Display text is not trimmed** (`Xml.TxDisplay`). DAoC packages align text with
+  leading spaces: `custom3_window.xml` contains `<Data>         %</Data>` so that
+  the per-cent sign lands behind the number. The original trims without exception
+  (`tx`, line 488) and shows "% 87" instead of "87 %". A deliberate deviation,
+  because goal §1 is "pixel-exact as in the game". Multi-line values are still
+  trimmed — there the break is only XML indentation. `Xml.Tx` is unchanged; numbers
+  and names need the trimming.
+- **`RenderContext.Tabs` and `.ActiveTab` are public**, because the app builds the
+  tab row above the preview from them (`drawTabBar` in the original). `GrowW`/
+  `GrowH` stay `internal` — only the `WindowRenderer` sets those.
+- **The window is recorded and then shifted too.** The same move as one level down,
+  for the same reason: elements may sit at negative positions (the compass in a
+  14 × 14 window), the original fixes that up in the DOM afterwards, and an
+  `SKBitmap` needs its size beforehand. `RenderedWindow.Origin` says where the
+  window's point (0,0) sits in the image; the places of the elements are already
+  converted.
+- **Overflow is measured against the actual element boxes**, not against the
+  declared sizes as in the original. There the measurement reads `el.style.width`,
+  which is empty without `<Width>` and counts as 0 — in the browser the content
+  then reached out of the frame unnoticed. An image cannot do that: what lies
+  outside is gone. So `RenderedElement.Bounds` counts here (with the measured
+  content width). A deliberate deviation, justified in the header comment of
+  `WindowRenderer.cs`.
+- **Corner buttons are reported, not painted** (`WindowChrome`). The original
+  creates `<div class="wbtn wclose">` and relatives — and there is not one CSS rule
+  for them, so they have no size and no colour. The format names only
+  `ResizeButtonOffsetX/Y`, no size. Inventing one would mean painting pixels that
+  do not exist; the values go to the app as data instead.
+- **What belongs in the image and what does not.** In the image: window pixels, the
+  title zone (only with `ShowZones`; transparent otherwise in the original) and the
+  guide around the declared size when there is overflow. **Not** in the image: the
+  dashed selection frame (`.dw.sel`) and the faint outline around the drawing
+  surface (`.dw .surface::before`) — both are preview furniture and the business of
+  the control, otherwise they end up inside an image export.
+- **`WindowRenderer.MaxSurface` = 8192** as an emergency bound. A mistyped
+  five-digit `<Position>` would otherwise allocate hundreds of megabytes. When it
+  bites, `RenderedWindow.Clipped` says so — never with the real package.
+- **Exceptions from single elements are collected, not swallowed.** The original has
+  `catch(e){ el=null; }`; one broken element must not take the window down. The
+  failure stays visible here regardless, through `RenderedWindow.Failures` —
+  otherwise it can never be found in the report.
+- **The preview copies the pixels once** (`SKBitmap` → `WriteableBitmap`,
+  RGBA → BGRA through `SKImage.ReadPixels`). After that the display no longer
+  depends on the renderer's bitmap and the caller may dispose it — which is what
+  `MainWindow` does with the previous image on every redraw.
+- **The preview scales nearest-neighbour**, like `image-rendering:pixelated` in the
+  original: when judging a game interface the single pixel is what matters. The
+  grid stays in screen units and does not scale with the zoom — in the original it
+  belongs to the stage, and only the window inside it is scaled.
+- **The initial package is opened in the `Opened` event, not in the constructor.**
+  Setting `ListBox.SelectedIndex` before the control is attached to the visual tree
+  does not survive the first layout pass; the window that got picked afterwards was
+  whichever one the list happened to land on.
+- **The app takes `<package> [window]` on the command line.** It is what a file
+  manager's "open with" hands over, and it is how a preview gets checked without
+  clicking through the list.
+- **The original DAoCEd (Java) lives locally in `daoced/`** as a comparison
+  reference, but is **gitignored** (856 MB, someone else's copyright). The
+  interesting parts are `daoced/data/` (adapter, event and buffer lists,
+  `uimain.xml`) and `daoced/help/`.
 
-`renderWindow` (Original 1991–2186) portiert. Der Ablauf des Originals ist
-zwingend: Reiter einsammeln → Inhalt messen → Elemente zeichnen → Überstand
-ausgleichen. Die Messung muss vor dem Zeichnen stehen, weil `GrowWidth`
-über `RenderContext.GrowW` darauf zugreift.
+---
 
-Ergebnis ist `RenderedWindow`: Bild, `Origin`, Inhaltsausdehnung, Reiter,
-`WindowChrome`, `Failures`, `MissingTemplateCount`. Damit hat die App alles,
-was das Original in Statuszeilen und Reiterleiste zeigte — und der spätere
-Prüfbericht seine Quelle.
+## Session log (newest first)
 
-Fünf Dinge in „Entscheidungen" festgehalten: die **Aufzeichnung auch auf
-Fensterebene** (negative Positionen), die Messung des Überstands an den
-**tatsächlichen** Elementkästen statt an den deklarierten (ein Bild schneidet
-ab, wo das DOM nur überlief), die **Eckknöpfe als Daten** (im Original
-CSS-los und damit unsichtbar), die Grenze zwischen Bild und Vorschau-Zubehör
-und die Notbremse `MaxSurface`.
+### 2026-07-30 — preview control, and the project switched to English
 
-19 neue Tests (`WindowRendererTests.cs`): Titelzone wird nicht gemalt,
-Reiterfilter in beide Richtungen, der **Community-Fall** (versteckte Reiter
-dürfen das Fenster nicht dehnen — 605 statt 690), dehnbare Elemente zählen
-nur mit ihrem Startpunkt, Überstand nach links/oben und rechts/unten.
-Gegengeprüft: Reiterfilter, Lageverschiebung und die Übergabe der
-Inhaltsmessung je einzeln gebrochen → jedes Mal schlägt genau ein Test an.
+**Preview.** `PreviewControl` plus a rebuilt `MainWindow`: the window image from
+`RenderedWindow` on a stage with a grid and an optional game backdrop, zoom from
+50 to 300 % nearest-neighbour, the tab row from `Tabs`/`ActiveTab`, the view
+switches of the original (sample data, mark missing templates, drag zone, state)
+and the status line from `#dims`. A click picks the topmost element under the
+pointer — searched from the back, because that is the drawing order — and the pane
+on the right shows its fields read-only. That pane is the outline of the property
+editor that comes next.
 
-**Rauchtest jetzt als Werkzeug im Repo** (`tools/DaocUiWerkstatt.Rauchtest`),
-weil das Skript der letzten Sitzung im Scratchpad verloren ging. Gegen
-`ui-files/custom`: **107 Fenster, 3114 Elemente, 0 Ausnahmen, 0 unbekannte
-Elementtypen**, 5,7 s. Angesehen: `community` zeichnet genau 605 × 410 und
-nur den aktiven Reiter, `clock` (200 × 15) ist nicht mehr von einem
-Titelbalken zugedeckt, `compass` wächst von 14 × 14 auf 66 × 66,
-`custom3_window` zeigt die Realm-Rank-Tabelle mit „87 %".
-Dieselbe Prüfung läuft als `EchtesPaketTests.cs` im Testlauf mit — mit
-paketunabhängigen Zusagen, damit sie auch mit einem anderen Paket etwas
-bedeutet. Stand: **66/66 grün.**
+Verified in the real app (three screenshots, package `ui-files/custom`):
+`ChatRename` 300 × 80 with its two buttons, `bazaar_query` with the grown content
+size and the guide around the declared size, and `community` at exactly 605 × 410
+with the five tabs and only the News content — the tab filter holds on real data.
+Two layout faults found and fixed doing it: the stage bar overflowed into the next
+column (now a `WrapPanel`), and the grid only covered the window instead of the
+whole stage (the control now stretches to the viewport).
 
-**Nächster Schritt:** Vorschau-Control in der App. Das Bild aus
-`RenderedWindow` anzeigen, Klick über `RenderedElement.Bounds` auf ein
-Element abbilden (dabei `Origin` beachten — 48 der 107 Fenster sind größer
-als deklariert), Reiterleiste aus `Tabs`/`ActiveTab` bauen und bei einem
-Reiterwechsel `RenderOptions.ActiveTab` setzen und neu zeichnen.
+Two robustness fixes around the initial selection came out of a screenshot in
+which the wrong window appeared. The cause turned out to be the user clicking in
+the running app, not a bug — but both changes are right on their own terms and
+stayed: the initial package is opened in the `Opened` event (setting
+`ListBox.SelectedIndex` before the control is attached to the visual tree is
+fragile), and `FillWindowList` remembers the selected window and restores it by
+name instead of dropping it whenever the filter text changes.
 
-### 2026-07-29 (2) — `ElementRenderer` portiert und getestet
+**Language.** At the user's request the whole project moved to English: every
+comment and doc comment in `Core`, `App`, the tests and the tool, every
+user-visible string, the sample values (`Healer`, `The Wardens`, `Page 1 / 4`), the
+test method names, README, CONTRIBUTING, both architecture documents, RELEASE, the
+resume prompt, the skill and this file. `RealPackageTests.cs` (was
+`EchtesPaketTests.cs`) and `tools/DaocUiWerkstatt.SmokeTest` (was `…Rauchtest`)
+were renamed with it. Tests stayed at 66/66 green throughout, and the smoke test
+still reports 107 windows / 3114 elements / 0 exceptions.
 
-`renderEl` (Original 1272–1986) vollständig übertragen: `ElementRenderer.cs`
-plus die Partials `.Images`, `.Text`, `.Controls` — alle 24 Elementtypen.
-Dazu `Placeholders.cs` für die Behelfsdarstellungen, die im Original CSS
-waren, und zwei Erweiterungen an `TextDrawer` (abweichende Zeilenhöhe für
-den Chat, farbige Textstücke für Hotspots).
+The comments were replaced block by block through exact search patterns rather than
+by rewriting whole files — SKILL §5 says never to replace text by position, and an
+exact pattern that does not match fails loudly instead of quietly mangling code.
 
-Drei Dinge, die beim Portieren aufgefallen sind und in „Entscheidungen"
-festgehalten sind: die **Aufzeichnung** über `SKPictureRecorder` (weil die
-Randausrichtung erst nach dem Zeichnen möglich ist), **`JsRound`** (C#
-rundet anders als JavaScript) und eine **bewusste Abweichung** beim Marker
-„Textur nicht im Paket", der im Original wegen `childElementCount` bei
-einfachen Bildelementen nie greift.
+Still German: the namespace `DaocUiWerkstatt` and the file names `FORTSCHRITT.md`,
+`WIEDEREINSTIEG.md`, `ARCHITEKTUR.md`, `pruefung.md`. Both are noted under "open
+questions" — renaming them is mechanical, but it breaks stored prompts and links,
+so it deserves its own deliberate pass.
 
-27 neue Tests (`ElementRendererTests.cs`), Schwerpunkt Geometrieregeln aus
-SKILL §4 — `OffsetRight` nur ohne `TopLeft`, `OffsetBottom` immer vom
-unteren Rand, `GrowWidth` ab Startpunkt, `<Height>` als Beschneidungsrahmen.
-Dazu drei **Pixeltests**, die prüfen, dass Bilder wirklich an der Position
-des Elements landen und beschnitten werden. Gegengeprüft: beide Kernregeln
-(Verschiebung, JS-Runden) absichtlich gebrochen → Tests schlagen an.
-Stand: **46/46 grün.**
+**Next step:** the property editor. A tree of the window's elements, the fields
+from the pane on the right made editable, and changes going onto the XML tree
+(`RenderedElement.Def`). After every change the window is redrawn — that path
+already exists in `RenderCurrent()`.
 
-**Rauchtest gegen ein echtes Paket** (`ui-files/custom`, vom Nutzer
-bereitgestellt): 107 Fenster, 3331 Elemente, **0 Ausnahmen, 0 unbekannte
-Elementtypen**. Acht Fenster als PNG angesehen — `custom3_window` zeichnet
-die vollständige Realm-Rank-Tabelle, `merchant` und `chat` sehen aus wie im
-Spiel. Dabei zwei Dinge gefunden:
+### 2026-07-29 (3) — `WindowRenderer`: the drawing layer is complete
 
-1. Ein echter Befund im Paket, nicht im Code: `stats_group_window.xml:602`
-   hat `<TemplateName>nonefloating_healthbar_13</TemplateName>` — ein
-   Tippfehler („none" + Vorlagenname verschmolzen). Der Renderer meldet ihn
-   korrekt als fehlende Vorlage. Ebenso fehlt `group_member_graphic`.
-2. Führende Leerzeichen in `<Data>` gingen verloren, weil `Xml.Tx` trimmt.
-   Dadurch stand „% 87" statt „87 %". Behoben über `Xml.TxDisplay`
-   (siehe „Entscheidungen"), am vergrößerten Bildausschnitt nachgeprüft.
+`renderWindow` (original 1991–2186) ported. The order of the original is
+mandatory: collect tabs → measure content → draw elements → make room for
+overflow. The measurement has to come before the drawing, because `GrowWidth`
+reads it through `RenderContext.GrowW`.
 
-**Nächster Schritt:** `WindowRenderer.cs` (Original 1991–2186). Dabei
-beachten: `GrowW`/`GrowH` nur aus **sichtbaren** Elementen berechnen (sonst
-dehnen versteckte Reiter das Fenster), `TitleHeight` ist eine Ziehzone und
-wird **nicht** gemalt, und Elemente in Dokumentreihenfolge zeichnen.
-`RenderedElement.Bounds` liefert danach die Trefferflächen für die Auswahl.
+The result is `RenderedWindow`: image, `Origin`, content extent, tabs,
+`WindowChrome`, `Failures`, `MissingTemplateCount`. That gives the app everything
+the original showed in status lines and the tab row — and the later inspection
+report its source.
 
-### 2026-07-29 (1) — Erster echter Build, Render-Grundlagen
+Five things recorded under "decisions": the **recording at window level too**
+(negative positions), measuring overflow against the **actual** element boxes
+rather than the declared ones (an image clips where the DOM merely overflowed), the
+**corner buttons as data** (CSS-less in the original and therefore invisible), the
+line between image and preview furniture, and the emergency bound `MaxSurface`.
 
-Erstmals auf einer Maschine mit .NET SDK gebaut. **`dotnet build` läuft
-fehlerfrei durch, `dotnet test` besteht 19 von 19** — damit sind die drei
-technischen Prüfpunkte aus SKILL §6 abgehakt (straight Alpha, `unsafe`,
-Paketversionen). Umstieg auf .NET 10, Avalonia auf 11.3.18.
+19 new tests (`WindowRendererTests.cs`): the title height is not painted, the tab
+filter in both directions, the **community case** (hidden tabs must not stretch the
+window — 605 instead of 690), growing elements count with their starting point
+only, overflow to the left/top and to the right/bottom. Counter-checked: the tab
+filter, the shift of the element places and the handover of the content
+measurement each broken individually → each time exactly one test fired.
 
-Untere Hälfte der Render-Schicht portiert: `RenderMath`, `TextureCache`,
-`NineSlice`, `FontProvider`, `TextDrawer`, `SampleData` sowie
-`RenderContext`/`RenderOptions` als Ersatz für die globalen Variablen des
-Originals. **Alles noch ohne Test.**
+**The smoke test is now a tool in the repository**
+(`tools/DaocUiWerkstatt.SmokeTest`), because the earlier session's script was lost
+in a scratchpad. Against `ui-files/custom`: **107 windows, 3114 elements,
+0 exceptions, 0 unknown element types**, 5.7 s. Looked at: `community` draws
+exactly 605 × 410 and only the active tab, `clock` (200 × 15) is no longer covered
+by a title bar, `compass` grows from 14 × 14 to 66 × 66, and `custom3_window` shows
+the realm rank table with "87 %". The same check runs as `RealPackageTests.cs` in
+the test run — with package-independent promises, so that it still means something
+with a different package.
 
-Original-DAoCEd nach `daoced/` gelegt und gitignoriert (856 MB — ohne
-Eintrag hätte ein `git add -A` das mitgenommen).
+### 2026-07-29 (2) — `ElementRenderer` ported and tested
 
-**Nächster Schritt:** `ElementRenderer.cs` — `renderEl` aus dem Original
-(Zeile 1272–1990). Vorher SKILL §4 „Geometrie" lesen: `OffsetRight` nur
-ohne `TopLeft`, `TitleHeight` nicht malen, `GrowWidth` nur am Startpunkt
-messen, `<Height>` bei Labels ist Beschneidung. Danach `WindowRenderer.cs`
-(Zeile 1991–2186) und Tests auf beides.
+`renderEl` (original 1272–1986) transferred in full: `ElementRenderer.cs` plus the
+partials `.Images`, `.Text`, `.Controls` — all 24 element types. Along with
+`Placeholders.cs` for the stand-in shapes that were CSS in the original, and two
+additions to `TextDrawer` (a different line height for the chat, coloured runs for
+hotspots).
 
-### 2026-07-22 — Grundgerüst
-Repo von der HTML-Fassung aufgesetzt. Core mit Dekodern, Ingest, Modell,
-Referenzdaten portiert und getestet. Avalonia-App mit Paketauswahl und
-Fensterliste. Velopack verdrahtet. Doku (README, ARCHITEKTUR, RELEASE,
-CONTRIBUTING) und Skill geschrieben. Original als Referenz beigelegt.
-Erster Git-Commit auf `main`. **Nicht** kompiliert (kein SDK in der
-Umgebung) — Build-Prüfung steht aus.
-Nächster Schritt: `Slicer` in `Core/Render/`.
+Three things that came up while porting and are recorded under "decisions": the
+**recording** through `SKPictureRecorder` (because edge alignment is only possible
+after drawing), **`JsRound`** (C# rounds differently from JavaScript) and a
+**deliberate deviation** on the "texture not in the package" marker, which never
+fires on plain image elements in the original because of `childElementCount`.
+
+27 new tests (`ElementRendererTests.cs`), focused on the geometry rules from
+SKILL §4 — `OffsetRight` only without `TopLeft`, `OffsetBottom` always from the
+bottom edge, `GrowWidth` from the starting point, `<Height>` as a clipping frame.
+Plus three **pixel tests** checking that images really land at the element's
+position and get clipped. Counter-checked: both core rules (the shift, JS rounding)
+broken deliberately → the tests fire. State: **46/46 green.**
+
+**Smoke test against a real package** (`ui-files/custom`, supplied by the user):
+107 windows, 3331 elements, **0 exceptions, 0 unknown element types**. Eight
+windows looked at as PNG — `custom3_window` draws the complete realm rank table,
+`merchant` and `chat` look like they do in the game. Two things found doing it:
+
+1. A real fault in the package, not in the code: `stats_group_window.xml:602` has
+   `<TemplateName>nonefloating_healthbar_13</TemplateName>` — a typo ("none" fused
+   with a template name). The renderer correctly reports it as a missing template.
+   `group_member_graphic` is missing as well.
+2. Leading spaces in `<Data>` were being lost because `Xml.Tx` trims. That made it
+   read "% 87" instead of "87 %". Fixed through `Xml.TxDisplay` (see "decisions")
+   and verified on an enlarged crop.
+
+### 2026-07-29 (1) — the first real build, foundations of the drawing layer
+
+Built on a machine with a .NET SDK for the first time. **`dotnet build` runs
+without error and `dotnet test` passes 19 of 19** — which settles the three
+technical checkpoints from SKILL §6 (straight alpha, `unsafe`, package versions).
+Moved to .NET 10, Avalonia to 11.3.18.
+
+The lower half of the drawing layer ported: `RenderMath`, `TextureCache`,
+`NineSlice`, `FontProvider`, `TextDrawer`, `SampleData` as well as
+`RenderContext`/`RenderOptions` in place of the original's global variables.
+**All still untested.**
+
+The original DAoCEd placed in `daoced/` and gitignored (856 MB — without the entry
+a `git add -A` would have taken it along).
+
+### 2026-07-22 — the skeleton
+
+Repository set up from the HTML version. Core ported and tested with the decoders,
+ingest, model and reference data. Avalonia app with package selection and a window
+list. Velopack wired up. Documentation (README, ARCHITEKTUR, RELEASE,
+CONTRIBUTING) and the skill written. The original included as a reference. First
+git commit on `main`. **Not** compiled (no SDK in that environment) — the build
+check was still outstanding.

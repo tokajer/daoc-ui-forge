@@ -6,22 +6,22 @@ using static DaocUiWerkstatt.Core.Render.RenderMath;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Die dehnbaren Bildvorlagen von DAoC. Portiert aus
-/// <c>drawHResize</c>, <c>drawVResize</c>, <c>drawFullResize</c> und
-/// <c>drawArea</c> der HTML-Fassung.
+/// The stretchable image templates of DAoC. Ported from
+/// <c>drawHResize</c>, <c>drawVResize</c>, <c>drawFullResize</c> and
+/// <c>drawArea</c> of the HTML original.
 ///
-/// Kernregel (SKILL §4 „Texturen"): Die dehnbaren Bereiche werden
-/// GEKACHELT, nicht gestreckt. Ein gestreckter Rahmen sieht sofort
-/// falsch aus, weil die Ziernähte verlaufen.
+/// Core rule (SKILL §4 "textures"): the stretchable areas are TILED, not
+/// stretched. A stretched frame looks wrong immediately, because its
+/// ornamental seams smear.
 ///
-/// Alle Methoden zeichnen in lokalen Koordinaten ab (0,0) und melden
-/// zurück, ob überhaupt etwas gezeichnet wurde. Das entspricht der
-/// Abfrage <c>childElementCount</c> im Original, an der dort entschieden
-/// wird, ob ein Platzhalter nötig ist.
+/// Every method draws in local coordinates starting at (0,0) and reports back
+/// whether anything was drawn at all. That corresponds to the
+/// <c>childElementCount</c> check in the original, which is what decides
+/// there whether a placeholder is needed.
 /// </summary>
 public static class NineSlice
 {
-    /// <summary>Dreiteiliges, waagerecht dehnbares Bild (links/wiederholt/rechts).</summary>
+    /// <summary>Three-part image, stretchable across (left/repeat/right).</summary>
     public static bool DrawHResize(SKCanvas canvas, TextureCache tex, XElement? tpl, double W, double H)
     {
         var t = Xml.Sub(tpl, "Texture");
@@ -50,7 +50,7 @@ public static class NineSlice
 
         if (mid > 0 && repeat is { } r)
         {
-            // gekachelt zeichnen (wie die Engine wiederholt)
+            // draw tiled (the engine repeats)
             double x = lw, remaining = mid;
             while (remaining > 0)
             {
@@ -69,7 +69,7 @@ public static class NineSlice
         return drew;
     }
 
-    /// <summary>Dreiteiliges, senkrecht dehnbares Bild (oben/wiederholt/unten).</summary>
+    /// <summary>Three-part image, stretchable down (top/repeat/bottom).</summary>
     public static bool DrawVResize(SKCanvas canvas, TextureCache tex, XElement? tpl, double W, double H)
     {
         var t = Xml.Sub(tpl, "Texture");
@@ -116,8 +116,8 @@ public static class NineSlice
     }
 
     /// <summary>
-    /// Vollflächig dehnbares Bild aus neun Feldern. Ecken bleiben fest,
-    /// Kanten und Mitte werden gekachelt.
+    /// Fully stretchable image made of nine fields. The corners stay fixed;
+    /// edges and centre are tiled.
     /// </summary>
     public static bool DrawFullResize(SKCanvas canvas, TextureCache tex, XElement? tpl, double W, double H)
     {
@@ -130,7 +130,7 @@ public static class NineSlice
         double th = Num(Xml.Tx(tpl, "TopHeight"));
         double bh = Num(Xml.Tx(tpl, "BottomHeight"));
 
-        // Kachelmaß der Mitte: <MiddleWidth>, sonst <CenterWidth>, sonst 1.
+        // Tile size of the centre: <MiddleWidth>, else <CenterWidth>, else 1.
         double cw = Num(Xml.Tx(tpl, "MiddleWidth"));
         if (cw == 0) cw = Num(Xml.Tx(tpl, "CenterWidth"), 1);
         if (cw == 0) cw = 1;
@@ -141,7 +141,7 @@ public static class NineSlice
         double midW = Math.Max(0, W - lw - rw);
         double midH = Math.Max(0, H - th - bh);
 
-        // Feld, Zielposition, Zielgröße, Kachelmaß in der Quelle
+        // field, target position, target size, tile size in the source
         (string Key, double X, double Y, double W, double H, double Sw, double Sh)[] parts =
         {
             ("TopLeft",      0,       0,       lw,   th,   lw, th),
@@ -163,7 +163,7 @@ public static class NineSlice
             var p = Pt(t, part.Key);
             if (p is not { } src) continue;
 
-            // Kacheln: Die letzte Kachel wird beschnitten, nicht gestaucht.
+            // Tiling: the last tile is clipped, not squeezed.
             for (double yy = 0; yy < part.H; yy += part.Sh)
             for (double xx = 0; xx < part.W; xx += part.Sw)
             {
@@ -178,24 +178,24 @@ public static class NineSlice
     }
 
     /// <summary>
-    /// Einfacher Texturausschnitt (ImageArea / Button / Icon).
-    /// <paramref name="stateKey"/> wählt den Zustand (z. B. "Normal",
-    /// "Pressed"); fehlt er, gilt die Reihenfolge des Originals.
+    /// A plain texture slice (ImageArea / Button / Icon).
+    /// <paramref name="stateKey"/> picks the state (e.g. "Normal",
+    /// "Pressed"); without it the order of the original applies.
     /// </summary>
     public static bool DrawArea(SKCanvas canvas, TextureCache tex, XElement? tpl,
         double W, double H, string? stateKey = null)
     {
         if (tpl is null) return false;
 
-        // Manche Vorlagen haben einen <Texture>-Block, andere die Felder direkt.
+        // Some templates carry a <Texture> block, others the fields directly.
         var t = Xml.Sub(tpl, "Texture") ?? tpl;
         string texName = Xml.Tx(t, "TextureName");
         if (texName.Length == 0) texName = Xml.Tx(tpl, "TextureName");
 
-        // "none" heißt absichtlich unsichtbar (z. B. reine Klickflächen).
+        // "none" means deliberately invisible (pure click areas, say).
         if (texName.Length == 0 || texName == "none") return false;
 
-        // Ist die Textur überhaupt deklariert? Sonst in den Prüfbericht.
+        // Is the texture declared at all? If not, into the report with it.
         if (!tex.IsDeclared(texName)) tex.MarkMissing(texName);
 
         var size = Pt(tpl, "Size");

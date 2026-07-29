@@ -6,16 +6,15 @@ using SkiaSharp;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Kleine Rechen- und Lesehelfer der Zeichenschicht. Portiert aus
-/// <c>num</c>, <c>pt</c>, <c>rgba</c> und <c>hexOf</c> der HTML-Fassung.
+/// Small arithmetic and reading helpers of the drawing layer. Ported from
+/// <c>num</c>, <c>pt</c>, <c>rgba</c> and <c>hexOf</c> of the HTML original.
 /// </summary>
 public static class RenderMath
 {
     /// <summary>
-    /// Zahl aus einem XML-Textwert. Bildet <c>parseFloat</c> nach: es
-    /// zählt der führende numerische Teil, alles danach wird ignoriert
-    /// ("16px" ergibt 16). Ohne verwertbaren Anfang gilt
-    /// <paramref name="def"/>.
+    /// A number out of an XML text value. Mirrors <c>parseFloat</c>: the
+    /// leading numeric part counts and everything after it is ignored ("16px"
+    /// yields 16). Without a usable start <paramref name="def"/> applies.
     /// </summary>
     public static double Num(string? s, double def = 0)
     {
@@ -34,7 +33,7 @@ public static class RenderMath
         }
         if (digits == 0) return def;
 
-        // Exponent nur übernehmen, wenn er vollständig ist (wie parseFloat).
+        // Take the exponent only if it is complete, just like parseFloat.
         int afterMantissa = i;
         if (i < n && (s[i] == 'e' || s[i] == 'E'))
         {
@@ -50,21 +49,20 @@ public static class RenderMath
     }
 
     /// <summary>
-    /// Runden wie JavaScript <c>Math.round</c>: die Hälfte geht IMMER
-    /// aufwärts, auch im Negativen (−1,5 → −1).
+    /// Rounding the way JavaScript <c>Math.round</c> does it: a half ALWAYS
+    /// goes up, negative values included (−1.5 becomes −1).
     ///
-    /// Nicht durch <see cref="Math.Round(double)"/> ersetzen: das rundet
-    /// bankerskonform zur geraden Zahl (0,5 → 0 statt 1) und weicht bei
-    /// negativen Werten zusätzlich ab. Beides verschiebt Elemente um einen
-    /// Pixel gegenüber dem Original — bei zentrierten Elementen und bei
-    /// Sprite-Stufen sichtbar.
+    /// Do not replace this with <see cref="Math.Round(double)"/>: that rounds
+    /// to even (0.5 becomes 0 instead of 1) and differs again for negative
+    /// values. Either difference shifts elements by one pixel against the
+    /// original — visible on centred elements and on sprite levels.
     /// </summary>
     public static double JsRound(double v) => Math.Floor(v + 0.5);
 
     /// <summary>
-    /// Punkt aus einem Unterelement mit &lt;X&gt;/&lt;Y&gt;
-    /// (z. B. &lt;Position&gt;). Null, wenn das Unterelement fehlt —
-    /// der Unterschied zu (0,0) ist an mehreren Stellen bedeutsam.
+    /// A point from a child element carrying &lt;X&gt;/&lt;Y&gt;
+    /// (e.g. &lt;Position&gt;). Null when the child is absent — the
+    /// difference from (0,0) matters in several places.
     /// </summary>
     public static SKPoint? Pt(XElement? node, string tag)
     {
@@ -74,8 +72,8 @@ public static class RenderMath
     }
 
     /// <summary>
-    /// Farbe aus einem Unterelement mit &lt;R&gt;&lt;G&gt;&lt;B&gt;&lt;A&gt;.
-    /// Fehlende Kanäle gelten als 255 (so das Original).
+    /// A colour from a child element carrying &lt;R&gt;&lt;G&gt;&lt;B&gt;&lt;A&gt;.
+    /// Missing channels count as 255, as in the original.
     /// </summary>
     public static SKColor ColorOf(XElement? node, string tag, SKColor def)
     {

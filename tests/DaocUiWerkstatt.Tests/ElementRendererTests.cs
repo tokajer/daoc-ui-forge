@@ -9,14 +9,14 @@ using Xunit;
 namespace DaocUiWerkstatt.Tests;
 
 /// <summary>
-/// Regressionsnetz für die Zeichenschicht. Der Schwerpunkt liegt auf den
-/// Geometrieregeln aus <c>.claude/skills/daoc-format/SKILL.md</c> §4 — sie
-/// sind mühsam erarbeitet, nicht offensichtlich, und ein Bruch fällt sonst
-/// erst am Bildschirm auf.
+/// The regression net for the drawing layer. The focus is on the geometry
+/// rules from <c>.claude/skills/daoc-format/SKILL.md</c> §4 — they were worked
+/// out the hard way, they are not obvious, and breaking one otherwise only
+/// shows up on screen.
 /// </summary>
 public class ElementRendererTests
 {
-    /// <summary>Paket aus XML-Schnipseln, ohne Datei- und Texturanteil.</summary>
+    /// <summary>A package from XML snippets, without files or textures.</summary>
     private static Package Pkg(string interfaceXml)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
@@ -29,8 +29,8 @@ public class ElementRendererTests
     private static XElement Def(string xml) => XElement.Parse(xml);
 
     /// <summary>
-    /// Ein Element zeichnen und seine Lage zurückgeben. Die Zielfläche ist
-    /// echt, damit auch die Zeichenaufrufe durchlaufen.
+    /// Draw one element and return its place. The target surface is real, so
+    /// that the drawing calls run as well.
     /// </summary>
     private static RenderedElement? Render(Package pkg, XElement def,
         double winW = 200, double winH = 100, RenderOptions? opt = null)
@@ -45,16 +45,16 @@ public class ElementRendererTests
     private static Package Empty() => Pkg("<Interface></Interface>");
 
     // ---------------------------------------------------------------
-    // Geometrie (SKILL §4)
+    // Geometry (SKILL §4)
     // ---------------------------------------------------------------
 
     [Fact]
-    public void OffsetRight_WirktNurOhneTopLeft()
+    public void OffsetRight_AppliesOnlyWithoutTopLeft()
     {
-        /* Die Regel, die Knopfreihen kippen lässt: OffsetRight ist eine
-           Verankerung, keine gespiegelte Position. Zusammen mit TopLeft
-           gilt weiter die linke Position — sonst dreht sich die
-           Reihenfolge einer Knopfreihe um (stats_index_window). */
+        /* The rule that tips button rows over: OffsetRight is an anchor, not
+           a mirrored position. Together with TopLeft the left position still
+           applies — otherwise the order of a button row reverses
+           (stats_index_window). */
         var pkg = Empty();
 
         var ohneTopLeft = Render(pkg, Def("""
@@ -79,10 +79,10 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void OffsetBottom_MisstImmerVomUnterenRand_AuchMitTopLeft()
+    public void OffsetBottom_AlwaysMeasuresFromTheBottom_EvenWithTopLeft()
     {
-        // Anders als waagerecht: senkrecht gilt die Verankerung AUCH
-        // zusammen mit TopLeft (Fußzeile in custom3).
+        // Unlike the horizontal case, the vertical anchor applies TOGETHER
+        // with TopLeft as well (the footer in custom3).
         var pkg = Empty();
 
         var el = Render(pkg, Def("""
@@ -98,11 +98,11 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void GrowWidth_MisstAbStartpunkt_NichtVomInhalt()
+    public void GrowWidth_MeasuresFromTheStartingPoint_NotFromTheContent()
     {
-        /* Sonst schaukelt sich die Fenstergröße hoch: Das Element wächst
-           bis zum Rand, gemessen AB SEINER POSITION. Bei X=30 und
-           Fensterbreite 200 sind das 170, nicht 200. */
+        /* Otherwise the window size ratchets up: the element grows to the
+           edge, measured FROM ITS OWN POSITION. At X=30 in a 200-wide window
+           that is 170, not 200. */
         var pkg = Empty();
 
         var el = Render(pkg, Def("""
@@ -118,12 +118,12 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void Zentrieren_RundetWieJavaScript_HalbeAufwaerts()
+    public void Centring_RoundsLikeJavaScript_HalvesGoUp()
     {
-        /* C# Math.Round rundet bankerskonform (0,5 -> 0), JavaScript immer
-           aufwärts (0,5 -> 1). Bei ungerader Restbreite verschiebt das das
-           Element um einen Pixel. Fensterbreite 201, Elementbreite 100 ->
-           (201-100)/2 = 50,5 -> 51. */
+        /* C# Math.Round rounds to even (0.5 -> 0), JavaScript always up
+           (0.5 -> 1). With an odd remaining width that shifts the element by a
+           pixel. Window width 201, element width 100 -> (201-100)/2 = 50.5
+           -> 51. */
         var pkg = Empty();
 
         var el = Render(pkg, Def("""
@@ -138,9 +138,9 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void JsRound_TrifftAuchImNegativen()
+    public void JsRound_IsRightForNegativesToo()
     {
-        // JavaScript: Math.round(-1.5) === -1, nicht -2.
+        // JavaScript: Math.round(-1.5) === -1, not -2.
         Assert.Equal(1, RenderMath.JsRound(0.5));
         Assert.Equal(-1, RenderMath.JsRound(-1.5));
         Assert.Equal(2, RenderMath.JsRound(1.5));
@@ -148,10 +148,10 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void LabelHoehe_IstBeschneidungsrahmen_KeineLayoutgroesse()
+    public void LabelHeight_IsAClippingFrame_NotALayoutSize()
     {
-        // <Height> bei Labels beschneidet nur. Zwei Labels dürfen sich
-        // überlappen, ohne dass jemand die Höhe „korrigiert".
+        // <Height> on labels only clips. Two labels may overlap without
+        // anyone "correcting" the height.
         var pkg = Empty();
 
         var el = Render(pkg, Def("""
@@ -162,92 +162,92 @@ public class ElementRendererTests
             """));
 
         Assert.NotNull(el);
-        Assert.Equal(4, el.Bounds.Height);   // unverändert übernommen
+        Assert.Equal(4, el.Bounds.Height);   // taken over unchanged
     }
 
     [Fact]
-    public void LabelOhneWidth_BekommtInhaltsbreite_FuerDieTrefferflaeche()
+    public void LabelWithoutWidth_GetsContentWidth_ForTheHitArea()
     {
-        /* Im Original setzte renderEl die Breite nur bei `if(w)`; ohne
-           <Width> war der Kasten inhaltsbreit. Ohne diese Nachbildung wäre
-           das Element null Pixel breit — und damit nicht anklickbar. */
+        /* In the original renderEl set the width only under `if(w)`; without
+           <Width> the box was content-wide. Without reproducing that the
+           element would be zero pixels wide — and thus not clickable. */
         var pkg = Empty();
 
-        var el = Render(pkg, Def("<LabelDef><Label>Beispieltext</Label></LabelDef>"));
+        var el = Render(pkg, Def("<LabelDef><Label>Sample text</Label></LabelDef>"));
 
         Assert.NotNull(el);
         Assert.True(el.Bounds.Width > 0,
-            "Ein Textfeld ohne <Width> muss eine messbare Breite haben.");
+            "A text field without <Width> must have a measurable width.");
     }
 
     [Fact]
-    public void FuehrendeLeerzeichenImAnzeigetext_BleibenErhalten()
+    public void LeadingSpacesInDisplayText_ArePreserved()
     {
-        /* DAoC-Pakete richten Text über führende Leerzeichen aus. In
-           custom3_window.xml steht <Data>         %</Data> — die neun
-           Leerzeichen schieben das Prozentzeichen hinter den Zahlenwert
-           davor. Werden sie getrimmt, steht dort „% 87" statt „87 %".
-           Das Original trimmt (tx, Zeile 488) und zeigt denselben Fehler;
-           hier wird bewusst abgewichen. */
+        /* DAoC packages align text with leading spaces. custom3_window.xml
+           contains <Data>         %</Data> — those nine spaces push the
+           per-cent sign behind the number in front of it. Trimmed, it reads
+           "% 87" instead of "87 %". The original trims (tx, line 488) and shows
+           the same fault; this deliberately deviates. */
         Assert.Equal("         %", Xml.TxDisplay(
             Def("<LabelDef><Data>         %</Data></LabelDef>"), "Data"));
 
-        // Mehrzeilig eingerückt = Formatierung der Datei, nicht Textinhalt.
-        Assert.Equal("Hallo", Xml.TxDisplay(Def("""
+        // Indented across lines = formatting of the file, not text content.
+        Assert.Equal("Hello", Xml.TxDisplay(Def("""
             <LabelDef><Data>
-                Hallo
+                Hello
             </Data></LabelDef>
             """), "Data"));
 
-        // Tx selbst trimmt weiter — Zahlen und Namen brauchen das.
+        // Tx itself still trims — numbers and names need that.
         Assert.Equal("%", Xml.Tx(
             Def("<LabelDef><Data>         %</Data></LabelDef>"), "Data"));
     }
 
     [Fact]
-    public void AusgerichteterText_LandetRechtsImKasten()
+    public void AlignedText_EndsUpAtTheRightOfTheBox()
     {
-        // Wirkt die Erhaltung auch beim Zeichnen? Der Text muss messbar
-        // breiter sein als das Zeichen allein.
+        // Does preserving them show up in the drawing too? The text has to be
+        // measurably wider than the sign on its own.
         var pkg = Empty();
 
-        var mitEinzug = Render(pkg, Def("<LabelDef><Data>         %</Data></LabelDef>"));
-        var ohneEinzug = Render(pkg, Def("<LabelDef><Data>%</Data></LabelDef>"));
+        var indented = Render(pkg, Def("<LabelDef><Data>         %</Data></LabelDef>"));
+        var plain = Render(pkg, Def("<LabelDef><Data>%</Data></LabelDef>"));
 
-        Assert.NotNull(mitEinzug);
-        Assert.NotNull(ohneEinzug);
-        Assert.True(mitEinzug.Bounds.Width > ohneEinzug.Bounds.Width,
-            "Die führenden Leerzeichen müssen die gemessene Breite vergrößern.");
+        Assert.NotNull(indented);
+        Assert.NotNull(plain);
+        Assert.True(indented.Bounds.Width > plain.Bounds.Width,
+            "The leading spaces have to increase the measured width.");
     }
 
     // ---------------------------------------------------------------
-    // Schrift (SKILL §4)
+    // Fonts (SKILL §4)
     // ---------------------------------------------------------------
 
     [Fact]
-    public void TtfHeight_IstZeilenhoehe_NichtSchriftgroesse()
+    public void TtfHeight_IsLineHeight_NotFontSize()
     {
-        /* Ohne Umrechnung wird der Text rund 25 % zu groß. <Height>13</Height>
-           bei Zeilenhöhe 1,3 em ergibt Schriftgröße 10, nicht 13. */
+        /* Without the conversion text comes out about 25 % too large.
+           <Height>13</Height> at a line height of 1.3 em gives font size 10,
+           not 13. */
         var pkg = Empty();
         pkg.Fonts["testfont"] = new FontRef { File = "", Height = 13, LineHeight = 1.3 };
 
         using var fonts = new FontProvider(pkg);
 
-        Assert.Equal(13f, fonts.LinePx("testfont"));   // Zeilenhöhe
-        Assert.Equal(10f, fonts.SizePx("testfont"));   // Schriftgröße
+        Assert.Equal(13f, fonts.LinePx("testfont"));   // line height
+        Assert.Equal(10f, fonts.SizePx("testfont"));   // font size
     }
 
     // ---------------------------------------------------------------
-    // Zustände und Vorlagen
+    // States and templates
     // ---------------------------------------------------------------
 
     [Fact]
-    public void Wirkungssymbol_IstOhnePassendenZustandUnsichtbar()
+    public void EffectIcon_IsInvisibleWithoutAMatchingState()
     {
-        /* Statuseffekt-Vorlagen (*_mez, *_diz, *_psn, *_ns) zeigen ihren
-           Effekt über die SPRITE-STUFE, nicht über Ein-/Ausblenden. Ohne
-           gewählten Zustand ist keiner aktiv — wie im Spiel bei „gesund". */
+        /* Effect templates (*_mez, *_diz, *_psn, *_ns) show their effect
+           through the SPRITE LEVEL, not by showing and hiding. With no state
+           chosen none is active — as with "healthy" in the game. */
         var pkg = Pkg("""
             <Interface>
               <StatusIconTemplate><Name>grp_mez</Name>
@@ -258,23 +258,23 @@ public class ElementRendererTests
             """);
         var def = Def("<StatusIconDef><TemplateName>grp_mez</TemplateName></StatusIconDef>");
 
-        var aus = Render(pkg, def, opt: new RenderOptions { SimulatedState = 0 });
-        Assert.NotNull(aus);
-        Assert.False(aus.Visible);
+        var off = Render(pkg, def, opt: new RenderOptions { SimulatedState = 0 });
+        Assert.NotNull(off);
+        Assert.False(off.Visible);
 
-        // Mez = Zustand 1 → sichtbar
-        var an = Render(pkg, def, opt: new RenderOptions { SimulatedState = 1 });
-        Assert.NotNull(an);
-        Assert.True(an.Visible);
+        // mez = state 1 → visible
+        var on = Render(pkg, def, opt: new RenderOptions { SimulatedState = 1 });
+        Assert.NotNull(on);
+        Assert.True(on.Visible);
 
-        // Diz = Zustand 2 → dieses Symbol bleibt aus
-        var falscherZustand = Render(pkg, def, opt: new RenderOptions { SimulatedState = 2 });
-        Assert.NotNull(falscherZustand);
-        Assert.False(falscherZustand.Visible);
+        // diz = state 2 → this icon stays off
+        var wrongState = Render(pkg, def, opt: new RenderOptions { SimulatedState = 2 });
+        Assert.NotNull(wrongState);
+        Assert.False(wrongState.Visible);
     }
 
     [Fact]
-    public void FehlendeVorlage_LandetImPruefbericht()
+    public void MissingTemplate_ShowsUpInTheReport()
     {
         var pkg = Empty();
         var el = Render(pkg, Def("""
@@ -288,9 +288,9 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void TemplateName_none_IstKeinFehlendeVorlage()
+    public void TemplateName_none_IsNotAMissingTemplate()
     {
-        // "none" heißt ausdrücklich „absichtlich keine" — kein Prüfbefund.
+        // "none" explicitly means "deliberately none" — not a finding.
         var pkg = Empty();
         var el = Render(pkg, Def("""
             <ButtonDef><TemplateName>none</TemplateName>
@@ -303,11 +303,11 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void TexturImSpielordner_WirdGetrenntAusgewiesen()
+    public void TextureInTheGameFolder_IsReportedSeparately()
     {
-        /* Die Vorlage ist da, ihre Textur verweist aber in den Spielordner
-           (atlantis/…). Das ist KEIN Paketfehler — das Element wird
-           markiert und die Textur getrennt gemeldet (SKILL §4). */
+        /* The template is there, but its texture points into the game folder
+           (atlantis/…). That is NOT a package error — the element is marked and
+           the texture reported separately (SKILL §4). */
         var pkg = Pkg("""
             <Interface>
               <ImageAreaTemplate><Name>pfeil</Name>
@@ -317,20 +317,20 @@ public class ElementRendererTests
               </ImageAreaTemplate>
             </Interface>
             """);
-        pkg.Textures["smallarrows"] = "atlantis/smallarrows.dds";   // Datei fehlt
+        pkg.Textures["smallarrows"] = "atlantis/smallarrows.dds";   // file is absent
 
         var el = Render(pkg, Def("<ImageAreaDef><TemplateName>pfeil</TemplateName></ImageAreaDef>"));
 
         Assert.NotNull(el);
-        Assert.Null(el.MissingTemplate);                       // Vorlage ist vorhanden
+        Assert.Null(el.MissingTemplate);                       // the template is present
         Assert.Contains("smallarrows", el.MissingTextures);
         Assert.Contains("smallarrows", pkg.MissingTextures);
     }
 
     [Fact]
-    public void VorlagenSucheBevorzugtDenErwartetenTyp()
+    public void TemplateLookupPrefersTheExpectedType()
     {
-        // Gleicher Name in zwei Typen: der erwartete Typ gewinnt.
+        // Same name in two types: the expected type wins.
         var pkg = Pkg("""
             <Interface>
               <ButtonTemplate><Name>doppelt</Name><Size><X>40</X><Y>20</Y></Size></ButtonTemplate>
@@ -341,23 +341,23 @@ public class ElementRendererTests
         var el = Render(pkg, Def("<ButtonDef><TemplateName>doppelt</TemplateName></ButtonDef>"));
 
         Assert.NotNull(el);
-        Assert.Equal(40, el.Bounds.Width);   // aus dem ButtonTemplate
+        Assert.Equal(40, el.Bounds.Width);   // from the ButtonTemplate
         Assert.Equal(20, el.Bounds.Height);
     }
 
     [Fact]
-    public void UnbekannterElementtyp_LiefertNull()
+    public void UnknownElementType_ReturnsNull()
     {
-        // Im Original: default: return null.
+        // In the original: default: return null.
         Assert.Null(Render(Empty(), Def("<VoelligUnbekanntDef><Width>10</Width></VoelligUnbekanntDef>")));
     }
 
     // ---------------------------------------------------------------
-    // Größen aus der Vorlage
+    // Sizes from the template
     // ---------------------------------------------------------------
 
     [Fact]
-    public void FullResizeImage_FuelltDasFenster_WennNichtsAngegeben()
+    public void FullResizeImage_FillsTheWindow_WhenNothingIsGiven()
     {
         var pkg = Empty();
         var el = Render(pkg, Def("<FullResizeImageDef><TemplateName>none</TemplateName></FullResizeImageDef>"),
@@ -369,11 +369,11 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void HorizontalResizeButton_LoestSeineInnereVorlageAuf()
+    public void HorizontalResizeButton_ResolvesItsInnerTemplate()
     {
-        /* HorizontalResizeButtonTemplate zeichnet nicht selbst, sondern
-           verweist über <Normal> auf ein HorizontalResizeImageTemplate.
-           Die Höhe kommt dabei aus der äußeren Vorlage. */
+        /* HorizontalResizeButtonTemplate does not draw itself; it points
+           through <Normal> at a HorizontalResizeImageTemplate. The height comes
+           from the outer template. */
         var pkg = Pkg("""
             <Interface>
               <HorizontalResizeButtonTemplate><Name>knopf</Name>
@@ -398,7 +398,7 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void VerticalResizeImage_ErbtBreiteAusDerVorlage_UndHoeheVomFenster()
+    public void VerticalResizeImage_TakesWidthFromTheTemplate_AndHeightFromTheWindow()
     {
         var pkg = Pkg("""
             <Interface>
@@ -418,10 +418,10 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void DynamicImage_BringtMasseSelbstMit()
+    public void DynamicImage_BringsItsOwnMeasurements()
     {
-        // DynamicImageDef braucht keine Vorlage: Textur und Maße stehen
-        // direkt im Element.
+        // DynamicImageDef needs no template: texture and measurements sit in
+        // the element itself.
         var pkg = Empty();
         var el = Render(pkg, Def("""
             <DynamicImageDef><TextureName>eigen</TextureName>
@@ -436,10 +436,10 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void IconSet_LeitetRasterAusDerFlaecheAb()
+    public void IconSet_DerivesTheGridFromItsArea()
     {
-        /* Ohne <Rows>/<Columns> ergibt sich das Raster aus der Fläche und
-           der Zellgröße: 64 / (16+0) = 4 Spalten, 32 / 16 = 2 Zeilen. */
+        /* Without <Rows>/<Columns> the grid follows from the area and the cell
+           size: 64 / (16+0) = 4 columns, 32 / 16 = 2 rows. */
         var pkg = Pkg("""
             <Interface>
               <IconSetTemplate><Name>raster</Name><IconTemplate>zelle</IconTemplate></IconSetTemplate>
@@ -458,7 +458,7 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void Reiter_WerdenEingesammelt_UndErsterIstAktiv()
+    public void Tabs_AreCollected_AndTheFirstIsActive()
     {
         var pkg = Pkg("<Interface><TabsTemplate><Name>reiter</Name></TabsTemplate></Interface>");
         var def = Def("""
@@ -480,13 +480,13 @@ public class ElementRendererTests
     }
 
     // ---------------------------------------------------------------
-    // Pixel: Aufzeichnen -> Verschieben -> Beschneiden
+    // Pixels: record -> shift -> clip
     // ---------------------------------------------------------------
 
     /// <summary>
-    /// Einfarbige Textur als PNG. Der TextureCache erkennt .tga und .dds
-    /// selbst und überlässt alles andere Skia — PNG ist daher der kürzeste
-    /// Weg zu einer echten Textur im Test.
+    /// A single-colour texture as PNG. The TextureCache recognises .tga and
+    /// .dds itself and leaves everything else to Skia — PNG is therefore the
+    /// shortest route to a real texture in a test.
     /// </summary>
     private static byte[] SolidPng(int w, int h, SKColor color)
     {
@@ -498,7 +498,7 @@ public class ElementRendererTests
     }
 
     /// <summary>
-    /// Paket mit einer echten, ladbaren Textur namens „tex" (32x32, rot).
+    /// A package with a real, loadable texture called "tex" (32x32, red).
     /// </summary>
     private static Package PkgWithTexture(string interfaceXml)
     {
@@ -511,13 +511,13 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void GezeichnetesBild_LandetAnDerPositionDesElements()
+    public void DrawnImage_EndsUpAtThePositionOfTheElement()
     {
-        /* Prüft die Kette, auf der die ganze Zeichenschicht steht: Inhalt
-           wird in lokalen Koordinaten aufgezeichnet und erst danach
-           verschoben (weil die Randausrichtung die endgültige Größe
-           braucht). Geht die Verschiebung verloren, klebt alles in der
-           linken oberen Ecke — und keiner der Geometrietests merkt es. */
+        /* Checks the chain the whole drawing layer rests on: content is
+           recorded in local coordinates and only shifted afterwards (because
+           edge alignment needs the final size). If the shift goes missing
+           everything sticks in the top left corner — and not one of the
+           geometry tests notices. */
         var pkg = PkgWithTexture("""
             <Interface>
               <Texture><Name>tex</Name><File>tex.png</File></Texture>
@@ -542,16 +542,16 @@ public class ElementRendererTests
         Assert.NotNull(el);
         Assert.Equal(new SKRect(20, 30, 30, 40), el.Bounds);
 
-        Assert.Equal(255, bmp.GetPixel(25, 35).Red);   // mitten im Element
-        Assert.Equal(0, bmp.GetPixel(5, 5).Alpha);     // außerhalb bleibt leer
-        Assert.Equal(0, bmp.GetPixel(35, 45).Alpha);   // hinter dem Element auch
+        Assert.Equal(255, bmp.GetPixel(25, 35).Red);   // in the middle of the element
+        Assert.Equal(0, bmp.GetPixel(5, 5).Alpha);     // outside stays empty
+        Assert.Equal(0, bmp.GetPixel(35, 45).Alpha);   // and so does past the element
     }
 
     [Fact]
-    public void InhaltWirdAufDieElementflaecheBeschnitten()
+    public void ContentIsClippedToTheElementBox()
     {
-        /* .el { overflow:hidden } im Original. Die Vorlage liefert 20x20,
-           das Element erklärt aber nur 8x8 — der Rest muss verschwinden. */
+        /* .el { overflow:hidden } in the original. The template supplies
+           20x20 but the element declares only 8x8 — the rest has to go. */
         var pkg = PkgWithTexture("""
             <Interface>
               <Texture><Name>tex</Name><File>tex.png</File></Texture>
@@ -574,19 +574,19 @@ public class ElementRendererTests
               <Width>8</Width><Height>8</Height></ImageAreaDef>
             """), 40, 40);
 
-        Assert.Equal(255, bmp.GetPixel(4, 4).Red);   // innerhalb
-        Assert.Equal(0, bmp.GetPixel(12, 4).Alpha);  // jenseits der 8 px
+        Assert.Equal(255, bmp.GetPixel(4, 4).Red);   // inside
+        Assert.Equal(0, bmp.GetPixel(12, 4).Alpha);  // beyond the 8 px
         Assert.Equal(0, bmp.GetPixel(4, 12).Alpha);
     }
 
     [Fact]
-    public void NeunFelderHintergrund_WirdGekacheltNichtGedehnt()
+    public void NineSliceBackground_IsTiledNotStretched()
     {
-        /* Die Kernregel für dehnbare Bilder (SKILL §4): Die Mitte wird
-           WIEDERHOLT. Bei einer 4-px-Kachel und 12 px Zielbreite müssen
-           drei Kacheln entstehen — nicht eine gestreckte. Prüfbar über die
-           Deckung: gedehnt wäre die Fläche identisch, aber die letzte
-           Kachel wird beschnitten, darum zählen wir gefüllte Pixel. */
+        /* The core rule for stretchable images (SKILL §4): the centre is
+           REPEATED. With a 4 px tile and a 12 px target width three tiles have
+           to appear — not one stretched one. Checkable through coverage:
+           stretched the area would look identical, but the last tile gets
+           clipped, so we count filled pixels. */
         var pkg = PkgWithTexture("""
             <Interface>
               <Texture><Name>tex</Name><File>tex.png</File></Texture>
@@ -608,23 +608,23 @@ public class ElementRendererTests
               <Width>12</Width><Height>12</Height></FullResizeImageDef>
             """), 20, 20);
 
-        // Ohne Ecken und Kanten besteht die Fläche nur aus der Mitte:
-        // 12x12 müssen vollständig gefüllt sein.
+        // Without corners and edges the area consists of the centre alone:
+        // 12x12 have to be filled completely.
         for (int y = 0; y < 12; y++)
         for (int x = 0; x < 12; x++)
             Assert.Equal(255, bmp.GetPixel(x, y).Red);
 
-        Assert.Equal(0, bmp.GetPixel(13, 13).Alpha);   // außerhalb
+        Assert.Equal(0, bmp.GetPixel(13, 13).Alpha);   // outside
     }
 
     // ---------------------------------------------------------------
-    // Beispieldaten
+    // Sample data
     // ---------------------------------------------------------------
 
     [Fact]
-    public void ScalarLabel_OhneBeispieldaten_ZeigtNull()
+    public void ScalarLabel_WithoutSampleData_ShowsZero()
     {
-        // showDummy aus: ScalarLabelDef zeigt "0", nicht den Adapternamen.
+        // showDummy off: ScalarLabelDef shows "0", not the adapter name.
         var el = Render(Empty(), Def("""
             <ScalarLabelDef><Adapter>group_health0</Adapter>
               <Width>40</Width><Height>12</Height></ScalarLabelDef>
@@ -635,19 +635,18 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void Beispieldaten_VeraendernDieXmlNicht()
+    public void SampleData_DoesNotChangeTheXml()
     {
-        /* Grundsatz: Beispielinhalte sind reine Darstellung. Würde der
-           Renderer sie in den Baum schreiben, landeten sie beim Speichern
-           im Paket. */
+        /* A principle: sample content is presentation only. If the renderer
+           wrote it into the tree it would end up in the package on save. */
         var def = Def("""
             <LabelDef><Adapter>group_name0</Adapter>
               <Width>60</Width><Height>12</Height></LabelDef>
             """);
-        string vorher = def.ToString();
+        string before = def.ToString();
 
         Render(Empty(), def, opt: new RenderOptions { ShowSampleData = true });
 
-        Assert.Equal(vorher, def.ToString());
+        Assert.Equal(before, def.ToString());
     }
 }

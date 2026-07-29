@@ -1,17 +1,17 @@
-# Ausliefern und Aktualisieren
+# Shipping and updating
 
-Die Anwendung wird mit [Velopack](https://velopack.io) verpackt und
-aktualisiert: Windows als Setup/exe, Linux als AppImage.
+The application is packaged and updated with [Velopack](https://velopack.io): a
+setup/exe on Windows, an AppImage on Linux.
 
-## Einmalige Vorbereitung
+## One-off preparation
 
-1. Velopack-Werkzeug installieren:
+1. Install the Velopack tool:
    ```bash
    dotnet tool install -g vpk
    ```
-2. Feed-Quelle setzen: in `src/DaocUiWerkstatt.App/UpdateService.cs` die
-   Konstante `RepoUrl` auf das GitHub-Repository setzen, z. B.
-   `https://github.com/DEIN_NUTZER/daoc-ui-werkstatt`.
+2. Set the feed source: in `src/DaocUiWerkstatt.App/UpdateService.cs`, point the
+   constant `RepoUrl` at the GitHub repository, e.g.
+   `https://github.com/YOUR_USER/daoc-ui-forge`.
 
 ## Windows
 
@@ -24,8 +24,8 @@ vpk pack \
   --mainExe DaocUiWerkstatt.exe
 ```
 
-Erzeugt im Ordner `Releases/`: ein Setup, ein Voll- und ein Delta-Paket
-sowie `RELEASES` (die Feed-Datei).
+Produces, in the `Releases/` folder: a setup, a full and a delta package, plus
+`RELEASES` (the feed file).
 
 ## Linux
 
@@ -38,28 +38,28 @@ vpk pack \
   --mainExe DaocUiWerkstatt
 ```
 
-Erzeugt ein AppImage. Reine `.deb`/`.rpm`-Pakete verwaltet Velopack nicht;
-die liefen getrennt über die Distributions-Paketverwaltung und werden von
-der eingebauten Updateprüfung nicht aktualisiert.
+Produces an AppImage. Velopack does not manage plain `.deb`/`.rpm` packages;
+those would go through the distribution's package manager separately and are not
+updated by the built-in update check.
 
-## Veröffentlichen
+## Publishing
 
-Die Dateien aus `Releases/` als GitHub-Release hochladen. Die laufende
-Anwendung prüft beim Start über `UpdateService` gegen diesen Feed, lädt
-ein Update im Hintergrund und wendet es beim nächsten Start an.
+Upload the files from `Releases/` as a GitHub release. On start the running
+application checks against that feed through `UpdateService`, downloads an update
+in the background and applies it on the next start.
 
-## Versionsnummer
+## Version number
 
-Zentral in `Directory.Build.props` (`<Version>`). Beim Packen
-`--packVersion` passend mitgeben. Konvention: [SemVer](https://semver.org).
+Centrally in `Directory.Build.props` (`<Version>`). Pass a matching
+`--packVersion` when packing. Convention: [SemVer](https://semver.org).
 
-## Signierung (später)
+## Signing (later)
 
-Ohne Codesignatur warnt Windows SmartScreen bei der Installation. Für die
-Weitergabe lohnt ein Zertifikat; Velopack kann beim Packen signieren
-(`--signParams`). Für den Anfang nicht nötig.
+Without a code signature Windows SmartScreen warns during installation. A
+certificate is worth it for wider distribution; Velopack can sign while packing
+(`--signParams`). Not needed to begin with.
 
-## Zielplattform-Hinweis
+## A note on the target platform
 
-`net8.0` ist LTS. Beim Umstieg auf eine neuere LTS genügt die eine Zeile
-in `Directory.Build.props`; die Publish-Befehle bleiben gleich.
+The target framework lives in `Directory.Build.props` (currently `net10.0`).
+Moving to a newer one is that single line; the publish commands stay the same.

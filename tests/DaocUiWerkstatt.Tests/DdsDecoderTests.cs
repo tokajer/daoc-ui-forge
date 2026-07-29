@@ -18,13 +18,13 @@ public class DdsDecoderTests
         (uint)(s[0] | (s[1] << 8) | (s[2] << 16) | (s[3] << 24));
 
     /// <summary>
-    /// Baut eine 4x4-DXT1-DDS mit einem einzigen Block. c0 ist reines
-    /// Rot (RGB565 0xF800), c1 schwarz, alle Pixelindizes 0 → alle
-    /// Pixel rot, alpha 255.
+    /// Builds a 4x4 DXT1 DDS with a single block. c0 is pure red
+    /// (RGB565 0xF800), c1 black, every pixel index 0 → every pixel red,
+    /// alpha 255.
     /// </summary>
     private static byte[] BuildDxt1SolidRed()
     {
-        var b = new byte[128 + 8]; // Header + 1 Block (8 Byte für DXT1)
+        var b = new byte[128 + 8]; // header + 1 block (8 bytes for DXT1)
         // Magic "DDS "
         b[0] = (byte)'D'; b[1] = (byte)'D'; b[2] = (byte)'S'; b[3] = (byte)' ';
         W32(b, 12, 4);   // height
@@ -76,7 +76,7 @@ public class DdsDecoderTests
         W32(b, 16, 1); // width
         W32(b, 80, 0x41); // pfFlags: RGB (0x40) | AlphaPixels (0x1), nicht komprimiert
         W32(b, 88, 32);   // rgbBits
-        // BGRA für Rot mit alpha 128: B=0,G=0,R=255,A=128
+        // BGRA for red with alpha 128: B=0,G=0,R=255,A=128
         b[128] = 0; b[129] = 0; b[130] = 255; b[131] = 128;
 
         using var bmp = DdsDecoder.Decode(b);

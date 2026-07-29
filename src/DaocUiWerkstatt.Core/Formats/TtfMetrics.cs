@@ -1,22 +1,21 @@
 namespace DaocUiWerkstatt.Core.Formats;
 
 /// <summary>
-/// Liest die Zeilenhöhe (in em) direkt aus den <c>head</c>- und
-/// <c>hhea</c>-Tabellen einer TTF. Portiert aus <c>ttfLineHeight</c>.
+/// Reads the line height (in em) straight out of the <c>head</c> and
+/// <c>hhea</c> tables of a TTF. Ported from <c>ttfLineHeight</c>.
 ///
-/// Hintergrund (siehe docs/ARCHITEKTUR.md, §3.4): In DAoC ist
-/// <c>&lt;TTFFont&gt;&lt;Height&gt;</c> die Zeilenhöhe in Pixeln, nicht
-/// die Schriftgröße. Die tatsächliche Schriftgröße ergibt sich als
-/// <c>Height / Zeilenhöhe</c>, wobei die Zeilenhöhe hier aus den
-/// TTF-Metriken kommt: <c>(ascender - descender + lineGap) / unitsPerEm</c>.
-/// Ohne diese Umrechnung wird alles ~25 % zu groß gezeichnet.
+/// Background (see docs/ARCHITEKTUR.md, §3.4): in DAoC
+/// <c>&lt;TTFFont&gt;&lt;Height&gt;</c> is the line height in pixels, not the
+/// font size. The actual font size works out as <c>Height / line height</c>,
+/// where the line height comes from the TTF metrics:
+/// <c>(ascender - descender + lineGap) / unitsPerEm</c>. Without that
+/// conversion everything is drawn about 25 % too large.
 /// </summary>
 public static class TtfMetrics
 {
     /// <returns>
-    /// Zeilenhöhe in em (typisch ~1,3) oder 0, wenn die Datei nicht
-    /// lesbar ist oder das Ergebnis außerhalb des Plausibilitätsbands
-    /// (0,5..4) liegt.
+    /// Line height in em (typically about 1.3), or 0 when the file cannot be
+    /// read or the result falls outside the plausible band (0.5..4).
     /// </returns>
     public static double LineHeightEm(byte[] buf)
     {
@@ -50,7 +49,7 @@ public static class TtfMetrics
         }
     }
 
-    // TTF-Tabellen sind big-endian.
+    // TTF tables are big-endian.
     private static int U16(byte[] b, int o) => (b[o] << 8) | b[o + 1];
 
     private static short I16(byte[] b, int o) => (short)((b[o] << 8) | b[o + 1]);

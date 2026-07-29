@@ -4,32 +4,32 @@ using System.Text.Json;
 namespace DaocUiWerkstatt.Core.Reference;
 
 /// <summary>
-/// Referenzdaten aus dem originalen DAoCEd (Brad Townsend): Beispiel-
-/// werte für Adapter, Farb-Adapter, Ereignisbeschreibungen und
-/// Chatpuffer. Als eingebettete JSON-Ressourcen ausgeliefert.
+/// Reference data from the original DAoCEd (Brad Townsend): sample values for
+/// adapters, colour adapters, event descriptions and chat buffers. Shipped as
+/// embedded JSON resources.
 ///
-/// Diese Tabellen ersetzen geratene Werte: Balken füllen sich im
-/// echten Verhältnis (z. B. 20/100), Texte zeigen realistische Länge.
-/// Die XML wird dabei nie verändert.
+/// These tables take the place of guessed values: bars fill in their real
+/// proportion (20/100, say), and text shows a realistic length. The XML is
+/// never modified in the process.
 /// </summary>
 public sealed class ReferenceData
 {
-    /// <summary>Momentanwerte (A.s im Original): Adaptername → Wert.</summary>
+    /// <summary>Current values (A.s in the original): adapter name → value.</summary>
     public IReadOnlyDictionary<string, string> Current { get; }
 
-    /// <summary>Maximalwerte (A.m): Adaptername → Wert.</summary>
+    /// <summary>Maximum values (A.m): adapter name → value.</summary>
     public IReadOnlyDictionary<string, string> Max { get; }
 
-    /// <summary>Beispieltexte (A.t): Adaptername → Text.</summary>
+    /// <summary>Sample text (A.t): adapter name → text.</summary>
     public IReadOnlyDictionary<string, string> Texts { get; }
 
-    /// <summary>Farb-Adapter: Name → Hex ohne #.</summary>
+    /// <summary>Colour adapters: name → hex without #.</summary>
     public IReadOnlyDictionary<string, string> Colors { get; }
 
-    /// <summary>Ereignisname → Beschreibung (HTML, mit &lt;br&gt;).</summary>
+    /// <summary>Event name → description (HTML, with &lt;br&gt;).</summary>
     public IReadOnlyDictionary<string, string> Events { get; }
 
-    /// <summary>Chatpuffer nach BufferName: "chat", "system".</summary>
+    /// <summary>Chat buffers by BufferName: "chat", "system".</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Buffers { get; }
 
     private ReferenceData(
@@ -46,7 +46,7 @@ public sealed class ReferenceData
 
     private static readonly Lazy<ReferenceData> _default = new(Load);
 
-    /// <summary>Gemeinsam genutzte, einmalig geladene Instanz.</summary>
+    /// <summary>The shared instance, loaded once.</summary>
     public static ReferenceData Default => _default.Value;
 
     private static ReferenceData Load()
@@ -55,15 +55,15 @@ public sealed class ReferenceData
 
         T Read<T>(string name)
         {
-            // Ressourcenname: DaocUiWerkstatt.Core.Reference.<name>
+            // Resource name: DaocUiWerkstatt.Core.Reference.<name>
             string res = $"DaocUiWerkstatt.Core.Reference.{name}";
             using var s = asm.GetManifestResourceStream(res)
-                ?? throw new InvalidOperationException($"Ressource fehlt: {res}");
+                ?? throw new InvalidOperationException($"Resource missing: {res}");
             return JsonSerializer.Deserialize<T>(s)
-                ?? throw new InvalidOperationException($"Ressource leer: {res}");
+                ?? throw new InvalidOperationException($"Resource empty: {res}");
         }
 
-        // a.json hat die Form {"s":{...},"m":{...},"t":{...}}
+        // a.json has the shape {"s":{...},"m":{...},"t":{...}}
         var a = Read<Dictionary<string, Dictionary<string, string>>>("a.json");
         var colors = Read<Dictionary<string, string>>("colors.json");
         var events = Read<Dictionary<string, string>>("events.json");

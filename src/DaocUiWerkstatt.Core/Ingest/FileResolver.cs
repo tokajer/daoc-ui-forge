@@ -1,16 +1,16 @@
 namespace DaocUiWerkstatt.Core.Ingest;
 
 /// <summary>
-/// Löst Textur- und Schriftpfade gegen die Dateien des Pakets auf.
-/// Portiert aus <c>normPath</c> und <c>findFile</c> der HTML-Fassung.
+/// Resolves texture and font paths against the files of the package. Ported
+/// from <c>normPath</c> and <c>findFile</c> of the HTML original.
 ///
-/// DAoC referenziert Assets auf verschiedene Weisen (mit/ohne
-/// führendes "custom/", mit Teilpfaden). Die Auflösung probiert
-/// mehrere Strategien in fester Reihenfolge durch.
+/// DAoC references assets in several ways (with and without a leading
+/// "custom/", with partial paths). Resolution works through a fixed sequence
+/// of strategies.
 /// </summary>
 public static class FileResolver
 {
-    /// <summary>Backslashes zu Slashes, klein, führendes "./" bzw. "/" entfernen.</summary>
+    /// <summary>Backslashes to slashes, lower case, leading "./" or "/" removed.</summary>
     public static string NormPath(string p)
     {
         string n = p.Replace('\\', '/').ToLowerInvariant();
@@ -19,23 +19,23 @@ public static class FileResolver
         return n;
     }
 
-    /// <returns>Normalisierter Schlüssel in <paramref name="files"/> oder null.</returns>
+    /// <returns>Normalised key in <paramref name="files"/>, or null.</returns>
     public static string? Find(IReadOnlyDictionary<string, byte[]> files, string path)
     {
         string n = NormPath(path);
         if (files.ContainsKey(n)) return n;
 
-        // 1) voller Pfad als Endung
+        // 1) the full path as a suffix
         foreach (var k in files.Keys)
             if (k.EndsWith("/" + n, StringComparison.Ordinal)) return k;
 
-        // 2) Pfad ohne führendes "custom/" (so referenziert DAoC seine Assets)
+        // 2) path without a leading "custom/" (how DAoC references its assets)
         string stripped = n.StartsWith("custom/") ? n.Substring("custom/".Length) : n;
         if (files.ContainsKey(stripped)) return stripped;
         foreach (var k in files.Keys)
             if (k.EndsWith("/" + stripped, StringComparison.Ordinal)) return k;
 
-        // 3) letzte zwei Pfadsegmente (z. B. ghost/ghost_uielements.tga)
+        // 3) the last two path segments (e.g. ghost/ghost_uielements.tga)
         var seg = stripped.Split('/');
         if (seg.Length >= 2)
         {
@@ -44,7 +44,7 @@ public static class FileResolver
                 if (k.EndsWith("/" + tail, StringComparison.Ordinal)) return k;
         }
 
-        // 4) Notnagel: reiner Dateiname
+        // 4) last resort: the bare file name
         string base_ = seg[^1];
         foreach (var k in files.Keys)
         {

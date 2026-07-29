@@ -1,69 +1,72 @@
-# DAoC UI Werkstatt (Desktop)
+# DAoC UI Forge (desktop)
 
-Vorschau und Editor für Oberflächenpakete von *Dark Age of Camelot* —
-als plattformübergreifende Desktop-Anwendung für Windows und Linux.
+Preview and editor for user-interface packages of *Dark Age of Camelot* — a
+cross-platform desktop application for Windows and Linux.
 
-Das Werkzeug liest ein UI-Paket (XML, Texturen, Schriften) und zeichnet
-die Fenster so, wie sie im Spiel aussehen — mit den echten Texturen und
-Schriften des Pakets. Fenster und Vorlagen lassen sich bearbeiten und
-wieder ausgeben.
+The tool reads a UI package (XML, textures, fonts) and draws its windows the way
+they look in the game, using the package's real textures and fonts. Windows and
+templates can be edited and written back out.
 
-Vorbild ist [DAoCEd](http://www.bradtownsend.com/daoced) von Brad
-Townsend. Dies ist die Neufassung der ursprünglichen Ein-Datei-HTML-App
-als native Anwendung (C# / .NET, Avalonia, SkiaSharp).
+The model is [DAoCEd](http://www.bradtownsend.com/daoced) by Brad Townsend. This
+is the rewrite of the original single-file HTML app as a native application
+(C# / .NET, Avalonia, SkiaSharp).
 
-## Warum Desktop
+## Why a desktop app
 
-Die HTML-Fassung war vollständig und lief offline im Browser, hatte aber
-zwei prinzipielle Grenzen: sie konnte nicht direkt aus dem Spielordner
-laden (`ClientLoadAction`) und keine TTF-Schriften erzeugen
-(`CreateFontAction`). Beide Funktionen werden in der Desktop-Fassung
-möglich. Zudem rendert SkiaSharp auf allen Plattformen identisch — anders
-als zwei verschiedene System-WebViews.
+The HTML version was complete and ran offline in a browser, but it had two
+fundamental limits: it could not load straight from the game folder
+(`ClientLoadAction`) and could not create TTF fonts (`CreateFontAction`). Both
+become possible in the desktop version. On top of that SkiaSharp renders
+identically on every platform — unlike two different system WebViews.
 
-## Aufbau des Repos
+## Layout of the repository
 
 ```
 src/
-  DaocUiWerkstatt.Core/   plattformfreie Logik, nur SkiaSharp, testbar
-    Formats/    TGA-/DDS-Dekoder, TTF-Metriken
-    Model/      Package, WindowDef, FontRef, XML-Helfer
-    Ingest/     PackageLoader (Ordner + ZIP), Pfadauflösung
-    Render/     Element- und Fenster-Rendering (im Aufbau)
-    Reference/  Beispieldaten aus DAoCEd (eingebettete JSON)
-  DaocUiWerkstatt.App/    Avalonia-Oberfläche, Velopack-Updates
+  DaocUiWerkstatt.Core/   platform-free logic, SkiaSharp only, testable
+    Formats/    TGA/DDS decoders, TTF metrics
+    Model/      Package, WindowDef, FontRef, XML helpers
+    Ingest/     PackageLoader (folder + ZIP), path resolution
+    Render/     element and window rendering (complete)
+    Reference/  sample data from DAoCEd (embedded JSON)
+  DaocUiWerkstatt.App/    Avalonia interface, Velopack updates
 tests/
-  DaocUiWerkstatt.Tests/  xUnit-Tests (Dekoder, Ingest, Metriken)
+  DaocUiWerkstatt.Tests/  xUnit tests (decoders, ingest, metrics, rendering)
+tools/
+  DaocUiWerkstatt.SmokeTest/  renders a real package, writes PNGs
 docs/
-  ARCHITEKTUR.md          Aufbau, Format-Eigenheiten, Portierungsstand
-.claude/skills/           Wissensspeicher für die Weiterentwicklung
+  ARCHITEKTUR.md          structure, format quirks, state of the port
+.claude/skills/           the knowledge store for further work
 ```
 
-Der `Core` referenziert bewusst **keine** UI-Bibliothek. So laufen die
-Format-Tests headless — das ist die Regressionsprüfung, die schon in der
-HTML-Fassung Funktionsverluste aufgedeckt hat.
+`Core` deliberately references **no** UI library. That is what lets the format
+tests run headless — the regression check that already uncovered losses of
+function in the HTML version.
 
-## Bauen und Ausführen
+## Building and running
 
-Voraussetzung: .NET SDK 8 (oder neuer; Zielframework zentral in
+Requirement: the .NET SDK (target framework centrally in
 `Directory.Build.props`).
 
 ```bash
 dotnet restore
 dotnet build
-dotnet test                       # alle Format- und Ingest-Tests
+dotnet test                       # every format, ingest and rendering test
 dotnet run --project src/DaocUiWerkstatt.App
+
+# open a package right away, optionally jumping to one window
+dotnet run --project src/DaocUiWerkstatt.App -- path/to/package community
 ```
 
-## Ausliefern mit Velopack
+## Shipping with Velopack
 
-Updates laufen über [Velopack](https://velopack.io): Windows als
-Setup/exe, Linux als AppImage. Vor dem ersten Release die Feed-Quelle in
-`src/DaocUiWerkstatt.App/UpdateService.cs` (`RepoUrl`) auf das echte
-GitHub-Repository setzen.
+Updates run through [Velopack](https://velopack.io): a setup/exe on Windows, an
+AppImage on Linux. Before the first release, point the feed source in
+`src/DaocUiWerkstatt.App/UpdateService.cs` (`RepoUrl`) at the real GitHub
+repository.
 
 ```bash
-# einmalig
+# once
 dotnet tool install -g vpk
 
 # Windows
@@ -75,32 +78,32 @@ dotnet publish src/DaocUiWerkstatt.App -c Release -r linux-x64 -o publish
 vpk pack --packId DaocUiWerkstatt --packVersion 0.1.0 --packDir publish --mainExe DaocUiWerkstatt
 ```
 
-Genaueres in [`docs/RELEASE.md`](docs/RELEASE.md).
+Details in [`docs/RELEASE.md`](docs/RELEASE.md).
 
-## Stand der Portierung
+## State of the port
 
-Der jeweils aktuelle Stand steht in [`FORTSCHRITT.md`](FORTSCHRITT.md) —
-diese Datei wächst mit jeder Arbeitssitzung und ist der Einstiegspunkt,
-falls eine Session verlorengeht.
+The current state is always in [`FORTSCHRITT.md`](FORTSCHRITT.md) — that file
+grows with every working session and is the entry point should a session get
+lost.
 
-Fertig und getestet: TGA-/DDS-Dekoder, TTF-Zeilenhöhe, Paket-Einlesen
-(Ordner + ZIP) mit allen Format-Regeln, Referenzdaten, Grundgerüst der
-Oberfläche mit Paketauswahl und Fensterliste.
+Done and tested: TGA/DDS decoders, TTF line height, package ingest (folder +
+ZIP) with every format rule, reference data, the complete drawing layer
+(`ElementRenderer`, `WindowRenderer`), and the preview in the app with tab row
+and element picking.
 
-Als Nächstes: `renderEl`/`renderWindow` von DOM auf `SKCanvas`
-übertragen. Der Wissensstand dazu liegt in `docs/ARCHITEKTUR.md` und im
-Skill unter `.claude/skills/daoc-format/`.
+Next: the property editor, then saving and export. The knowledge behind all of
+it is in `docs/ARCHITEKTUR.md` and in the skill under
+`.claude/skills/daoc-format/`.
 
-## Weiterarbeiten nach unterbrochener Sitzung
+## Carrying on after an interrupted session
 
-Falls ein Chat verlorengeht: neuen Chat öffnen, dieses Repo hochladen und
-den fertigen Prompt aus [`docs/WIEDEREINSTIEG.md`](docs/WIEDEREINSTIEG.md)
-als erste Nachricht senden. Er bringt die Arbeit genau dort wieder in
-Gang, wo sie aufgehört hat — der Stand kommt aus `FORTSCHRITT.md`, das
-Format-Wissen aus dem Skill.
+Should a chat get lost: open a new one, upload this repository and send the
+ready-made prompt from
+[`docs/WIEDEREINSTIEG.md`](docs/WIEDEREINSTIEG.md) as the first message. It
+picks the work up exactly where it stopped — the state comes from
+`FORTSCHRITT.md`, the format knowledge from the skill.
 
-## Lizenz
+## Licence
 
-Siehe [`LICENSE`](LICENSE) (MIT). *Dark Age of Camelot* ist ein
-Warenzeichen seiner jeweiligen Rechteinhaber; dieses Werkzeug steht in
-keiner Verbindung zu ihnen.
+See [`LICENSE`](LICENSE) (MIT). *Dark Age of Camelot* is a trademark of its
+respective owners; this tool has no connection to them.

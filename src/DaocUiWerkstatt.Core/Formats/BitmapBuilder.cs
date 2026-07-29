@@ -3,17 +3,17 @@ using SkiaSharp;
 namespace DaocUiWerkstatt.Core.Formats;
 
 /// <summary>
-/// Baut aus einem RGBA-Byte-Puffer ein <see cref="SKBitmap"/>.
-/// Entspricht dem <c>putImageData</c> der HTML-Fassung, inklusive
-/// des senkrechten Spiegelns bei TGA mit Ursprung unten-links.
+/// Builds an <see cref="SKBitmap"/> out of an RGBA byte buffer. Equivalent to
+/// <c>putImageData</c> of the HTML original, including the vertical flip for
+/// TGA files whose origin is bottom-left.
 /// </summary>
 internal static class BitmapBuilder
 {
-    /// <param name="rgba">Pixel als R,G,B,A je 4 Byte, zeilenweise oben→unten.</param>
-    /// <param name="flipVertical">Zeilenreihenfolge umkehren (unten-links-Ursprung).</param>
+    /// <param name="rgba">Pixels as R,G,B,A, 4 bytes each, row by row top→bottom.</param>
+    /// <param name="flipVertical">Reverse the row order (bottom-left origin).</param>
     public static SKBitmap FromRgba(byte[] rgba, int w, int h, bool flipVertical)
     {
-        // Unpremultiplied, weil die Quelldaten straight-alpha sind.
+        // Unpremultiplied, because the source data is straight alpha.
         var info = new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         var bmp = new SKBitmap(info);
 

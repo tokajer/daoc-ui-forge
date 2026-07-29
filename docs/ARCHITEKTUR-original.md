@@ -1,221 +1,220 @@
-# DAoC UI Werkstatt — Architektur
+# DAoC UI Werkstatt — architecture (the HTML original)
 
-Stand: 2026-07-21 · Zielgruppe: Weiterentwicklung, insbesondere ein
-möglicher Umbau weg vom Browser (Desktop-Anwendung).
+As of 2026-07-21 · Audience: further development, in particular a possible move
+away from the browser (a desktop application).
 
-Das Werkzeug ist eine einzelne HTML-Datei (~180 KB) ohne externe
-Abhängigkeiten. Es liest DAoC-Oberflächenpakete (XML + Texturen +
-Schriften) und zeichnet die Fenster so, wie sie im Spiel aussehen.
+The tool is a single HTML file (~180 KB) without external dependencies. It reads
+DAoC user-interface packages (XML + textures + fonts) and draws their windows the
+way they look in the game.
+
+> This document describes the **original HTML version** and is kept unchanged in
+> substance as the record of how the format was worked out. The desktop structure
+> is in [`ARCHITEKTUR.md`](ARCHITEKTUR.md).
 
 ---
 
-## 1. Überblick
+## 1. Overview
 
 ```
-Paket (Ordner oder ZIP)
+package (folder or ZIP)
    |
    v
-[ ingest ]  Dateien einsammeln, XML parsen
+[ ingest ]  collect files, parse XML
    |
-   +--> templates{}   Vorlagen nach Typ und Name
-   +--> windows[]     Fenster
-   +--> textures{}    Texturname -> Dateipfad
-   +--> fonts{}       Schriftname -> Datei + Höhe
+   +--> templates{}   templates by type and name
+   +--> windows[]     windows
+   +--> textures{}    texture name -> file path
+   +--> fonts{}       font name -> file + height
    |
    v
-[ renderWindow ]  ein Fenster zeichnen
+[ renderWindow ]  draw one window
    |
-   +--> renderEl()      je Element, nach Typ verzweigt
+   +--> renderEl()      per element, dispatched by type
           +--> drawArea / drawHResize / drawVResize / drawFullResize
-                 +--> slice()  Sprite-Ausschnitt aus Textur
-                        +--> loadTex()  TGA/DDS dekodieren
+                 +--> slice()  sprite slice out of a texture
+                        +--> loadTex()  decode TGA/DDS
 ```
 
-Alles läuft im Speicher; erst beim Speichern werden XML-Dateien
-serialisiert.
+Everything happens in memory; XML files are only serialised on save.
 
 ---
 
-## 2. Zentrale Datenstrukturen
+## 2. The central data structures
 
-| Name | Inhalt |
+| Name | Content |
 |---|---|
-| `windows[]` | `{id, name, wid, file, doc, node, dirty, text}` — ein Eintrag je `<WindowTemplate>` |
-| `templates{}` | `templates['ButtonTemplate']['mein_knopf'] = <Element>` |
-| `byName{}` / `byNameLc{}` | typunabhängiger Schnellzugriff auf Vorlagen (case-insensitiv) |
-| `textures{}` / `texturesLc{}` | Texturname → Pfad aus `<Texture><File>` |
-| `fonts{}` | Schriftname → `{file, height, bold, family, lineHeight}` |
-| `tabList[]` / `tabMap{}` | Reiter des aktuellen Fensters, ControlId → Reiter-IDs |
-| `missingTpls` / `missingTex` | Sets für den Prüfbericht |
-| `A`, `COLORS`, `EVENTS`, `BUFFERS` | Referenzdaten aus DAoCEd (Beispielwerte, Farben, Ereignisse, Chatpuffer) |
+| `windows[]` | `{id, name, wid, file, doc, node, dirty, text}` — one entry per `<WindowTemplate>` |
+| `templates{}` | `templates['ButtonTemplate']['my_button'] = <Element>` |
+| `byName{}` / `byNameLc{}` | type-independent fast access to templates (case-insensitive) |
+| `textures{}` / `texturesLc{}` | texture name → path from `<Texture><File>` |
+| `fonts{}` | font name → `{file, height, bold, family, lineHeight}` |
+| `tabList[]` / `tabMap{}` | tabs of the current window, ControlId → tab ids |
+| `missingTpls` / `missingTex` | sets for the inspection report |
+| `A`, `COLORS`, `EVENTS`, `BUFFERS` | reference data from DAoCEd (sample values, colours, events, chat buffers) |
 
-`doc` ist ein DOM-Dokument; alle Änderungen gehen direkt auf diesen
-Baum. Das ist der Grund, warum Speichern so einfach ist: der Baum wird
-serialisiert, nichts wird nachgeführt.
-
----
-
-## 3. Wichtige Erkenntnisse über das DAoC-Format
-
-Diese Punkte sind mühsam erarbeitet und beim Umbau unbedingt zu
-erhalten. Die meisten stammen aus der offiziellen Doku
-(<https://www.darkageofcamelot.com/xml-user-interface/>) oder aus der
-Zerlegung von DAoCEd.
-
-### 3.1 Dateien und Laden
-- Die `uimain.xml` **im Paket** ist nicht maßgeblich. Sie darf laut Doku
-  nicht verändert werden (der Patch überschreibt sie). Maßgeblich ist
-  die `uimain.xml` des Spiels.
-- Ein Paket enthält **nur die Dateien, die man ändern will**. Alles
-  Übrige holt das Spiel aus dem Atlantis-Ordner.
-- **Konsequenz:** Wir laden alle XML-Dateien im Wurzelordner des Pakets.
-  Unterordner (`NF`, `OF`, `Options`) sind Varianten und bleiben außen vor.
-- Ein früherer Ansatz über die `<Include>`-Kette versteckte 54 von 107
-  Fenstern (u. a. Community und Training) — nicht wieder einführen.
-
-### 3.2 Namen
-- `<Name>` ist die Kennung eines Fensters, **nicht** `<WindowId>`.
-  `WindowId` ist nicht eindeutig: In `context_window.xml` tragen vier
-  Fenster dieselbe `WindowId`, aber verschiedene Namen.
-- Manche Pakete schreiben `<n>` statt `<Name>` (Kurzform). `nameOf()`
-  liest beides.
-- Bei doppelten Vorlagennamen gewinnt laut Doku die **zuletzt geladene**.
-- Groß-/Kleinschreibung ist irrelevant → `byNameLc`.
-
-### 3.3 Geometrie
-- `OffsetRight`/`OffsetBottom` sind **Verankerungen**, keine gespiegelten
-  Positionen: Sie legen fest, an welchem Rand das Element beim
-  Vergrößern klebt.
-  - Senkrecht: `OffsetBottom` misst immer vom unteren Rand — auch
-    zusammen mit `TopLeft` (Fußzeile in custom3).
-  - Waagerecht: `OffsetRight` **nur** ohne `TopLeft`. Sonst würden
-    Knopfreihen wie in `stats_index_window` in der Reihenfolge kippen.
-- `TitleHeight` ist eine **Ziehzone**, kein sichtbarer Balken. Früher
-  wurde hier ein grauer Balken gezeichnet, der flache Fenster verdeckte.
-- `GrowWidth`/`GrowHeight`: Element füllt das Fenster. Bei der
-  Inhaltsberechnung zählt nur der **Startpunkt** solcher Elemente, sonst
-  schaukelt sich die Größe hoch.
-- Die Inhaltsausdehnung darf **nur sichtbare Elemente** einbeziehen.
-  Sonst dehnen versteckte Reiter das Fenster (Community: 690 statt 605).
-- `<Height>` bei Labels ist ein **Beschneidungsrahmen**, keine Layoutgröße.
-  185 von 944 Labels überlappen sich senkrecht — das ist normal.
-
-### 3.4 Schrift
-- `<TTFFont><Height>` ist die **Zeilenhöhe**, nicht die Schriftgröße.
-- Umrechnung: `Schriftgröße = Height / Zeilenhöhe`, wobei die Zeilenhöhe
-  aus den TTF-Metriken kommt: `(ascender - descender + lineGap) / unitsPerEm`.
-- Die Schriften dieses Pakets: 1,30 em → `Height 12` ergibt ~9,2 px.
-  Ohne Umrechnung wird alles ~25 % zu groß gezeichnet.
-- `ttfLineHeight()` liest `head`- und `hhea`-Tabelle direkt aus der TTF.
-
-### 3.5 Texturen
-- Browser können TGA und DDS nicht nativ → eigene Dekoder
-  (`decodeTGA`: Typ 2 und 10/RLE, 24/32 Bit; `decodeDDS`: DXT1/3/5, BGRA).
-- Zwei Texturen des Pakets verweisen auf den Spielordner
-  (`atlantis/emoticons.tga`, `atlantis/smallarrows.dds`). Das ist
-  **korrekt**, nur hier nicht ladbar → Elemente werden schraffiert
-  markiert (`.el.notex`), im Prüfbericht getrennt ausgewiesen.
-- Neun-Felder-Hintergründe (`FullResizeImage`) werden gekachelt, nicht
-  gedehnt. Das ist geprüft und richtig — `g_window_background_transparent`
-  ist absichtlich fast durchsichtig.
-
-### 3.6 Zustände und Adapter
-- Statuseffekt-Vorlagen (`*_mez`, `*_diz`, `*_psn`, `*_ns`): Effekt N
-  liegt auf Sprite-Stufe N, Stufe 0 ist leer. Gilt für beide Familien
-  (`toka_statuseffects_*` mit 16-px-Zeilen, `health_status_*` mit 10 px).
-- Mehrstufige `StatusIcon` mit Adapter: `Stufe = round(Wert/Max × (Stufen-1))`.
-- `<ColorAdapter>group_colorN` überschreibt die feste `<Color>`.
-- Reine Laufzeitfelder (`StateAdapterName`, `BaseAdapterName`,
-  `OnHeaderClickEvent`, `BufferName`) haben ohne Spiel keine Wirkung,
-  sind aber im Eigenschaften-Bereich bearbeitbar.
+`doc` is a DOM document; every change goes straight onto that tree. That is why
+saving is so simple: the tree is serialised and nothing is tracked alongside.
 
 ---
 
-## 4. Browser-Abhängigkeiten (für den Umbau)
+## 3. Important findings about the DAoC format
 
-Diese Stellen müssten bei einem Wechsel auf Desktop ersetzt werden.
-Sie sind bewusst eng begrenzt.
+These points were worked out the hard way and must be preserved in any rebuild.
+Most of them come from the official documentation
+(<https://www.darkageofcamelot.com/xml-user-interface/>) or from taking DAoCEd
+apart.
 
-| Stelle | Verwendet | Ersatz z. B. |
+### 3.1 Files and loading
+- The `uimain.xml` **inside the package** is not authoritative. Per the
+  documentation it must not be modified (the patch overwrites it). What counts is
+  the game's `uimain.xml`.
+- A package contains **only the files one wants to change**. Everything else the
+  game takes from the Atlantis folder.
+- **Consequence:** we load every XML file in the package's root folder. Subfolders
+  (`NF`, `OF`, `Options`) are variants and stay out of it.
+- An earlier approach through the `<Include>` chain hid 54 of 107 windows (among
+  them community and training) — do not reintroduce it.
+
+### 3.2 Names
+- `<Name>` is the id of a window, **not** `<WindowId>`. `WindowId` is not unique:
+  in `context_window.xml` four windows carry the same `WindowId` but different
+  names.
+- Some packages write `<n>` instead of `<Name>` (a short form). `nameOf()` reads
+  both.
+- With duplicate template names the documentation says the **last one loaded**
+  wins.
+- Case is irrelevant → `byNameLc`.
+
+### 3.3 Geometry
+- `OffsetRight`/`OffsetBottom` are **anchors**, not mirrored positions: they decide
+  which edge the element sticks to when the window is enlarged.
+  - Vertically: `OffsetBottom` always measures from the bottom edge — together with
+    `TopLeft` as well (the footer in custom3).
+  - Horizontally: `OffsetRight` **only** without `TopLeft`. Otherwise button rows
+    such as the one in `stats_index_window` would come out in reverse order.
+- `TitleHeight` is a **drag zone**, not a visible bar. A grey bar used to be drawn
+  here, which covered flat windows.
+- `GrowWidth`/`GrowHeight`: the element fills the window. In the content
+  calculation only the **starting point** of such elements counts, otherwise the
+  size ratchets up.
+- The content extent may only take **visible elements** into account. Otherwise
+  hidden tabs stretch the window (community: 690 instead of 605).
+- A label's `<Height>` is a **clipping frame**, not a layout size. 185 of 944
+  labels overlap vertically — that is normal.
+
+### 3.4 Fonts
+- `<TTFFont><Height>` is the **line height**, not the font size.
+- Conversion: `font size = Height / line height`, where the line height comes from
+  the TTF metrics: `(ascender - descender + lineGap) / unitsPerEm`.
+- The fonts of this package: 1.30 em → `Height 12` gives about 9.2 px. Without the
+  conversion everything is drawn about 25 % too large.
+- `ttfLineHeight()` reads the `head` and `hhea` tables straight out of the TTF.
+
+### 3.5 Textures
+- Browsers cannot read TGA and DDS natively → decoders of our own
+  (`decodeTGA`: types 2 and 10/RLE, 24/32 bit; `decodeDDS`: DXT1/3/5, BGRA).
+- Two textures of the package refer into the game folder
+  (`atlantis/emoticons.tga`, `atlantis/smallarrows.dds`). That is **correct**,
+  merely unloadable here → the elements are marked with hatching (`.el.notex`) and
+  reported separately.
+- Nine-slice backgrounds (`FullResizeImage`) are tiled, not stretched. That is
+  checked and right — `g_window_background_transparent` is deliberately almost
+  transparent.
+
+### 3.6 States and adapters
+- Effect templates (`*_mez`, `*_diz`, `*_psn`, `*_ns`): effect N sits on sprite
+  level N, level 0 is empty. This holds for both families
+  (`toka_statuseffects_*` with 16 px rows, `health_status_*` with 10 px).
+- Multi-level `StatusIcon` with an adapter: `level = round(value/max × (levels-1))`.
+- `<ColorAdapter>group_colorN` overrides the fixed `<Color>`.
+- Purely run-time fields (`StateAdapterName`, `BaseAdapterName`,
+  `OnHeaderClickEvent`, `BufferName`) have no effect without the game, but stay
+  editable in the properties pane.
+
+---
+
+## 4. Browser dependencies (for a rebuild)
+
+These are the places that would have to be replaced when moving to the desktop.
+They are deliberately few.
+
+| Place | Uses | Replacement, e.g. |
 |---|---|---|
-| `readZip` / `inflateRaw` | `DecompressionStream('deflate-raw')` | Zip-Bibliothek der Zielsprache |
-| `loadTex` | `Canvas`, `ImageData` | Bildbibliothek |
-| `slice` / `draw*` | `Canvas 2D` | Zeichenfläche der Zielsprache |
-| `loadFonts` | `FontFace` | Schriftladen der Zielsprache |
-| `ingest` | `File`, `webkitdirectory` | Dateisystem-Zugriff (dann auch `ClientLoadAction` möglich) |
-| XML | `DOMParser` / `XMLSerializer` | XML-Bibliothek |
-| Oberfläche | DOM + CSS | native Widgets |
-| `download` | `Blob` + `<a download>` | Datei schreiben |
+| `readZip` / `inflateRaw` | `DecompressionStream('deflate-raw')` | a zip library of the target language |
+| `loadTex` | `Canvas`, `ImageData` | an image library |
+| `slice` / `draw*` | `Canvas 2D` | the drawing surface of the target language |
+| `loadFonts` | `FontFace` | font loading of the target language |
+| `ingest` | `File`, `webkitdirectory` | file-system access (which also makes `ClientLoadAction` possible) |
+| XML | `DOMParser` / `XMLSerializer` | an XML library |
+| interface | DOM + CSS | native widgets |
+| `download` | `Blob` + `<a download>` | writing a file |
 
-**Was portabel ist:** die gesamte Formatlogik — `renderEl` mit seiner
-Typverzweigung, die Geometrieregeln, `ttfLineHeight`, die Dekoder für
-TGA/DDS (reine Byte-Arithmetik), die Referenzdaten. Das ist der
-wertvolle Teil und macht den Großteil aus.
+**What is portable:** all of the format logic — `renderEl` with its type dispatch,
+the geometry rules, `ttfLineHeight`, the TGA/DDS decoders (plain byte arithmetic),
+the reference data. That is the valuable part and it makes up the bulk.
 
-**Zwei Funktionen sind nur im Browser unmöglich** und würden bei einem
-Umbau von selbst möglich:
-- `ClientLoadAction` — direkt aus dem Spielordner laden
-- `CreateFontAction` — TTF erzeugen (braucht Schriftbibliothek)
+**Two functions are impossible in the browser alone** and would become possible by
+themselves in a rebuild:
+- `ClientLoadAction` — load straight from the game folder
+- `CreateFontAction` — create a TTF (needs a font library)
 
 ---
 
-## 5. Aufbau der Datei
+## 5. Layout of the file
 
-| Zeilen (ca.) | Inhalt |
+| Lines (approx.) | Content |
 |---|---|
 | 1–370 | CSS |
-| 370–420 | HTML-Gerüst |
-| 425–560 | Zustand, Hilfsfunktionen (`tx`, `sub`, `pt`, `nameOf`, …) |
-| 560–620 | Referenzdaten (`A`, `COLORS`, `EVENTS`, `CHATLINES`, `BUFFERS`) |
-| 620–780 | Schriften (`fontInfo`, `fontPx`, `ttfLineHeight`, `loadFonts`) |
-| 780–1000 | Dekoder TGA/DDS, `loadTex`, `slice` |
-| 1000–1130 | ZIP-Leser |
-| 1130–1300 | `ingest` — Paket einlesen |
-| 1300–1400 | Zeichenhilfen (`drawHResize`, `drawFullResize`, `drawArea`) |
-| 1400–1740 | `renderEl` — Kern: je Elementtyp ein `case` |
-| 1740–1930 | `renderWindow` — Fenster mit Reitern, Ausrichtung, Eckknöpfen |
-| 1930–2160 | Bedienbausteine (`pickFrom`, `comboField`, `colorRow`) |
-| 2160–2600 | Eigenschaften, Baumansicht, Listen (Fenster/Vorlagen/Texturen) |
-| 2600–3050 | Aktionen, Speichern, Prüfbericht, Menü |
+| 370–420 | HTML skeleton |
+| 425–560 | state, helper functions (`tx`, `sub`, `pt`, `nameOf`, …) |
+| 560–620 | reference data (`A`, `COLORS`, `EVENTS`, `CHATLINES`, `BUFFERS`) |
+| 620–780 | fonts (`fontInfo`, `fontPx`, `ttfLineHeight`, `loadFonts`) |
+| 780–1000 | TGA/DDS decoders, `loadTex`, `slice` |
+| 1000–1130 | ZIP reader |
+| 1130–1300 | `ingest` — reading a package |
+| 1300–1400 | drawing helpers (`drawHResize`, `drawFullResize`, `drawArea`) |
+| 1400–1740 | `renderEl` — the core: one `case` per element type |
+| 1740–1930 | `renderWindow` — window with tabs, alignment, corner buttons |
+| 1930–2160 | interface building blocks (`pickFrom`, `comboField`, `colorRow`) |
+| 2160–2600 | properties, tree view, lists (windows/templates/textures) |
+| 2600–3050 | actions, saving, inspection report, menu |
 
 ---
 
-## 6. Prüfwerkzeuge
+## 6. Inspection tools
 
-Vor jeder Auslieferung ausführen:
+Run before every release:
 
 ```
-node tools/features.js                     # 68 Merkmale + Syntax + IDs
-node tools/check.js  /pfad/zum/ui-paket    # Render-Abdeckung
-node tools/audit.js  /pfad/zum/ui-paket    # nicht ausgewertete XML-Felder
+node tools/features.js                     # 68 features + syntax + ids
+node tools/check.js  /path/to/ui-package   # render coverage
+node tools/audit.js  /path/to/ui-package   # XML fields never evaluated
 ```
 
-`check.js` und `audit.js` brauchen ein UI-Paket (Argument oder
-Umgebungsvariable `DAOC_PKG`). Für `check.js` müssen die Texturen
-mitliegen — mit reinen XML-Dateien gilt alles als unsichtbar.
+`check.js` and `audit.js` need a UI package (as an argument or through the
+environment variable `DAOC_PKG`). For `check.js` the textures have to be there
+too — with XML files alone everything counts as invisible.
 
-Referenzwerte mit dem Paket *TokaZerkUI* (vollständig, mit Texturen):
-121 Fenster, 35 mit leeren Elementen, 111 leere Elemente. Alle 111 sind
-geprüft und legitim (Platzhalter, ausgeblendete Reiter usw.).
+Reference values with the package *TokaZerkUI* (complete, with textures): 121
+windows, 35 with empty elements, 111 empty elements. All 111 are checked and
+legitimate (placeholders, hidden tabs and so on).
 
-`features.js` entstand, nachdem beim Umbau des Ladefilters die Funktion
-`colorRow` versehentlich überschrieben wurde, ohne dass Syntax- oder
-ID-Prüfung anschlugen — alle Aufrufe waren mit verschwunden. Die Prüfung
-deckt daher **alle** Funktionen ab, nicht nur die zuletzt gebaute.
+`features.js` came about after the function `colorRow` was accidentally
+overwritten while rebuilding the load filter, without the syntax or id check
+noticing — every call site had disappeared with it. The check therefore covers
+**every** function, not just the one built last.
 
-**Lehre daraus:** Textblöcke nie über Zeichenpositionen ersetzen, immer
-über eindeutige Suchmuster mit `assert`.
+**The lesson:** never replace blocks of text by character position, always by a
+unique search pattern with an `assert`.
 
 ---
 
-## 7. Bekannte Grenzen
+## 7. Known limits
 
-- Kein Rückgängig (`UndoAction` gibt es auch in DAoCEd nicht).
-- Reine Laufzeitfelder werden angezeigt und sind bearbeitbar, aber
-  naturgemäß nicht simuliert.
-- Unterordner-Varianten (`NF`, `OF`, `Options`) werden bewusst nicht
-  geladen — dafür ist ein eigenes Werkzeug vorgesehen.
-- `renderWindow` ist `async` und wird an vielen Stellen ohne `await`
-  aufgerufen. Ein Zähler (`renderSeq`) bricht überholte Durchläufe ab.
-  **Wichtig:** Bei neuen Aufrufstellen diesen Mechanismus beachten,
-  sonst zeichnen zwei Durchläufe übereinander.
+- No undo (`UndoAction` does not exist in DAoCEd either).
+- Purely run-time fields are shown and editable, but naturally not simulated.
+- Subfolder variants (`NF`, `OF`, `Options`) are deliberately not loaded — a tool
+  of its own is intended for that.
+- `renderWindow` is `async` and called without `await` in many places. A counter
+  (`renderSeq`) aborts superseded runs. **Important:** honour that mechanism at
+  new call sites, otherwise two runs draw on top of each other.

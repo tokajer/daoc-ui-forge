@@ -3,33 +3,33 @@ using SkiaSharp;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Behelfsdarstellungen der Vorschau: alles, was das Original über CSS
-/// gelöst hat (<c>background</c>, <c>border</c>, <c>outline:dashed</c>,
+/// Stand-in shapes of the preview: everything the original solved with CSS
+/// (<c>background</c>, <c>border</c>, <c>outline:dashed</c>,
 /// <c>repeating-linear-gradient</c>).
 ///
-/// Das ist bewusst KEINE Spieldarstellung. Diese Formen erscheinen nur
-/// dort, wo im Paket etwas fehlt oder die Engine den Inhalt erst zur
-/// Laufzeit liefert. Ohne sie stünde ein leerer Rahmen da, der wie ein
-/// echtes Bedienelement aussieht — genau die Verwechslung, die im
-/// Original mit <c>.notex</c> und <c>.miss</c> aufgelöst wurde.
+/// This is deliberately NOT how the game looks. These shapes only appear
+/// where something is missing from the package or where the engine only
+/// supplies the content at run time. Without them an empty frame would sit
+/// there looking like a real control — exactly the confusion the original
+/// resolved with <c>.notex</c> and <c>.miss</c>.
 ///
-/// Die Farbwerte sind aus dem Stilblock der HTML-Fassung übernommen
-/// (dort als <c>rgba(…)</c>), damit die Vorschau vertraut aussieht.
+/// The colour values are taken from the stylesheet of the HTML version (as
+/// <c>rgba(…)</c> there) so the preview keeps its familiar look.
 /// </summary>
 internal static class Placeholders
 {
-    // --- Farben aus dem Stilblock des Originals ------------------------
+    // --- Colours from the original stylesheet --------------------------
 
-    /// <summary>Messing — der Grundton der Vorschau.</summary>
+    /// <summary>Brass — the base tone of the preview.</summary>
     public static SKColor Brass(byte alpha) => new(200, 160, 74, alpha);
 
-    /// <summary>Blaustich für „Textur liegt im Spielordner".</summary>
+    /// <summary>Bluish tint for "texture lives in the game folder".</summary>
     public static SKColor Steel(byte alpha) => new(120, 150, 190, alpha);
 
     public static readonly SKColor PanelDark = new(8, 10, 14, 115);   // rgba(8,10,14,.45)
     public static readonly SKColor MissingTpl = new(255, 160, 60, 179); // rgba(255,160,60,.7)
 
-    // --- Grundformen ---------------------------------------------------
+    // --- Basic shapes -------------------------------------------------
 
     public static void Fill(SKCanvas canvas, SKRect r, SKColor color)
     {
@@ -39,9 +39,9 @@ internal static class Placeholders
     }
 
     /// <summary>
-    /// 1-px-Rahmen. Wie ein CSS-Rahmen liegt er INNEN, darum der halbe
-    /// Pixel Einzug — sonst läge die Linie auf der Kante und würde beim
-    /// Beschnitt halbiert.
+    /// A 1 px frame. Like a CSS border it sits INSIDE, hence the half pixel
+    /// inset — otherwise the line would land on the edge and be halved by
+    /// clipping.
     /// </summary>
     public static void Border(SKCanvas canvas, SKRect r, SKColor color,
         float[]? dash = null)
@@ -66,15 +66,15 @@ internal static class Placeholders
         Border(canvas, r, color, new[] { 1f, 1f });
 
     /// <summary>
-    /// Schräge Streifen — <c>repeating-linear-gradient(45deg, a 0 Np, b Np 2Np)</c>.
-    /// Kennzeichnet Flächen, deren Inhalt erst im Spiel entsteht
-    /// (Gegenstands- und Zaubersymbole).
+    /// Diagonal stripes — <c>repeating-linear-gradient(45deg, a 0 Np, b Np 2Np)</c>.
+    /// Marks areas whose content only comes into being in the game (item and
+    /// spell icons).
     /// </summary>
     public static void Hatch(SKCanvas canvas, SKRect r, SKColor a, SKColor b, float stripe)
     {
         if (r.Width <= 0 || r.Height <= 0 || stripe <= 0) return;
 
-        // Gradientenachse 45° nach rechts oben, Periode = 2 × Streifenbreite.
+        // Gradient axis 45° towards the upper right, period = 2 × stripe width.
         float d = stripe * 2f / 1.41421356f;
         using var shader = SKShader.CreateLinearGradient(
             new SKPoint(r.Left, r.Bottom),
@@ -86,7 +86,7 @@ internal static class Placeholders
         canvas.DrawRect(r, p);
     }
 
-    /// <summary>Senkrechter Verlauf — <c>linear-gradient(180deg, …)</c>.</summary>
+    /// <summary>Vertical gradient — <c>linear-gradient(180deg, …)</c>.</summary>
     public static void VGradient(SKCanvas canvas, SKRect r, SKColor top, SKColor bottom)
     {
         if (r.Width <= 0 || r.Height <= 0) return;
@@ -97,7 +97,7 @@ internal static class Placeholders
         canvas.DrawRect(r, p);
     }
 
-    /// <summary>Runde Fläche mit Verlauf — der Behelf für den Kompass.</summary>
+    /// <summary>A round face with a gradient — the stand-in for the compass.</summary>
     public static void RadialDisc(SKCanvas canvas, SKRect r, SKColor inner, SKColor outer,
         SKColor border)
     {
@@ -116,10 +116,9 @@ internal static class Placeholders
     }
 
     /// <summary>
-    /// Zweifarbiger Balken mit harter Kante — im Original ein
-    /// <c>linear-gradient</c> mit zwei gleichen Haltepunkten, also kein
-    /// Verlauf, sondern zwei Flächen. Der Behelf, wenn die Balkenvorlage
-    /// fehlt.
+    /// A two-tone bar with a hard edge — in the original a
+    /// <c>linear-gradient</c> with two identical stops, so not a gradient at
+    /// all but two areas. The stand-in for a missing bar template.
     /// </summary>
     public static void SplitBar(SKCanvas canvas, SKRect r, double fraction,
         SKColor filled, SKColor rest, bool vertical)
@@ -140,11 +139,11 @@ internal static class Placeholders
         }
     }
 
-    // --- Zusammengesetzte Marker --------------------------------------
+    // --- Composed markers ---------------------------------------------
 
     /// <summary>
-    /// Fläche, deren Symbol erst die Engine liefert (Gegenstände, Zauber).
-    /// Entspricht dem Streifenmuster in <c>renderEl</c> Zeile 1578.
+    /// An area whose icon only the engine supplies (items, spells).
+    /// Matches the stripe pattern in <c>renderEl</c> line 1578.
     /// </summary>
     public static void ContentAtRuntime(SKCanvas canvas, SKRect r)
     {
@@ -152,7 +151,7 @@ internal static class Placeholders
         Border(canvas, r, Brass(87));
     }
 
-    /// <summary>Wie <see cref="ContentAtRuntime"/>, aber für Zellen in Listen und Rastern.</summary>
+    /// <summary>Like <see cref="ContentAtRuntime"/>, but for cells in lists and grids.</summary>
     public static void ContentAtRuntimeCell(SKCanvas canvas, SKRect r, byte borderAlpha)
     {
         Hatch(canvas, r, Brass(33), Brass(13), 4);
@@ -160,9 +159,9 @@ internal static class Placeholders
     }
 
     /// <summary>
-    /// Vorlage vorhanden, ihre Textur aber nicht im Paket — der übliche
-    /// Fall ist ein Verweis in den Spielordner (<c>atlantis/…</c>).
-    /// Entspricht <c>.el.notex</c> samt „?" in der Mitte.
+    /// Template present, its texture not in the package — the usual case being
+    /// a reference into the game folder (<c>atlantis/…</c>). Matches
+    /// <c>.el.notex</c> including the "?" in the middle.
     /// </summary>
     public static void TextureOutsidePackage(SKCanvas canvas, SKRect r)
     {
@@ -183,8 +182,8 @@ internal static class Placeholders
     }
 
     /// <summary>
-    /// Element verweist auf eine Vorlage, die es im Paket nicht gibt.
-    /// Entspricht <c>#canvasHost.showmiss .el.miss</c>.
+    /// The element points at a template the package does not contain.
+    /// Matches <c>#canvasHost.showmiss .el.miss</c>.
     /// </summary>
     public static void MissingTemplate(SKCanvas canvas, SKRect r)
     {
@@ -193,11 +192,11 @@ internal static class Placeholders
     }
 
     /// <summary>
-    /// Ziehzone des Titelbereichs (<c>&lt;TitleWidth&gt;/&lt;TitleHeight&gt;</c>).
-    /// Das ist KEIN Spielelement — die Zone verschiebt das Fenster nur mit
-    /// der Maus (SKILL §4). Sie erscheint deshalb ausschließlich, wenn
-    /// <see cref="RenderOptions.ShowZones"/> gesetzt ist; im Original ist der
-    /// Umriss ohne <c>#canvasHost.showzones</c> vollständig durchsichtig.
+    /// Drag zone of the title area (<c>&lt;TitleWidth&gt;/&lt;TitleHeight&gt;</c>).
+    /// This is NOT a game element — the zone only moves the window with the
+    /// mouse (SKILL §4). It therefore appears only when
+    /// <see cref="RenderOptions.ShowZones"/> is set; in the original the
+    /// outline is fully transparent without <c>#canvasHost.showzones</c>.
     /// </summary>
     public static void TitleZone(SKCanvas canvas, SKRect r)
     {
@@ -206,14 +205,14 @@ internal static class Placeholders
     }
 
     /// <summary>
-    /// Hilfslinie um die deklarierte Fenstergröße. Sie erscheint nur, wenn
-    /// Elemente darüber hinausragen — dann ist sonst nicht zu erkennen, wo
-    /// das Fenster laut XML endet (<c>.declframe</c>).
+    /// Guide around the declared window size. It only appears when elements
+    /// reach beyond it — otherwise there is no way to tell where the window
+    /// ends according to the XML (<c>.declframe</c>).
     ///
-    /// <para>Kleine Abweichung: Im Original ist das ein CSS-<c>outline</c>,
-    /// also eine Linie AUSSERHALB des Kastens. Auf einem Bild wäre die dann
-    /// bei einem Überstand nur nach rechts/unten abgeschnitten, weil links
-    /// und oben kein Rand entsteht. Darum liegt sie hier innen.</para>
+    /// <para>Small deviation: in the original this is a CSS <c>outline</c>, a
+    /// line OUTSIDE the box. On an image that line would be cut off on the
+    /// left and top, because overflow there does not create any margin.
+    /// Hence it sits inside here.</para>
     /// </summary>
     public static void DeclaredFrame(SKCanvas canvas, SKRect r) =>
         Dashed(canvas, r, Brass(115));   // rgba(200,160,74,.45)

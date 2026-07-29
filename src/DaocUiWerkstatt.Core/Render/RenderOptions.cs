@@ -4,61 +4,61 @@ using SkiaSharp;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Stellschrauben der Vorschau. Entspricht den globalen Schaltern der
-/// HTML-Fassung (<c>showDummy</c>, <c>activeTab</c>, <c>simState</c>,
-/// Kontrollkästchen „fehlende Vorlagen" und „Zonen").
+/// The knobs of the preview. Equivalent to the global switches of the HTML
+/// original (<c>showDummy</c>, <c>activeTab</c>, <c>simState</c>, and the
+/// "missing templates" and "zones" check boxes).
 /// </summary>
 public sealed class RenderOptions
 {
-    /// <summary>Beispieldaten in leere Felder einsetzen (<c>showDummy</c>).</summary>
+    /// <summary>Put sample data into empty fields (<c>showDummy</c>).</summary>
     public bool ShowSampleData { get; set; } = true;
 
-    /// <summary>Kennung des sichtbaren Reiters; null = erster vorhandener.</summary>
+    /// <summary>Id of the visible tab; null means the first one there is.</summary>
     public string? ActiveTab { get; set; }
 
     /// <summary>
-    /// Simulierter Statuseffekt: 0 = keiner, 1 = Mez, 2 = Diz,
-    /// 3 = Gift, 4 = Nearsight (SKILL §4 „Zustände").
+    /// Simulated status effect: 0 none, 1 mez, 2 diz, 3 poison,
+    /// 4 nearsight (SKILL §4 "states").
     /// </summary>
     public int SimulatedState { get; set; }
 
-    /// <summary>Elemente ohne auffindbare Vorlage sichtbar markieren.</summary>
+    /// <summary>Mark elements whose template cannot be found.</summary>
     public bool MarkMissing { get; set; } = true;
 
-    /// <summary>Ziehzone des Titelbereichs andeuten (kein Spielelement!).</summary>
+    /// <summary>Hint at the drag zone of the title area (not a game element!).</summary>
     public bool ShowZones { get; set; }
 }
 
-/// <summary>Ein Reiter eines Fensters (&lt;TabsDef&gt;&lt;Tab&gt;).</summary>
-/// <param name="Id">Kennung aus &lt;Id&gt;.</param>
-/// <param name="Name">Anzeigename.</param>
+/// <summary>One tab of a window (&lt;TabsDef&gt;&lt;Tab&gt;).</summary>
+/// <param name="Id">Id from &lt;Id&gt;.</param>
+/// <param name="Name">Display name.</param>
 public readonly record struct TabInfo(string Id, string Name);
 
 /// <summary>
-/// Ein gezeichnetes Element samt seiner Lage im Ergebnisbild. Ersetzt
-/// die DOM-Knoten des Originals: darüber laufen Auswahl per Mausklick,
-/// Elementbaum und Prüfbericht.
+/// A drawn element together with its place in the resulting image. Replaces
+/// the DOM nodes of the original: mouse picking, the element tree and the
+/// inspection report all run off this.
 /// </summary>
 public sealed class RenderedElement
 {
-    /// <summary>Der XML-Knoten — Grundlage für den Eigenschaften-Editor.</summary>
+    /// <summary>The XML node — the basis for the property editor.</summary>
     public required XElement Def { get; init; }
 
-    /// <summary>Elementtyp, z. B. "ButtonDef".</summary>
+    /// <summary>Element type, e.g. "ButtonDef".</summary>
     public required string Tag { get; init; }
 
-    /// <summary>Lage in Bildpunkten des Ergebnisbildes.</summary>
+    /// <summary>Place in image pixels.</summary>
     public SKRect Bounds { get; internal set; }
 
-    /// <summary>Gezeichnet? Versteckte Wirkungssymbole liefern false.</summary>
+    /// <summary>Drawn? Hidden effect icons report false.</summary>
     public bool Visible { get; init; } = true;
 
-    /// <summary>Name der Vorlage, die nicht gefunden wurde (sonst null).</summary>
+    /// <summary>Name of the template that could not be found, else null.</summary>
     public string? MissingTemplate { get; init; }
 
     /// <summary>
-    /// Texturen, die zwar deklariert, aber nicht im Paket sind — der
-    /// übliche Fall ist ein Verweis in den Spielordner (atlantis/…).
+    /// Textures that are declared but not in the package — the usual case
+    /// being a reference into the game folder (atlantis/…).
     /// </summary>
     public IReadOnlyList<string> MissingTextures { get; init; } = Array.Empty<string>();
 }

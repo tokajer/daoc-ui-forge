@@ -6,17 +6,17 @@ namespace DaocUiWerkstatt.Tests;
 public class TtfMetricsTests
 {
     /// <summary>
-    /// Baut eine minimale TTF-Tabellenstruktur mit nur head und hhea,
-    /// gerade genug, damit LineHeightEm die Metriken findet. Big-endian.
+    /// Builds a minimal TTF table structure with head and hhea only, just
+    /// enough for LineHeightEm to find the metrics. Big-endian.
     /// </summary>
     private static byte[] BuildFont(int unitsPerEm, short ascender, short descender, short lineGap)
     {
-        // sfnt-Header: 12 Byte, dann pro Tabelle 16 Byte Directory-Eintrag.
-        // Wir legen zwei Tabellen an: head und hhea.
+        // sfnt header: 12 bytes, then a 16-byte directory entry per table.
+        // We lay out two tables: head and hhea.
         int numTables = 2;
         int dirSize = 12 + numTables * 16;
 
-        // head-Tabelle: unitsPerEm liegt bei Offset 18 (2 Byte).
+        // head table: unitsPerEm sits at offset 18 (2 bytes).
         int headLen = 54;
         // hhea-Tabelle: ascender@4, descender@6, lineGap@8 (je 2 Byte).
         int hheaLen = 36;
@@ -58,8 +58,8 @@ public class TtfMetricsTests
     [Fact]
     public void TypicalMetrics_YieldAroundOnePointTwoEm()
     {
-        // Werte im Bereich üblicher TrueType-Schriften (DejaVu-artig):
-        // (1901 - (-483) + 0) / 2048 ≈ 1,164
+        // Values in the range of ordinary TrueType fonts (DejaVu-like):
+        // (1901 - (-483) + 0) / 2048 ≈ 1.164
         var font = BuildFont(2048, 1901, -483, 0);
         double lh = TtfMetrics.LineHeightEm(font);
         Assert.InRange(lh, 1.16, 1.17);
@@ -68,7 +68,7 @@ public class TtfMetricsTests
     [Fact]
     public void ExactRatio_IsPreserved()
     {
-        // (1000 - (-200) + 0) / 1000 = 1,2 exakt
+        // (1000 - (-200) + 0) / 1000 = 1.2 exactly
         var font = BuildFont(1000, 1000, -200, 0);
         double lh = TtfMetrics.LineHeightEm(font);
         Assert.Equal(1.2, lh, 6);
@@ -77,8 +77,8 @@ public class TtfMetricsTests
     [Fact]
     public void OutOfPlausibleBand_ReturnsZero()
     {
-        // Zeilenhöhe > 4 → verworfen
-        var font = BuildFont(100, 450, 0, 0); // 4,5 em
+        // line height > 4 → discarded
+        var font = BuildFont(100, 450, 0, 0); // 4.5 em
         Assert.Equal(0, TtfMetrics.LineHeightEm(font));
     }
 

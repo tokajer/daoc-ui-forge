@@ -3,18 +3,18 @@ using SkiaSharp;
 namespace DaocUiWerkstatt.Core.Formats;
 
 /// <summary>
-/// Dekodiert DDS-Texturen: DXT1/3/5 sowie unkomprimiertes BGRA.
-/// Portiert aus <c>decodeDDS</c> der HTML-Fassung.
+/// Decodes DDS textures: DXT1/3/5 as well as uncompressed BGRA. Ported from
+/// <c>decodeDDS</c> of the HTML original.
 ///
-/// Wichtig für die originalgetreue Wiedergabe:
-/// - Farben werden aus RGB565 entpackt und wie im Original mit
-///   <c>*255/31</c> bzw. <c>*255/63</c> skaliert.
-/// - Die JS-Fassung schreibt in ein <c>Uint8ClampedArray</c>; dessen
-///   Zuweisung rundet zur nächsten Ganzzahl und klemmt auf 0..255.
-///   Das bilden wir mit <see cref="Clamp8"/> exakt nach — sonst weicht
-///   die Interpolation der Zwischenfarben um ±1 ab.
-/// - DXT1 mit c0&lt;=c1 hat eine 3-Farben-Variante mit transparentem
-///   vierten Index.
+/// What matters for faithful reproduction:
+/// - Colours are unpacked from RGB565 and scaled with <c>*255/31</c> and
+///   <c>*255/63</c> respectively, as in the original.
+/// - The JS version writes into a <c>Uint8ClampedArray</c>; assigning to one
+///   rounds to the nearest integer and clamps to 0..255.
+///   <see cref="Clamp8"/> mirrors that exactly — otherwise the interpolation
+///   of the intermediate colours is off by ±1.
+/// - DXT1 with c0&lt;=c1 has a 3-colour variant whose fourth index is
+///   transparent.
 /// </summary>
 public static class DdsDecoder
 {
@@ -40,7 +40,7 @@ public static class DdsDecoder
         uint FC(string s) =>
             (uint)(s[0] | (s[1] << 8) | (s[2] << 16) | (s[3] << 24));
 
-        if ((pfFlags & 0x4) != 0) // komprimiert
+        if ((pfFlags & 0x4) != 0) // compressed
         {
             int dxt = fourCC == FC("DXT1") ? 1
                     : fourCC == FC("DXT3") ? 3
@@ -55,9 +55,9 @@ public static class DdsDecoder
             for (int by = 0; by < bh; by++)
             for (int bx = 0; bx < bw; bx++)
             {
-                byte[]? a = null;      // DXT3: 16 explizite Alphawerte
-                int a0 = 0, a1 = 0;    // DXT5: zwei Alpha-Endpunkte
-                byte[]? abits = null;  // DXT5: 6 Byte Alpha-Indizes
+                byte[]? a = null;      // DXT3: 16 explicit alpha values
+                int a0 = 0, a1 = 0;    // DXT5: two alpha endpoints
+                byte[]? abits = null;  // DXT5: 6 bytes of alpha indices
 
                 if (dxt == 3)
                 {
@@ -145,7 +145,7 @@ public static class DdsDecoder
                 }
             }
         }
-        else // unkomprimiert, BGRA
+        else // uncompressed, BGRA
         {
             int bytes = (int)(rgbBits >> 3);
             if (bytes < 3) return null;
@@ -159,7 +159,7 @@ public static class DdsDecoder
             }
         }
 
-        // DDS: Ursprung oben-links, kein Spiegeln nötig.
+        // DDS: origin top-left, no flip needed.
         return BitmapBuilder.FromRgba(outp, w, h, flipVertical: false);
     }
 
@@ -171,8 +171,8 @@ public static class DdsDecoder
     }
 
     /// <summary>
-    /// Bildet die Zuweisung an ein Uint8ClampedArray nach: zur nächsten
-    /// Ganzzahl runden (0,5 → auf), dann auf 0..255 klemmen.
+    /// Mirrors assignment to a Uint8ClampedArray: round to the nearest integer
+    /// (0.5 goes up), then clamp to 0..255.
     /// </summary>
     private static byte Clamp8(double x)
     {

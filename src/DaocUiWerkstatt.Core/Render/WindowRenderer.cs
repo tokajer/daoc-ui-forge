@@ -7,84 +7,84 @@ using static DaocUiWerkstatt.Core.Render.RenderMath;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Zeichnet ein ganzes Fenster in ein Bild. Portiert aus
-/// <c>renderWindow</c> der HTML-Fassung (Zeile 1991–2186).
+/// Draws a whole window into an image. Ported from <c>renderWindow</c> of the
+/// HTML original (lines 1991–2186).
 ///
-/// <para><b>Ablauf</b> (Reihenfolge ist wichtig und stammt aus dem Original):
-/// Reiter einsammeln → Inhaltsausdehnung messen → Elemente zeichnen →
-/// Überstand ausgleichen. Die Ausdehnung muss VOR den Elementen feststehen,
-/// weil <c>&lt;GrowWidth&gt;</c>/<c>&lt;GrowHeight&gt;</c> darauf zugreifen
-/// (über <see cref="RenderContext.GrowW"/>).</para>
+/// <para><b>Order of work</b> (it comes from the original and is mandatory):
+/// collect tabs → measure content → draw elements → make room for overflow.
+/// The measurement has to happen before the elements, because
+/// <c>&lt;GrowWidth&gt;</c>/<c>&lt;GrowHeight&gt;</c> read it through
+/// <see cref="RenderContext.GrowW"/>.</para>
 ///
-/// <para><b>Warum wieder aufgezeichnet.</b> Elemente dürfen — wie im Spiel —
-/// außerhalb des Fensterrahmens liegen, auch auf negativen Positionen (der
-/// Kompass in einem 14×14-Fenster). Das Original schiebt dafür die
-/// Zeichenfläche im DOM nachträglich zurecht; ein <see cref="SKBitmap"/>
-/// braucht seine Größe vorher. Also derselbe Griff wie eine Ebene tiefer im
-/// <see cref="ElementRenderer"/>: erst in eine <see cref="SKPicture"/>
-/// aufzeichnen, dann verschoben abspielen.</para>
+/// <para><b>Why this records too.</b> Elements may sit outside the window
+/// frame — as they do in the game — including at negative positions (the
+/// compass in a 14×14 window). The original fixes that up afterwards by
+/// shifting the drawing surface in the DOM; an <see cref="SKBitmap"/> needs
+/// its size up front. So the same move as one level down in
+/// <see cref="ElementRenderer"/>: record into an <see cref="SKPicture"/>
+/// first, then replay it shifted.</para>
 ///
-/// <para><b>Synchron</b> statt <c>async</c>: der <see cref="TextureCache"/>
-/// lädt beim ersten Zugriff, darum entfällt der <c>renderSeq</c>-Zähler des
-/// Originals (SKILL §5).</para>
+/// <para><b>Synchronous</b> instead of <c>async</c>: the
+/// <see cref="TextureCache"/> loads on first access, which removes the need
+/// for the original's <c>renderSeq</c> counter (SKILL §5).</para>
 ///
-/// <para><b>Nicht enthalten:</b> die Auswahlmarkierung des Originals
-/// (<c>.dw.sel</c>, gestrichelt) und der schwache Umriss um die
-/// Zeichenfläche (<c>.dw .surface::before</c>). Beides ist Zubehör der
-/// Vorschau, nicht Teil des Fensters — es gehört in das Vorschau-Control der
-/// App, damit das Bild hier nur Fensterpixel enthält.</para>
+/// <para><b>Not included:</b> the selection marker of the original
+/// (<c>.dw.sel</c>, dashed) and the faint outline around the drawing surface
+/// (<c>.dw .surface::before</c>). Both are preview furniture rather than part
+/// of the window — they belong in the app's preview control so that the image
+/// here holds window pixels only.</para>
 /// </summary>
 public static class WindowRenderer
 {
     /// <summary>
-    /// Obergrenze für die Bildkante. Ein Tippfehler in einer
-    /// <c>&lt;Position&gt;</c> (fünfstellige Werte kommen in gewachsenen
-    /// Paketen vor) würde sonst Hunderte Megabyte belegen. Das Original
-    /// hatte diese Grenze nicht — dort war es nur ein sehr großes
-    /// <c>&lt;div&gt;</c>. Wird sie erreicht, ist der Überstand
-    /// abgeschnitten; <see cref="RenderedWindow.Clipped"/> sagt das.
+    /// Upper bound for an image edge. A typo in a <c>&lt;Position&gt;</c>
+    /// (five-digit values do occur in packages that grew over the years)
+    /// would otherwise allocate hundreds of megabytes. The original had no
+    /// such limit — there it was merely a very large <c>&lt;div&gt;</c>. When
+    /// the bound bites, the overflow is cut off and
+    /// <see cref="RenderedWindow.Clipped"/> says so.
     /// </summary>
     public const int MaxSurface = 8192;
 
-    /// <summary>Statuseffekt-Vorlagen: <c>*_mez</c>, <c>*_diz</c>, <c>*_psn</c>, <c>*_ns</c>.</summary>
+    /// <summary>Effect templates: <c>*_mez</c>, <c>*_diz</c>, <c>*_psn</c>, <c>*_ns</c>.</summary>
     private static readonly Regex EffectTemplate =
         new(@"(_mez|_diz|_psn|_ns)\d?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>Gruppenfarben: <c>group_color1</c> … (überschreiben festes &lt;Color&gt;).</summary>
+    /// <summary>Group colours: <c>group_color1</c> … (they override a fixed &lt;Color&gt;).</summary>
     private static readonly Regex GroupColor =
         new(@"^group_color\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>Ein Fenster des Pakets zeichnen.</summary>
+    /// <summary>Draw one window of the package.</summary>
     public static RenderedWindow Render(RenderContext ctx, WindowDef win) =>
         Render(ctx, win.Node);
 
     /// <summary>
-    /// Einen &lt;WindowTemplate&gt;-Knoten zeichnen. Eigene Überladung, weil
-    /// Tests und die Vorlagen-Vorschau nur den Knoten haben, kein
+    /// Draw a &lt;WindowTemplate&gt; node. An overload of its own because
+    /// tests and the template browser only have the node, not a
     /// <see cref="WindowDef"/>.
     /// </summary>
     public static RenderedWindow Render(RenderContext ctx, XElement node)
     {
-        // Fehlende Größenangaben: 300 × 200 wie im Original (Zeile 2007).
+        // Missing size: 300 × 200, as in the original (line 2007).
         double declW = Num(Xml.Tx(node, "Width"), 300);
         double declH = Num(Xml.Tx(node, "Height"), 200);
 
-        // Nur Kindelemente, deren Name auf "Def" endet, sind Elemente.
-        // Alles andere (TabsDef-Geschwister wie TabControl, Metadaten) nicht.
+        // Only children whose name ends in "Def" are elements. Anything else
+        // (TabsDef siblings such as TabControl, metadata) is not.
         var kids = node.Elements()
             .Where(e => e.Name.LocalName.EndsWith("Def", StringComparison.Ordinal))
             .ToList();
 
         var tabMap = CollectTabs(ctx, node, kids);
 
-        /* Inhaltsausdehnung — muss vor dem Zeichnen stehen (siehe oben).
-           Manche Fenster (MiniInfo) wachsen im Spiel mit ihrem Inhalt: die
-           deklarierte Größe ist nur der Ausgangswert. */
+        /* Content extent — has to come before drawing (see above). Some
+           windows (MiniInfo) grow with their content in the game: the declared
+           size is only the starting value. */
         var (contentW, contentH) = MeasureContent(ctx, kids, tabMap, declW, declH);
         ctx.GrowW = contentW;
         ctx.GrowH = contentH;
 
-        // --- Elemente aufzeichnen (Original 2124–2137) ------------------
+        // --- Record the elements (original 2124–2137) -------------------
         var elements = new List<RenderedElement>();
         var failures = new List<ElementFailure>();
 
@@ -95,7 +95,7 @@ public static class WindowRenderer
         foreach (var def in kids)
         {
             if (HiddenByTab(ctx, tabMap, def)) continue;
-            // <Visible>false</Visible> blendet aus (im Spiel SetVisibleAction).
+            // <Visible>false</Visible> hides an element (SetVisibleAction in the game).
             if (Xml.Tx(def, "Visible") == "false") continue;
 
             try
@@ -105,10 +105,10 @@ public static class WindowRenderer
             }
             catch (Exception ex)
             {
-                // Im Original `catch(e){ el=null; }`: ein kaputtes Element
-                // darf das Fenster nicht mitnehmen. Anders als dort bleibt
-                // der Fehlschlag aber sichtbar — sonst sucht man ihn im
-                // Prüfbericht vergebens.
+                // The original has `catch(e){ el=null; }`: one broken element
+                // must not take the window down with it. Unlike there, the
+                // failure stays visible — otherwise it can never be found in
+                // the inspection report.
                 failures.Add(new ElementFailure(def.Name.LocalName,
                     Xml.NameOf(def, def.Name.LocalName), ex.Message));
             }
@@ -117,11 +117,11 @@ public static class WindowRenderer
         using var picture = recorder.EndRecording();
         recorder.Dispose();
 
-        /* --- Überstand ausgleichen (Original 2140–2158) ----------------
-           Gemessen wird an den Elementkästen, wie im Original an
-           `surf.querySelectorAll('.el')` — dort zählen auch die auf
-           display:none gesetzten Wirkungssymbole mit, weil der Umriss
-           unabhängig von der Sichtbarkeit im DOM steht. */
+        /* --- Make room for overflow (original 2140–2158) ---------------
+           Measured against the element boxes, as the original measures
+           `surf.querySelectorAll('.el')` — which counts effect icons set to
+           display:none as well, because the box is in the DOM regardless of
+           visibility. */
         float minX = 0, minY = 0, maxX = (float)declW, maxY = (float)declH;
         foreach (var el in elements)
         {
@@ -141,7 +141,7 @@ public static class WindowRenderer
         int bmpW = Math.Clamp(wantW, 1, MaxSurface);
         int bmpH = Math.Clamp(wantH, 1, MaxSurface);
 
-        // --- Abspielen -------------------------------------------------
+        // --- Replay ----------------------------------------------------
         var bmp = new SKBitmap(new SKImageInfo(bmpW, bmpH,
             SKColorType.Rgba8888, SKAlphaType.Premul));
         using (var canvas = new SKCanvas(bmp))
@@ -150,12 +150,12 @@ public static class WindowRenderer
 
             var frame = new SKRect(padL, padT, padL + (float)declW, padT + (float)declH);
 
-            /* Titelbereich: laut Doku nur die Zone zum Verschieben mit der
-               Maus, KEIN sichtbares Element (SKILL §4). Früher stand hier im
-               Original ein grauer Balken, der bei flachen Fenstern (Clock,
-               15 px) den Inhalt verdeckte. Er liegt unter den Elementen —
-               im Original durch die DOM-Reihenfolge, hier durch die
-               Zeichenfolge. */
+            /* The title area: per the documentation only the zone for moving
+               the window with the mouse, NOT a visible element (SKILL §4).
+               The original used to draw a grey bar here, which covered the
+               content of flat windows (Clock, 15 px). It sits below the
+               elements — through DOM order in the original, through drawing
+               order here. */
             double titleW = Num(Xml.Tx(node, "TitleWidth"));
             double titleH = Num(Xml.Tx(node, "TitleHeight"));
             if (ctx.Options.ShowZones && titleW > 0 && titleH > 0)
@@ -167,8 +167,8 @@ public static class WindowRenderer
             canvas.DrawPicture(picture);
             canvas.Restore();
 
-            // Lage der Elemente auf Bildkoordinaten umrechnen — darüber
-            // laufen später Mausauswahl und Elementbaum.
+            // Move the element boxes into image coordinates — mouse picking
+            // and the element tree run off these later.
             if (padL != 0 || padT != 0)
                 foreach (var el in elements)
                 {
@@ -177,7 +177,7 @@ public static class WindowRenderer
                         b.Right + padL, b.Bottom + padT);
                 }
 
-            // Hilfslinie über den Elementen (im Original z-index:1).
+            // The guide goes above the elements (z-index:1 in the original).
             if (overflow) Placeholders.DeclaredFrame(canvas, frame);
         }
 
@@ -201,14 +201,14 @@ public static class WindowRenderer
     }
 
     /// <summary>
-    /// Reiter des Fensters einsammeln (Original 2062–2084).
+    /// Collect the window's tabs (original 2062–2084).
     ///
-    /// <para>&lt;TabsDef&gt; listet die Reiter (&lt;Tab&gt;&lt;Id&gt;&lt;Name&gt;),
-    /// &lt;TabControl&gt; ordnet über &lt;ControlId&gt; jedem Reiter die
-    /// Elemente zu, die nur dort sichtbar sind. Elemente ohne Zuordnung sind
-    /// immer sichtbar.</para>
+    /// <para>&lt;TabsDef&gt; lists the tabs (&lt;Tab&gt;&lt;Id&gt;&lt;Name&gt;),
+    /// and &lt;TabControl&gt; assigns, through &lt;ControlId&gt;, the elements
+    /// that are only visible on a given tab. Elements without an assignment
+    /// are always visible.</para>
     /// </summary>
-    /// <returns>ControlId → Kennungen der Reiter, in denen sie erscheint.</returns>
+    /// <returns>ControlId → ids of the tabs it appears on.</returns>
     private static Dictionary<string, List<string>> CollectTabs(
         RenderContext ctx, XElement node, List<XElement> kids)
     {
@@ -232,18 +232,18 @@ public static class WindowRenderer
             {
                 string id = Xml.Tx(t, "Id");
                 if (id.Length == 0) continue;
-                ctx.Tabs.Add(new TabInfo(id, Xml.NameOf(t, "Reiter " + id)));
+                ctx.Tabs.Add(new TabInfo(id, Xml.NameOf(t, "Tab " + id)));
             }
 
             foreach (var tc in def.Elements().Where(c => c.Name.LocalName == "TabControl"))
                 AddTabControl(tc);
         }
 
-        // Auch TabControl-Blöcke, die direkt im Fenster stehen.
+        // TabControl blocks that sit directly in the window count too.
         foreach (var tc in node.Elements().Where(c => c.Name.LocalName == "TabControl"))
             AddTabControl(tc);
 
-        // Gewünschter Reiter nicht (mehr) vorhanden → der erste gilt.
+        // Requested tab no longer there → the first one applies.
         if (ctx.Tabs.Count > 0 && !ctx.Tabs.Any(t => t.Id == ctx.ActiveTab))
             ctx.ActiveTab = ctx.Tabs[0].Id;
 
@@ -251,8 +251,8 @@ public static class WindowRenderer
     }
 
     /// <summary>
-    /// Gehört das Element zu einem anderen Reiter? Ohne Zuordnung ist es
-    /// immer sichtbar.
+    /// Does the element belong to a different tab? Without an assignment it is
+    /// always visible.
     /// </summary>
     private static bool HiddenByTab(RenderContext ctx,
         Dictionary<string, List<string>> tabMap, XElement def)
@@ -265,25 +265,25 @@ public static class WindowRenderer
     }
 
     /// <summary>
-    /// Tatsächliche Inhaltsausdehnung (Original 2093–2122). Grundlage für
+    /// The actual content extent (original 2093–2122). The basis for
     /// <c>&lt;GrowWidth&gt;</c>/<c>&lt;GrowHeight&gt;</c>.
     ///
-    /// <para>Die drei Regeln aus SKILL §4, die hier alle zusammenkommen:</para>
+    /// <para>Three rules from SKILL §4 all come together here:</para>
     /// <list type="bullet">
-    /// <item>Elemente versteckter Reiter zählen NICHT mit — sonst dehnt sich
-    /// das Fenster auf die Ausdehnung aller Reiter zusammen (das
-    /// Community-Fenster wurde so 690 statt 605 breit).</item>
-    /// <item>Zentrierte und randbezogene Elemente zählen nicht mit: ihre
-    /// Position wird erst aus der Fenstergröße berechnet, die hier ja gerade
-    /// entsteht.</item>
-    /// <item>Bei dehnbaren Elementen zählt nur der Startpunkt, nicht die
-    /// Größe — sonst schaukelt sich das Fenster an ihnen selbst hoch.</item>
+    /// <item>Elements of hidden tabs do NOT count — otherwise the window
+    /// stretches to the extent of all tabs at once (which made the community
+    /// window 690 wide instead of 605).</item>
+    /// <item>Centred and edge-anchored elements do not count: their position
+    /// is derived from the window size, which is precisely what is being
+    /// established here.</item>
+    /// <item>For growing elements only the starting point counts, not the
+    /// size — otherwise the window ratchets itself up on them.</item>
     /// </list>
     ///
-    /// <para>Gemessen wird an den XML-Knoten, nicht an
-    /// <see cref="RenderedElement.Visible"/>: die Sichtbarkeit eines
-    /// Wirkungssymbols steht erst nach dem Zeichnen fest, und das Zeichnen
-    /// braucht das Ergebnis von hier. Das Original löst es genauso.</para>
+    /// <para>Measured against the XML nodes, not against
+    /// <see cref="RenderedElement.Visible"/>: whether an effect icon is
+    /// visible is only known after drawing, and drawing needs the result from
+    /// here. The original solves it the same way.</para>
     /// </summary>
     private static (double W, double H) MeasureContent(RenderContext ctx,
         List<XElement> kids, Dictionary<string, List<string>> tabMap,
@@ -325,18 +325,17 @@ public static class WindowRenderer
     }
 
     /// <summary>
-    /// Eckknöpfe und Ziehzonen des Fensterrahmens (Doku 3.5, Original
-    /// 2036–2060). Sie stehen nicht als Element im Fenster, sondern erzeugt
-    /// die Engine aus dem Fenster-Template.
+    /// Corner buttons and drag zones of the window frame (docs 3.5, original
+    /// 2036–2060). They are not elements in the window; the engine creates
+    /// them from the window template.
     ///
-    /// <para><b>Warum hier nichts gezeichnet wird.</b> Das Original legt für
-    /// jeden Knopf ein <c>&lt;div class="wbtn …"&gt;</c> an — zu dem es
-    /// keine einzige CSS-Regel gibt. Die Knöpfe sind dort also ohne Größe
-    /// und ohne Farbe, sichtbar wird nichts. Statt eine Größe zu erfinden
-    /// (das Format nennt keine; nur den Versatz aus
-    /// <c>ResizeButtonOffsetX/Y</c>), werden die Angaben als Daten
-    /// weitergegeben. Das Vorschau-Control kann daraus Griffe zeichnen,
-    /// und der spätere Prüfbericht sieht die Felder.</para>
+    /// <para><b>Why nothing is drawn here.</b> The original creates a
+    /// <c>&lt;div class="wbtn …"&gt;</c> per button — and there is not one CSS
+    /// rule for it. Those buttons have neither size nor colour there, so
+    /// nothing becomes visible. Rather than invent a size (the format names
+    /// none; only the offset from <c>ResizeButtonOffsetX/Y</c>), the values are
+    /// passed on as data. The preview control can draw handles from them, and
+    /// the later inspection report gets to see the fields.</para>
     /// </summary>
     private static WindowChrome ReadChrome(XElement node)
     {
@@ -357,129 +356,128 @@ public static class WindowRenderer
     }
 
     /// <summary>
-    /// Hat das Fenster Wirkungssymbole oder Gruppenfarben? Nur dann lohnt
-    /// die Zustandsauswahl der Vorschau (Original 2160–2163).
+    /// Does the window carry effect icons or group colours? Only then is the
+    /// state selector of the preview worth offering (original 2160–2163).
     /// </summary>
     private static bool HasEffects(List<XElement> kids)
     {
         foreach (var d in kids)
         {
             if (EffectTemplate.IsMatch(Xml.Tx(d, "TemplateName"))) return true;
-            // Im Original zwei Abfragen (ColorAdapter/Coloradapter) — Xml.Tx
-            // vergleicht den Elementnamen schon ohne Rücksicht auf Groß- und
-            // Kleinschreibung.
+            // Two lookups in the original (ColorAdapter/Coloradapter) — Xml.Tx
+            // already compares the element name case-insensitively.
             if (GroupColor.IsMatch(Xml.Tx(d, "ColorAdapter"))) return true;
         }
         return false;
     }
 
-    /// <summary>Ein Ja/Nein-Feld im DAoC-Sinn: genau der Text „true".</summary>
+    /// <summary>A yes/no field in the DAoC sense: exactly the text "true".</summary>
     private static bool Flag(XElement? node, string tag) => Xml.Tx(node, tag) == "true";
 }
 
 /// <summary>
-/// Ergebnis eines Fensterdurchgangs: das Bild und alles, was die App und
-/// der Prüfbericht darüber wissen müssen. Ersetzt die Zeichenfläche samt
-/// Statuszeilen des Originals.
+/// Result of one window pass: the image and everything the app and the
+/// inspection report need to know about it. Replaces the drawing surface plus
+/// status lines of the original.
 ///
-/// <para>Der Aufrufer übernimmt das <see cref="Bitmap"/> — darum
+/// <para>The caller takes over the <see cref="Bitmap"/> — hence
 /// <see cref="IDisposable"/>.</para>
 /// </summary>
 public sealed class RenderedWindow : IDisposable
 {
-    /// <summary>Das gezeichnete Fenster. Durchsichtig, wo nichts gemalt wurde.</summary>
+    /// <summary>The drawn window. Transparent wherever nothing was painted.</summary>
     public required SKBitmap Bitmap { get; init; }
 
-    /// <summary>Größe laut XML (&lt;Width&gt;/&lt;Height&gt;).</summary>
+    /// <summary>Size according to the XML (&lt;Width&gt;/&lt;Height&gt;).</summary>
     public required double DeclaredWidth { get; init; }
 
     public required double DeclaredHeight { get; init; }
 
     /// <summary>
-    /// Ausdehnung des Inhalts. Größer als die deklarierte Größe, wenn das
-    /// Fenster im Spiel mitwächst; dehnbare Elemente füllen bis hierher.
+    /// Extent of the content. Larger than the declared size when the window
+    /// grows in the game; growing elements fill up to here.
     /// </summary>
     public required double ContentWidth { get; init; }
 
     public required double ContentHeight { get; init; }
 
     /// <summary>
-    /// Lage des Fensterpunktes (0,0) im Bild. Ungleich (0,0), wenn Elemente
-    /// auf negativen Positionen liegen — das Bild bekommt dann links bzw.
-    /// oben Platz, damit sie sichtbar bleiben.
+    /// Where the window's point (0,0) sits in the image. Other than (0,0) when
+    /// elements are at negative positions — the image then gets room on the
+    /// left and top so they stay visible.
     /// </summary>
     public required SKPointI Origin { get; init; }
 
-    /// <summary>Der Überstand hat <see cref="WindowRenderer.MaxSurface"/> überschritten.</summary>
+    /// <summary>The overflow exceeded <see cref="WindowRenderer.MaxSurface"/>.</summary>
     public bool Clipped { get; init; }
 
     /// <summary>
-    /// Die gezeichneten Elemente mit ihrer Lage im Bild — Grundlage für
-    /// Mausauswahl, Elementbaum und Prüfbericht.
+    /// The elements drawn, with their place in the image — the basis for mouse
+    /// picking, the element tree and the inspection report.
     /// </summary>
     public required IReadOnlyList<RenderedElement> Elements { get; init; }
 
-    /// <summary>Elemente, die eine Ausnahme geworfen haben (im Regelfall leer).</summary>
+    /// <summary>Elements that threw an exception (normally empty).</summary>
     public required IReadOnlyList<ElementFailure> Failures { get; init; }
 
     /// <summary>
-    /// Zahl der Elementknoten im Fenster — auch der übersprungenen
-    /// (versteckte Reiter, <c>&lt;Visible&gt;false&lt;/Visible&gt;</c>).
-    /// Das Original zeigt sie als „N Elemente" an.
+    /// Number of element nodes in the window — including the skipped ones
+    /// (hidden tabs, <c>&lt;Visible&gt;false&lt;/Visible&gt;</c>). The original
+    /// shows this as "N elements".
     /// </summary>
     public required int DefCount { get; init; }
 
-    /// <summary>Reiter des Fensters; leer, wenn es keine gibt.</summary>
+    /// <summary>Tabs of the window; empty when it has none.</summary>
     public required IReadOnlyList<TabInfo> Tabs { get; init; }
 
-    /// <summary>Der Reiter, dessen Elemente gezeichnet wurden.</summary>
+    /// <summary>The tab whose elements were drawn.</summary>
     public string? ActiveTab { get; init; }
 
-    /// <summary>Eckknöpfe und Ziehzonen des Rahmens.</summary>
+    /// <summary>Corner buttons and drag zones of the frame.</summary>
     public required WindowChrome Chrome { get; init; }
 
     /// <summary>
-    /// Fenster mit Wirkungssymbolen oder Gruppenfarben. Nur dort lohnt die
-    /// Zustandsauswahl (<see cref="RenderOptions.SimulatedState"/>).
+    /// Windows with effect icons or group colours. Only there does the state
+    /// selector make sense (<see cref="RenderOptions.SimulatedState"/>).
     /// </summary>
     public bool HasEffects { get; init; }
 
-    /// <summary>Elemente, deren Vorlage im Paket fehlt.</summary>
+    /// <summary>Elements whose template is missing from the package.</summary>
     public int MissingTemplateCount =>
         Elements.Count(e => e.MissingTemplate is not null);
 
-    /// <summary>Ragt der Inhalt über die deklarierte Größe hinaus?</summary>
+    /// <summary>Does the content reach beyond the declared size?</summary>
     public bool Grows => ContentWidth > DeclaredWidth || ContentHeight > DeclaredHeight;
 
     public void Dispose() => Bitmap.Dispose();
 }
 
 /// <summary>
-/// Eckknöpfe und Ziehzonen eines Fensters. Die Engine erzeugt sie aus dem
-/// Fenster-Template, sie stehen nicht als Element in der XML.
+/// Corner buttons and drag zones of a window. The engine creates them from the
+/// window template; they are not elements in the XML.
 /// </summary>
 public sealed class WindowChrome
 {
     public bool MoveButton { get; init; }
     public bool CloseButton { get; init; }
 
-    /// <summary>Nur wirksam, wenn kein <see cref="CloseButton"/> gesetzt ist.</summary>
+    /// <summary>Only in effect when no <see cref="CloseButton"/> is set.</summary>
     public bool TopRightResizeButton { get; init; }
 
     public bool BottomRightResizeButton { get; init; }
     public bool BottomLeftResizeButton { get; init; }
 
-    /// <summary>Versatz der unteren Größenknöpfe (ResizeButtonOffsetX/Y).</summary>
+    /// <summary>Offset of the lower resize buttons (ResizeButtonOffsetX/Y).</summary>
     public SKPoint ResizeButtonOffset { get; init; }
 
-    /// <summary>Ziehzone zum Verschieben — kein sichtbarer Balken (SKILL §4).</summary>
+    /// <summary>Drag zone for moving — not a visible bar (SKILL §4).</summary>
     public double TitleWidth { get; init; }
 
     public double TitleHeight { get; init; }
 }
 
-/// <summary>Ein Element, das beim Zeichnen eine Ausnahme geworfen hat.</summary>
-/// <param name="Tag">Elementtyp, z. B. "ButtonDef".</param>
-/// <param name="Name">Name des Elements, soweit vorhanden.</param>
-/// <param name="Message">Meldung der Ausnahme.</param>
+/// <summary>An element that threw while being drawn.</summary>
+/// <param name="Tag">Element type, e.g. "ButtonDef".</param>
+/// <param name="Name">Name of the element, as far as there is one.</param>
+/// <param name="Message">Message of the exception.</param>
 public readonly record struct ElementFailure(string Tag, string Name, string Message);

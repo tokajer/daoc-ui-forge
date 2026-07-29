@@ -5,18 +5,17 @@ using SkiaSharp;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Stellt die Schriften des Pakets zum Zeichnen bereit. Portiert aus
-/// <c>fontInfo</c>, <c>fontPx</c>, <c>fontLine</c> und <c>loadFonts</c>.
+/// Supplies the package's fonts for drawing. Ported from <c>fontInfo</c>,
+/// <c>fontPx</c>, <c>fontLine</c> and <c>loadFonts</c>.
 ///
-/// DIE Regel dieser Klasse (SKILL §4 „Schrift"):
-/// &lt;TTFFont&gt;&lt;Height&gt; ist die ZEILENHÖHE in Pixeln, nicht die
-/// Schriftgröße. Die Schriftgröße ergibt sich erst über die Metriken der
-/// TTF-Datei — ohne diese Umrechnung wird der Text rund ein Viertel zu
-/// groß gezeichnet.
+/// THE rule of this class (SKILL §4 "fonts"):
+/// &lt;TTFFont&gt;&lt;Height&gt; is the LINE HEIGHT in pixels, not the font
+/// size. The font size only follows from the metrics of the TTF file —
+/// without that conversion text is drawn about a quarter too large.
 /// </summary>
 public sealed class FontProvider : IDisposable
 {
-    /// <summary>Zeilenhöhe in em, wenn die TTF keine Metriken liefert.</summary>
+    /// <summary>Line height in em when the TTF supplies no metrics.</summary>
     public const double DefaultLineHeightEm = 1.3;
 
     private readonly Package _pkg;
@@ -26,15 +25,15 @@ public sealed class FontProvider : IDisposable
     public FontProvider(Package pkg) => _pkg = pkg;
 
     /// <summary>
-    /// Schriftangaben zu einem Namen. Ist der Name im Paket unbekannt,
-    /// wird — wie im Original — aus dem Namen geschätzt (z. B. "arial9").
+    /// Font data for a name. When the package does not know the name it is
+    /// guessed from the name itself, as in the original (e.g. "arial9").
     /// </summary>
     public FontRef Info(string? name)
     {
         string key = (name ?? "").Trim();
         if (key.Length > 0 && _pkg.Fonts.TryGetValue(key, out var f)) return f;
 
-        // Rückfall: abschließende Ziffern als Höhe deuten.
+        // Fallback: read trailing digits as the height.
         int end = key.Length;
         int start = end;
         while (start > 0 && char.IsAsciiDigit(key[start - 1])) start--;
@@ -48,7 +47,7 @@ public sealed class FontProvider : IDisposable
         };
     }
 
-    /// <summary>Zeilenhöhe in Pixeln — der Wert aus &lt;Height&gt;.</summary>
+    /// <summary>Line height in pixels — the value from &lt;Height&gt;.</summary>
     public float LinePx(string? name)
     {
         var f = Info(name);
@@ -56,8 +55,8 @@ public sealed class FontProvider : IDisposable
     }
 
     /// <summary>
-    /// Schriftgröße in Pixeln: Zeilenhöhe geteilt durch die Zeilenhöhe
-    /// der TTF in em. Auf eine Nachkommastelle gerundet wie im Original.
+    /// Font size in pixels: line height divided by the TTF's line height in
+    /// em. Rounded to one decimal, as in the original.
     /// </summary>
     public float SizePx(string? name)
     {
@@ -68,8 +67,8 @@ public sealed class FontProvider : IDisposable
     }
 
     /// <summary>
-    /// Schriftschnitt für einen Namen: bevorzugt die TTF aus dem Paket,
-    /// sonst eine Systemschrift passender Stärke.
+    /// Typeface for a name: the TTF from the package if there is one,
+    /// otherwise a system font of matching weight.
     /// </summary>
     public SKTypeface Typeface(string? name)
     {
@@ -102,7 +101,7 @@ public sealed class FontProvider : IDisposable
         }
         catch
         {
-            return null; // nicht ladbar — Ersatzschrift greift
+            return null; // not loadable — the substitute font takes over
         }
     }
 

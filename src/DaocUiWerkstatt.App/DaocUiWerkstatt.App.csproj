@@ -5,8 +5,8 @@
     <RootNamespace>DaocUiWerkstatt.App</RootNamespace>
     <AssemblyName>DaocUiWerkstatt</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- WinExe unterdrückt das Konsolenfenster unter Windows; unter
-         Linux/macOS ist der Schalter wirkungslos und stört nicht. -->
+    <!-- WinExe suppresses the console window on Windows; on Linux and macOS
+         the switch does nothing and does no harm. -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
   </PropertyGroup>
 
@@ -15,9 +15,9 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.3.18" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.18" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.18" />
-    <!-- SkiaSharp-Anbindung für das Vorschau-Control (SKCanvasView). -->
+    <!-- SkiaSharp binding for the preview control. -->
     <PackageReference Include="Avalonia.Skia" Version="11.3.18" />
-    <!-- Updates: Windows (Setup/exe) und Linux (AppImage). -->
+    <!-- Updates: Windows (setup/exe) and Linux (AppImage). -->
     <PackageReference Include="Velopack" Version="0.0.1053" />
   </ItemGroup>
 

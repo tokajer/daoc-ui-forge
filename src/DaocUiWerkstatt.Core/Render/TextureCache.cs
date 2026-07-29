@@ -6,23 +6,23 @@ using SkiaSharp;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Dekodiert Texturen des Pakets und hält sie vor. Portiert aus
-/// <c>loadTex</c> und <c>slice</c> der HTML-Fassung.
+/// Decodes the package's textures and keeps them around. Ported from
+/// <c>loadTex</c> and <c>slice</c> of the HTML original.
 ///
-/// Zwei Eigenheiten aus dem Original bleiben erhalten:
-/// - Auch ein Fehlschlag wird gemerkt (null im Cache), damit nicht bei
-///   jedem Zeichnen erneut dekodiert wird.
-/// - Eine deklarierte, aber nicht auffindbare Textur ist KEIN Paketfehler:
-///   typischerweise verweist sie in den Spielordner (atlantis/…). Sie
-///   wandert nach <see cref="Package.MissingTextures"/> und wird im
-///   Prüfbericht getrennt ausgewiesen (SKILL §4).
+/// Two quirks of the original are kept:
+/// - A failure is remembered too (null in the cache), so a broken file is not
+///   decoded again on every redraw.
+/// - A declared but unresolvable texture is NOT a package error: typically it
+///   points into the game folder (atlantis/…). It goes to
+///   <see cref="Package.MissingTextures"/> and is reported separately
+///   (SKILL §4).
 /// </summary>
 public sealed class TextureCache : IDisposable
 {
     private readonly Package _pkg;
     private readonly Dictionary<string, SKBitmap?> _cache = new(StringComparer.Ordinal);
 
-    /// <summary>Nächster Nachbar statt Glättung — Sprites sind pixelgenau.</summary>
+    /// <summary>Nearest neighbour rather than smoothing — sprites are pixel-exact.</summary>
     private static readonly SKPaint NearestNeighbour = new()
     {
         FilterQuality = SKFilterQuality.None,
@@ -31,7 +31,7 @@ public sealed class TextureCache : IDisposable
 
     public TextureCache(Package pkg) => _pkg = pkg;
 
-    /// <summary>Dekodierte Textur zu einem Dateipfad (mit Cache).</summary>
+    /// <summary>Decoded texture for a file path (cached).</summary>
     public SKBitmap? Load(string? path)
     {
         if (string.IsNullOrEmpty(path)) return null;
@@ -50,11 +50,11 @@ public sealed class TextureCache : IDisposable
                 else if (fileKey.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
                     res = DdsDecoder.Decode(data);
                 else
-                    res = SKBitmap.Decode(data); // PNG/JPG/BMP über Skia
+                    res = SKBitmap.Decode(data); // PNG/JPG/BMP through Skia
             }
             catch
             {
-                res = null; // beschädigte Datei wie im Original still übergehen
+                res = null; // pass over a damaged file silently, as the original does
             }
         }
         _cache[key] = res;
@@ -62,8 +62,8 @@ public sealed class TextureCache : IDisposable
     }
 
     /// <summary>
-    /// Textur über ihren im Paket deklarierten &lt;Name&gt; auflösen.
-    /// Ist der Name nicht deklariert, gilt er selbst als Pfad.
+    /// Resolve a texture through the &lt;Name&gt; declared in the package.
+    /// When the name is not declared it counts as a path itself.
     /// </summary>
     public SKBitmap? Resolve(string? texName)
     {
@@ -74,21 +74,21 @@ public sealed class TextureCache : IDisposable
         return tex;
     }
 
-    /// <summary>Ist der Texturname im Paket über &lt;Texture&gt; deklariert?</summary>
+    /// <summary>Is the texture name declared in the package via &lt;Texture&gt;?</summary>
     public bool IsDeclared(string? texName) =>
         !string.IsNullOrEmpty(texName) && _pkg.Textures.ContainsKey(texName);
 
-    /// <summary>Texturname für den Prüfbericht vormerken.</summary>
+    /// <summary>Note a texture name for the inspection report.</summary>
     public void MarkMissing(string? texName)
     {
         if (!string.IsNullOrEmpty(texName)) _pkg.MissingTextures.Add(texName);
     }
 
     /// <summary>
-    /// Ausschnitt einer Textur auf die Zielfläche zeichnen. Entspricht
-    /// <c>slice</c> samt anschließendem Platzieren.
+    /// Draw a slice of a texture onto the target area. Equivalent to
+    /// <c>slice</c> plus the placement that follows it.
     /// </summary>
-    /// <returns>true, wenn tatsächlich etwas gezeichnet wurde.</returns>
+    /// <returns>true when something was actually drawn.</returns>
     public bool Draw(SKCanvas canvas, string? texName,
         float sx, float sy, float sw, float sh, SKRect dst)
     {
@@ -101,9 +101,8 @@ public sealed class TextureCache : IDisposable
     }
 
     /// <summary>
-    /// Ausschnitt als eigenes Bitmap. Wird beim Zeichnen nicht gebraucht
-    /// (dort geht es direkt auf die Fläche), ist aber für Tests und für
-    /// eine spätere Texturvorschau nützlich.
+    /// A slice as a bitmap of its own. Drawing does not need this (it goes
+    /// straight onto the surface), but tests and a later texture browser do.
     /// </summary>
     public SKBitmap? Slice(string? texName, float sx, float sy, float sw, float sh,
         float dw = 0, float dh = 0)

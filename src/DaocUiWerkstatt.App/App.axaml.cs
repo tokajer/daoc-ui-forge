@@ -15,9 +15,18 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow();
+            // Command line: <package> [window]. A package path is opened right
+            // away — handy during development, and it is what a file manager's
+            // "open with" would hand us. The optional window name jumps
+            // straight to one window, which is how a preview gets checked
+            // without clicking through the list.
+            var positional = (desktop.Args ?? Array.Empty<string>())
+                .Where(a => !a.StartsWith('-')).ToArray();
+            desktop.MainWindow = new MainWindow(
+                positional.ElementAtOrDefault(0),
+                positional.ElementAtOrDefault(1));
 
-            // Updateprüfung im Hintergrund, ohne den Start zu blockieren.
+            // Check for updates in the background, without delaying startup.
             _ = UpdateService.CheckForUpdatesAsync();
         }
 

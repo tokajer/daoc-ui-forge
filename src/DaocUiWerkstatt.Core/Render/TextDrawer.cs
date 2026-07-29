@@ -7,23 +7,23 @@ internal enum HAlign { Start, Center, End }
 internal enum VAlign { Top, Center }
 
 /// <summary>
-/// Zeichnet Beschriftungen so, wie die HTML-Fassung sie über CSS gesetzt
-/// hat. Die Vorlage dort ist eine Flex-Box der Elementgröße mit
-/// <c>line-height</c> = Zeilenhöhe der Schrift.
+/// Draws labels the way the HTML version laid them out with CSS. The model
+/// there is a flex box the size of the element with <c>line-height</c> = the
+/// font's line height.
 ///
-/// Entscheidend ist der halbe Durchschuss: Ein CSS-Zeilenkasten setzt den
-/// Text mittig in die Zeilenhöhe. Ohne diese Rechnung sitzt der Text um
-/// mehrere Pixel versetzt — bei 10-px-Schrift sichtbar falsch.
+/// The half-leading is what matters: a CSS line box centres the text within
+/// the line height. Without that calculation the text sits several pixels
+/// off — visibly wrong at a 10 px font.
 /// </summary>
 internal static class TextDrawer
 {
-    /// <summary>Schattenstärke der Labels: 1px-Versatz, Schwarz mit ~85 % Deckung.</summary>
+    /// <summary>Label shadow: 1 px offset, black at about 85 % opacity.</summary>
     public const byte DefaultShadowAlpha = 217;
 
     /// <returns>
-    /// Breite der breitesten Zeile. Braucht der Aufrufer bei Elementen ohne
-    /// &lt;Width&gt;: im Original bestimmte dort der Textinhalt die Breite
-    /// des Kastens (CSS shrink-to-fit).
+    /// Width of the widest line. Callers need it for elements without
+    /// &lt;Width&gt;: in the original the text content determined the width of
+    /// the box there (CSS shrink-to-fit).
     /// </returns>
     public static float Draw(SKCanvas canvas, FontProvider fonts, string? fontName,
         string text, SKRect box, SKColor color,
@@ -42,13 +42,13 @@ internal static class TextDrawer
             SubpixelText = true,
         };
 
-        // Abweichende Zeilenhöhe: der Chat setzt line-height:1.25 statt der
-        // Zeilenhöhe der Schrift.
+        // A different line height: the chat sets line-height:1.25 instead of
+        // the font's own line height.
         float line = lineHeight > 0 ? lineHeight : fonts.LinePx(fontName);
         var metrics = paint.FontMetrics;
         float ascent = -metrics.Ascent, descent = metrics.Descent;
 
-        // white-space:pre — Zeilenumbrüche gelten, umgebrochen wird nicht.
+        // white-space:pre — line breaks count, but nothing is wrapped.
         var lines = text.Split('\n');
         float blockTop = vAlign == VAlign.Center
             ? box.Top + (box.Height - lines.Length * line) / 2f
@@ -68,7 +68,7 @@ internal static class TextDrawer
                 HAlign.End => box.Right - width - padRight,
                 _ => box.Left + padLeft,
             };
-            // Halber Durchschuss: Der Zeilenkasten ist höher als die Schrift.
+            // Half-leading: the line box is taller than the font.
             float baseline = blockTop + i * line + (line - (ascent + descent)) / 2f + ascent;
 
             if (shadowAlpha > 0)
@@ -83,16 +83,16 @@ internal static class TextDrawer
         return widest;
     }
 
-    /// <summary>Ein Textstück mit eigener Farbe innerhalb einer Zeile.</summary>
-    /// <param name="Text">Der Inhalt.</param>
-    /// <param name="Color">Farbe dieses Stücks.</param>
-    /// <param name="Underline">Unterstrichen (Hotspots im Original).</param>
+    /// <summary>A run of text with its own colour inside one line.</summary>
+    /// <param name="Text">The content.</param>
+    /// <param name="Color">Colour of this run.</param>
+    /// <param name="Underline">Underlined (hotspots in the original).</param>
     public readonly record struct Run(string Text, SKColor Color, bool Underline = false);
 
     /// <summary>
-    /// Mehrere Textstücke fortlaufend in eine Zeile setzen. Braucht der
-    /// Textbereich für &lt;HasHotspots&gt;: dort wechselt die Farbe
-    /// mitten in der Zeile, ohne dass sich der Textfluss ändert.
+    /// Lay several runs out one after another on a single line. The text area
+    /// needs this for &lt;HasHotspots&gt;: the colour changes mid-line there
+    /// without the text flow changing.
     /// </summary>
     public static void DrawRuns(SKCanvas canvas, FontProvider fonts, string? fontName,
         IReadOnlyList<Run> runs, SKRect box, VAlign vAlign = VAlign.Top,

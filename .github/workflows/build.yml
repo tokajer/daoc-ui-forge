@@ -17,16 +17,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: .NET SDK einrichten
+      - name: Set up the .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Wiederherstellen
+      - name: Restore
         run: dotnet restore
 
-      - name: Bauen
+      - name: Build
         run: dotnet build --no-restore --configuration Release
 
-      - name: Testen
+      - name: Test
         run: dotnet test --no-build --configuration Release --verbosity normal

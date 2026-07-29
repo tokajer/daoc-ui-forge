@@ -17,7 +17,7 @@ public class PackageLoaderTests
     [Fact]
     public void RootXml_IsLoaded_SubfolderVariants_AreSkipped()
     {
-        // Wurzeltiefe = 1. Die NF-Variante (Tiefe 2) muss ignoriert werden.
+        // Root depth = 1. The NF variant (depth 2) has to be ignored.
         var pkg = PackageLoader.Load(Files(
             ("windows.xml",
              "<Interface><WindowTemplate><Name>root_win</Name></WindowTemplate></Interface>"),
@@ -40,7 +40,7 @@ public class PackageLoaderTests
              "</Interface>")
         ));
 
-        // Vier gleiche WindowId, verschiedene Namen → hier zwei Fenster erhalten.
+        // Four identical WindowIds, different names → two windows kept here.
         Assert.Contains(pkg.Windows, w => w.Id == "alpha");
         Assert.Contains(pkg.Windows, w => w.Id == "beta");
     }
@@ -48,7 +48,7 @@ public class PackageLoaderTests
     [Fact]
     public void ShortNameTag_n_IsReadAsName()
     {
-        // Manche Pakete nutzen <n> als Kurzform von <Name>.
+        // Some packages use <n> as the short form of <Name>.
         var pkg = PackageLoader.Load(Files(
             ("w.xml", "<Interface><WindowTemplate><n>kurz</n></WindowTemplate></Interface>")
         ));
@@ -58,7 +58,7 @@ public class PackageLoaderTests
     [Fact]
     public void DuplicateTemplateName_LastLoadedWins()
     {
-        // Beide in derselben Datei; die zweite Definition muss gewinnen.
+        // Both in the same file; the second definition has to win.
         var pkg = PackageLoader.Load(Files(
             ("t.xml",
              "<Interface>" +

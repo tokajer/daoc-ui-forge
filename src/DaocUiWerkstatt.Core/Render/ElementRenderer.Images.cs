@@ -5,12 +5,12 @@ using static DaocUiWerkstatt.Core.Render.RenderMath;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Bild- und Symbolelemente. Portiert aus <c>renderEl</c>,
-/// Zweige <c>FullResizeImageDef</c> … <c>DockableIconDef</c>.
+/// Image and icon elements. Ported from <c>renderEl</c>, branches
+/// <c>FullResizeImageDef</c> … <c>DockableIconDef</c>.
 /// </summary>
 public static partial class ElementRenderer
 {
-    /// <summary>Vollflächiger Hintergrund aus neun Feldern (Original 1309).</summary>
+    /// <summary>Full-surface background made of nine fields (original 1309).</summary>
     private static void FullResizeImage(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("FullResizeImageTemplate");
@@ -20,19 +20,19 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Waagerecht dehnbares Bild, auch als Knopf (Original 1315).
+    /// Horizontally stretchable image, also used as a button (original 1315).
     /// </summary>
     private static void HorizontalResize(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("HorizontalResizeImageTemplate",
             "HorizontalResizeButtonTemplate", "ButtonTemplate");
 
-        // Schriftname aus der URSPRÜNGLICHEN Vorlage lesen — sie wird gleich
-        // ersetzt, und die Ersatzvorlage trägt keine Schrift (Original 1321).
+        // Read the font name from the ORIGINAL template — it is about to be
+        // replaced, and the replacement carries no font (original 1321).
         string fontFromTpl = Xml.NameOf(Xml.Sub(tpl, "Font"));
 
-        // HorizontalResizeButtonTemplate zeichnet nicht selbst, sondern
-        // verweist über <Normal> auf ein HorizontalResizeImageTemplate.
+        // HorizontalResizeButtonTemplate does not draw itself; it points
+        // through <Normal> at a HorizontalResizeImageTemplate.
         if (tpl is not null && tpl.Name.LocalName == "HorizontalResizeButtonTemplate")
         {
             double h0 = Num(Xml.Tx(tpl, "Height"));
@@ -45,8 +45,8 @@ public static partial class ElementRenderer
 
         s.Drew |= NineSlice.DrawHResize(c, s.Tex, tpl, s.W != 0 ? s.W : s.WinW, s.H);
 
-        // Zusammengesetzte Knöpfe (z. B. Emoticons) tragen zusätzlich ein
-        // Symbol aus <ImageAreaTemplateName>, versetzt um <ImageOffset>.
+        // Composite buttons (emoticons, say) additionally carry an icon from
+        // <ImageAreaTemplateName>, offset by <ImageOffset>.
         string iconName = Xml.Tx(s.Def, "ImageAreaTemplateName");
         if (iconName.Length > 0 && iconName != "none")
         {
@@ -54,7 +54,7 @@ public static partial class ElementRenderer
             var isz = Pt(iTpl, "Size");
             double iw = isz?.X ?? 16, ih = isz?.Y ?? 16;
             var io = Pt(s.Def, "ImageOffset") ?? new SKPoint(0, 0);
-            // Ohne senkrechten Versatz sitzt das Symbol mittig (Original 1343).
+            // Without a vertical offset the icon sits centred (original 1343).
             double iy = io.Y != 0 ? io.Y : JsRound((s.H - ih) / 2);
 
             c.Save();
@@ -67,8 +67,8 @@ public static partial class ElementRenderer
 
         if (s.Text.Length > 0)
         {
-            // <LabelAlignment> ist ein Block mit Flags (kein Textwert) und
-            // kommt in zwei Schreibweisen vor.
+            // <LabelAlignment> is a block of flags (not a text value) and
+            // occurs in two spellings.
             var la = Xml.Sub(s.Def, "LabelAlignment") ?? Xml.Sub(s.Def, "Labelalignment");
             bool On(string k) => la is not null && Flag(la, k);
             double ind = Num(Xml.Tx(s.Def, "LabelIndent"));
@@ -95,7 +95,7 @@ public static partial class ElementRenderer
         }
     }
 
-    /// <summary>Senkrecht dehnbares Bild (Original 1372).</summary>
+    /// <summary>Vertically stretchable image (original 1372).</summary>
     private static void VerticalResize(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("VerticalResizeImageTemplate");
@@ -105,8 +105,8 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Einfache Bildfläche (Original 1379). <c>DynamicImageDef</c> bringt
-    /// Textur und Maße direkt mit und braucht keine Vorlage.
+    /// A plain image area (original 1379). <c>DynamicImageDef</c> brings its
+    /// texture and measurements along and needs no template.
     /// </summary>
     private static void ImageArea(SKCanvas c, ElState s)
     {
@@ -131,36 +131,36 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Symbole aller Art (Original 1508). Der verwickelte Teil ist die
-    /// Wahl der Sprite-Stufe bei mehrstufigen <c>StatusIconTemplate</c>.
+    /// Icons of every kind (original 1508). The intricate part is choosing the
+    /// sprite level for multi-level <c>StatusIconTemplate</c>.
     /// </summary>
     private static void Icon(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("StatusIconTemplate", "IconTemplate", "ImageAreaTemplate");
         int forceLevel = 0;
 
-        /* Zustandssimulation.
-           Wirkungssymbole (Mez, Diz, Gift, Nearsight) liegen alle in
-           derselben Textur, je Effekt eine eigene Zeile über TextureStart.
-           Welcher Effekt gezeigt wird, bestimmt im Spiel die STUFE, die der
-           Adapter (z. B. group_status0) liefert — nicht Ein-/Ausblenden.
-           Nachgemessen in status_effect_icon.tga:
-             Stufe 1 = Mez (cyan), 2 = Diz (orange),
-             Stufe 3 = Gift (grün), 4 = Nearsight (lila), 0 = leer. */
+        /* Simulating a state.
+           Effect icons (mez, diz, poison, nearsight) all live in the same
+           texture, one row per effect via TextureStart. Which effect shows is
+           decided in the game by the LEVEL the adapter supplies (e.g.
+           group_status0) — not by showing and hiding.
+           Measured off status_effect_icon.tga:
+             level 1 = mez (cyan), 2 = diz (orange),
+             level 3 = poison (green), 4 = nearsight (purple), 0 = empty. */
         int effect = EffectOf(s.TplName);
         if (effect != 0)
         {
-            // Ohne gewählten Zustand ist nichts aktiv (wie im Spiel bei „gesund").
+            // With no state chosen nothing is active (as with "healthy" in the game).
             if (s.Opt.SimulatedState != effect) { s.Hidden = true; return; }
-            forceLevel = effect;   // genau die Stufe zeichnen, die das Symbol trägt
+            forceLevel = effect;   // draw exactly the level the icon carries
         }
 
         bool drewInner;
         if (tpl is not null && tpl.Name.LocalName == "StatusIconTemplate")
         {
-            // Sprite-Sheet: <TextureStart> ist der Ursprung, <Width>/<Height>
-            // eine Stufe. MaxLevels Stufen liegen waagerecht oder senkrecht
-            // nebeneinander.
+            // Sprite sheet: <TextureStart> is the origin, <Width>/<Height>
+            // one level. MaxLevels levels sit next to each other, across or
+            // down.
             string texName = Xml.Tx(tpl, "TextureName");
             var st = Pt(tpl, "TextureStart") ?? new SKPoint(0, 0);
             double iw = NumNz(Xml.Tx(tpl, "Width"), 16);
@@ -181,7 +181,7 @@ public static partial class ElementRenderer
         else
         {
             var size = Pt(tpl, "Size");
-            // Laut Doku: IconSize 0 = 16x16, sonst 32x32.
+            // Per the documentation: IconSize 0 means 16x16, else 32x32.
             double isz = tpl is not null && Xml.Tx(tpl, "IconSize").Length > 0
                 ? (Num(Xml.Tx(tpl, "IconSize")) != 0 ? 32 : 16)
                 : 0;
@@ -192,8 +192,8 @@ public static partial class ElementRenderer
 
         if (!drewInner)
         {
-            // Gegenstands- und Zaubersymbole liefert die Engine erst im Spiel.
-            // Platzhalter zeigen, damit Raster und Größe beurteilbar bleiben.
+            // Item and spell icons only come from the engine in the game.
+            // Show a placeholder so grid and size stay judgeable.
             Placeholders.ContentAtRuntime(c, s.Box);
             s.ShowedSubstitute = true;
         }
@@ -201,9 +201,9 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Wirkungssymbol an der Namensendung erkennen. Die Ziffer ist optional,
-    /// weil die Vorlagen in zwei Familien vorkommen (16-px- und
-    /// 10-px-Zeilen, SKILL §4).
+    /// Recognise an effect icon by the ending of its name. The digit is
+    /// optional, because the templates come in two families (16 px and 10 px
+    /// rows, SKILL §4).
     /// </summary>
     private static int EffectOf(string tplName)
     {
@@ -215,7 +215,7 @@ public static partial class ElementRenderer
         return 0;
     }
 
-    /// <summary>Entspricht <c>/_mez\d?$/</c>: Endung, optional mit einer Ziffer.</summary>
+    /// <summary>Equivalent to <c>/_mez\d?$/</c>: the ending, optionally with a digit.</summary>
     private static bool EndsWithEffect(string s, string suffix)
     {
         if (s.EndsWith(suffix, StringComparison.Ordinal)) return true;
@@ -224,13 +224,13 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Welche Sprite-Stufe zeigen? (Original 1537–1559)
-    /// 1. Wirkungssymbole geben ihre Stufe fest vor.
-    /// 2. Sonst bestimmt der Adapter die Stufe: Wert/Maximum wird auf die
-    ///    verfügbaren Stufen abgebildet (group_health0 = 20/100 ergibt bei
-    ///    11 Stufen die Stufe 2). Genau so füllt die Engine mehrstufige
-    ///    Symbole wie den Gruppen-Gesundheitsrahmen.
-    /// 3. Richtungsanzeigen (Kompass) zeigen die Grundstellung.
+    /// Which sprite level to show? (original 1537–1559)
+    /// 1. Effect icons dictate their level.
+    /// 2. Otherwise the adapter decides: value/maximum is mapped onto the
+    ///    available levels (group_health0 = 20/100 gives level 2 out of 11).
+    ///    That is exactly how the engine fills multi-level icons such as the
+    ///    group health frame.
+    /// 3. Direction indicators (compass) show their neutral position.
     /// </summary>
     private static int ChooseLevel(ElState s, int forceLevel, int levels)
     {

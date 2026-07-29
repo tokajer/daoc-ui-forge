@@ -1,137 +1,138 @@
-# DAoC UI Werkstatt (Desktop) — Architektur
+# DAoC UI Forge (desktop) — architecture
 
-Stand der Portierung von der HTML-Fassung nach C#/.NET (Avalonia,
-SkiaSharp). Die vollständigen Format-Erkenntnisse des Originals liegen
-unverändert in [`ARCHITEKTUR-original.md`](ARCHITEKTUR-original.md) bei;
-dieses Dokument beschreibt den Desktop-Aufbau und verweist für die
-Format-Details dorthin und auf den Skill.
-
----
-
-## 1. Überblick
-
-```
-Paket (Ordner oder ZIP)
-   |
-   v
-PackageLoader.Load()          Dateien einsammeln, XML parsen
-   |
-   +--> Package.Windows[]     Fenster
-   +--> Package.Templates{}   Vorlagen nach Typ und Name
-   +--> Package.ByNameLc{}    case-insensitiver Schnellzugriff
-   +--> Package.Textures{}    Texturname -> Pfad
-   +--> Package.Fonts{}       Schriftname -> Metadaten (inkl. Zeilenhöhe)
-   +--> Package.Files{}       normalisierter Pfad -> Rohbytes
-   |
-   v
-WindowRenderer (offen)        ein Fenster auf SKCanvas zeichnen
-   |
-   +--> ElementRenderer       je Element, nach Typ verzweigt
-          +--> Slicer          Sprite-Ausschnitt aus Textur
-                 +--> TgaDecoder / DdsDecoder   dekodieren zu SKBitmap
-```
-
-Alles läuft im Speicher; erst beim Speichern werden XML-Dateien
-serialisiert. Alle Änderungen gehen direkt auf den XML-Baum
-(`WindowDef.Doc`) — das Speichern serialisiert nur, nichts wird
-nachgeführt.
+The state of the port from the HTML version to C#/.NET (Avalonia, SkiaSharp).
+The complete format findings of the original are included unchanged in
+[`ARCHITEKTUR-original.md`](ARCHITEKTUR-original.md); this document describes the
+desktop structure and points there and to the skill for the format details.
 
 ---
 
-## 2. Projekte
+## 1. Overview
 
-| Projekt | Zweck | Abhängigkeiten |
+```
+package (folder or ZIP)
+   |
+   v
+PackageLoader.Load()          collect files, parse XML
+   |
+   +--> Package.Windows[]     windows
+   +--> Package.Templates{}   templates by type and name
+   +--> Package.ByNameLc{}    case-insensitive fast access
+   +--> Package.Textures{}    texture name -> path
+   +--> Package.Fonts{}       font name -> metadata (line height included)
+   +--> Package.Files{}       normalised path -> raw bytes
+   |
+   v
+WindowRenderer                draw one window into an SKBitmap
+   |
+   +--> ElementRenderer       per element, dispatched by type
+          +--> TextureCache    sprite slice out of a texture
+                 +--> TgaDecoder / DdsDecoder   decode to SKBitmap
+   |
+   v
+PreviewControl (App)          show the image, pick elements
+```
+
+Everything happens in memory; XML files are only serialised on save. Every change
+goes straight onto the XML tree (`WindowDef.Doc`) — saving only serialises,
+nothing is tracked alongside.
+
+---
+
+## 2. Projects
+
+| Project | Purpose | Dependencies |
 |---|---|---|
-| `DaocUiWerkstatt.Core` | gesamte Formatlogik, plattformfrei, testbar | nur SkiaSharp + CodePages |
-| `DaocUiWerkstatt.App` | Avalonia-Oberfläche, Velopack-Updates | Core, Avalonia, Velopack |
-| `DaocUiWerkstatt.Tests` | xUnit-Tests der Formatlogik | Core |
+| `DaocUiWerkstatt.Core` | all format logic, platform-free, testable | SkiaSharp only |
+| `DaocUiWerkstatt.App` | Avalonia interface, Velopack updates | Core, Avalonia, Velopack |
+| `DaocUiWerkstatt.Tests` | xUnit tests of the format and drawing logic | Core |
+| `DaocUiWerkstatt.SmokeTest` | renders a real package, writes PNGs | Core |
 
-Die strikte Trennung — **Core referenziert keine UI** — ist Absicht: sie
-hält die Formatlogik headless testbar. Nicht aufweichen.
+The strict separation — **Core references no UI** — is deliberate: it keeps the
+format logic testable headless. Do not soften it.
 
 ---
 
-## 3. Zentrale Datenstrukturen
+## 3. The central data structures
 
-Entsprechen den globalen Objekten der HTML-Fassung; siehe
-`Core/Model/Package.cs` und `WindowDef.cs`.
+They correspond to the global objects of the HTML version; see
+`Core/Model/Package.cs` and `WindowDef.cs`.
 
-| Typ | Inhalt |
+| Type | Content |
 |---|---|
-| `Package.Windows` | ein `WindowDef` je `<WindowTemplate>` |
-| `Package.Templates` | `Templates["ButtonTemplate"]["mein_knopf"]` → `XElement` |
-| `Package.ByNameLc` | typunabhängiger Schnellzugriff, case-insensitiv |
-| `Package.Textures` | Texturname → Pfad aus `<Texture><File>` |
-| `Package.Fonts` | Schriftname → `FontRef` (File, Height, Bold, LineHeight) |
-| `Package.Files` | normalisierter Pfad → Rohbytes (Auflösung von Textur/Schrift) |
-| `Package.MissingTemplates/Textures` | Sets für den Prüfbericht |
+| `Package.Windows` | one `WindowDef` per `<WindowTemplate>` |
+| `Package.Templates` | `Templates["ButtonTemplate"]["my_button"]` → `XElement` |
+| `Package.ByNameLc` | type-independent fast access, case-insensitive |
+| `Package.Textures` | texture name → path from `<Texture><File>` |
+| `Package.Fonts` | font name → `FontRef` (File, Height, Bold, LineHeight) |
+| `Package.Files` | normalised path → raw bytes (resolving textures and fonts) |
+| `Package.MissingTemplates/Textures` | sets for the inspection report |
 
-`WindowDef.Doc` ist ein `XDocument`; Änderungen gehen direkt darauf.
+`WindowDef.Doc` is an `XDocument`; changes go straight onto it.
 
----
-
-## 4. Format-Eigenheiten
-
-Vollständig in [`ARCHITEKTUR-original.md`](ARCHITEKTUR-original.md) §3 und
-kompakt als Checkliste im Skill (`.claude/skills/daoc-format/SKILL.md` §4).
-Die wichtigsten, weil sie beim Rendering-Port sofort gebraucht werden:
-
-- **Laden:** nur Wurzel-XML, Unterordner sind Varianten. Vorlagen
-  generisch über die Endung `Template`. Kennung ist `<Name>`/`<n>`, nicht
-  `<WindowId>`. Letzte Vorlage gewinnt.
-- **Geometrie:** `OffsetRight`/`OffsetBottom` sind Verankerungen;
-  `OffsetRight` nur ohne `TopLeft`. `TitleHeight` ist Ziehzone, kein
-  Balken. `GrowWidth/Height` zählen nur mit Startpunkt. Label-`<Height>`
-  ist Beschneidung, keine Layoutgröße.
-- **Schrift:** `<TTFFont><Height>` ist Zeilenhöhe in Pixeln, Schriftgröße
-  = Height / Zeilenhöhe_em (`TtfMetrics`).
-- **Texturen:** Neun-Felder gekachelt, nicht gedehnt. Atlantis-Verweise
-  sind korrekt, nur ohne Spielordner nicht ladbar.
+The drawing layer adds `RenderedWindow` (image, origin, content extent, tabs,
+frame data, findings) and `RenderedElement` (XML node plus place in the image).
+Those two replace the DOM nodes of the original and carry mouse picking, the
+element tree and the inspection report.
 
 ---
 
-## 5. Was noch von Browser-APIs zu ersetzen ist
+## 4. Format quirks
 
-Der Core hat die reine Byte-/Format-Logik bereits (Dekoder, Metriken,
-Ingest). Offen ist die Zeichenschicht. Zuordnung der verbliebenen
-Browser-Abhängigkeiten:
+In full in [`ARCHITEKTUR-original.md`](ARCHITEKTUR-original.md) §3 and compactly
+as a checklist in the skill (`.claude/skills/daoc-format/SKILL.md` §4). The most
+important ones, because the rendering port needs them immediately:
 
-| Original (Browser) | Desktop-Ersatz | Status |
+- **Loading:** root XML only, subfolders are variants. Templates generically
+  through the `Template` suffix. The id is `<Name>`/`<n>`, not `<WindowId>`. The
+  last template wins.
+- **Geometry:** `OffsetRight`/`OffsetBottom` are anchors; `OffsetRight` only
+  without `TopLeft`. `TitleHeight` is a drag zone, not a bar. `GrowWidth/Height`
+  count with their starting point only. A label's `<Height>` clips, it is not a
+  layout size.
+- **Fonts:** `<TTFFont><Height>` is the line height in pixels; font size =
+  Height / line height in em (`TtfMetrics`).
+- **Textures:** nine-slice tiled, not stretched. Atlantis references are correct,
+  merely unloadable without the game folder.
+
+---
+
+## 5. What was replaced from the browser APIs
+
+| Original (browser) | Desktop replacement | Status |
 |---|---|---|
-| `DecompressionStream` | `System.IO.Compression.ZipArchive` | erledigt |
-| `DOMParser`/`XMLSerializer` | `System.Xml.Linq` | erledigt (Parsen) |
-| TGA/DDS-Dekoder | eigener Byte-Dekoder → `SKBitmap` | erledigt |
-| `FontFace` | `SKTypeface.FromData` | offen (Render) |
-| `Canvas 2D` (`slice`, `draw*`) | `SKCanvas` | offen (Render) |
-| DOM + CSS (Oberfläche) | Avalonia (XAML) | Grundgerüst steht |
-| `Blob` + `<a download>` | `File.WriteAllBytes` / Save-Dialog | offen (Export) |
-| `File`/`webkitdirectory` | `StorageProvider` / Dateisystem | erledigt (Laden) |
+| `DecompressionStream` | `System.IO.Compression.ZipArchive` | done |
+| `DOMParser`/`XMLSerializer` | `System.Xml.Linq` | done (parsing) |
+| TGA/DDS decoders | byte decoders of our own → `SKBitmap` | done |
+| `FontFace` | `SKTypeface.FromData` | done (`FontProvider`) |
+| `Canvas 2D` (`slice`, `draw*`) | `SKCanvas` | done (`TextureCache`, `NineSlice`) |
+| DOM nodes for elements | `SKPicture` + `RenderedElement` | done |
+| DOM + CSS (interface) | Avalonia (XAML) | preview done, editor open |
+| `Blob` + `<a download>` | `File.WriteAllBytes` / save dialog | open (export) |
+| `File`/`webkitdirectory` | `StorageProvider` / file system | done (loading) |
 
-Zwei Funktionen, die der Browser prinzipiell nicht konnte und die jetzt
-möglich werden: `ClientLoadAction` (aus dem Spielordner laden) und
-`CreateFontAction` (TTF erzeugen).
-
----
-
-## 6. Speichern und Diffs
-
-`System.Xml.Linq` normalisiert beim Serialisieren die Formatierung. Da
-Pakete von Menschen bearbeitet werden, sind saubere Diffs wünschenswert.
-Zwei Wege:
-
-1. `XmlWriterSettings` mit passender Einrückung — einfach, aber ändert
-   ggf. die gesamte Datei.
-2. Nur geänderte Knoten textuell im Originaltext ersetzen — beste Diffs,
-   mehr Aufwand.
-
-Empfehlung: mit (1) beginnen, auf (2) wechseln, falls die Diffs stören.
+Two functions the browser fundamentally could not do and that now become
+possible: `ClientLoadAction` (loading from the game folder) and
+`CreateFontAction` (creating a TTF).
 
 ---
 
-## 7. Bekannte Grenzen (wie im Original)
+## 6. Saving and diffs
 
-- Kein Rückgängig (hatte auch DAoCEd nicht).
-- Laufzeitfelder werden angezeigt und sind bearbeitbar, aber nicht
-  simuliert.
-- Unterordner-Varianten (`NF`, `OF`, `Options`) werden bewusst nicht
-  geladen.
+`System.Xml.Linq` normalises the formatting when it serialises. Since packages
+are edited by people, clean diffs are desirable. Two routes:
+
+1. `XmlWriterSettings` with matching indentation — simple, but may change the
+   whole file.
+2. Replace only changed nodes textually in the original text — the best diffs,
+   more work.
+
+Recommendation: start with (1), move to (2) should the diffs get in the way.
+
+---
+
+## 7. Known limits (as in the original)
+
+- No undo (DAoCEd had none either).
+- Run-time fields are shown and editable, but not simulated.
+- Subfolder variants (`NF`, `OF`, `Options`) are deliberately not loaded.

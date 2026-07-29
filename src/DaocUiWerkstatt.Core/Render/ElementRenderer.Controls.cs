@@ -5,13 +5,12 @@ using static DaocUiWerkstatt.Core.Render.RenderMath;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Bedienelemente: Knöpfe, Kästchen, Balken, Regler, Reiter, Raster.
-/// Portiert aus <c>renderEl</c>, Zweige <c>ButtonDef</c> …
-/// <c>ClickableEditBoxDef</c>.
+/// Controls: buttons, check boxes, bars, sliders, tabs, grids. Ported from
+/// <c>renderEl</c>, branches <c>ButtonDef</c> … <c>ClickableEditBoxDef</c>.
 /// </summary>
 public static partial class ElementRenderer
 {
-    /// <summary>Knopf, unsichtbarer Knopf und Ankreuzkästchen (Original 1402).</summary>
+    /// <summary>Button, invisible button and check box (original 1402).</summary>
     private static void Button(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("ButtonTemplate", "CheckBoxTemplate");
@@ -25,8 +24,8 @@ public static partial class ElementRenderer
         }
         else
         {
-            // Reine Klickfläche — im Spiel unsichtbar, in der Vorschau
-            // angedeutet, damit sie überhaupt auffindbar ist.
+            // A pure click area — invisible in the game, hinted at in the
+            // preview so that it can be found at all.
             Placeholders.Fill(c, s.Box, new SKColor(120, 180, 255, 18));
             Placeholders.Dotted(c, s.Box, new SKColor(140, 190, 255, 89));
             s.ShowedSubstitute = true;
@@ -42,9 +41,9 @@ public static partial class ElementRenderer
 
         if (s.Tag == "CheckBoxDef")
         {
-            /* Laut Doku steht der Textversatz im TEMPLATE (<TextOffset>),
-               nicht im Element. <LabelWidth> ist eine ZEICHENANZAHL, keine
-               Pixelbreite — daher die Abschätzung unten. */
+            /* Per the documentation the text offset lives in the TEMPLATE
+               (<TextOffset>), not in the element. <LabelWidth> is a CHARACTER
+               COUNT, not a pixel width — hence the estimate below. */
             var to = Pt(tpl, "TextOffset")
                 ?? new SKPoint((float)((s.W != 0 ? s.W : 14) + 4), 0);
             var ta = Xml.Sub(tpl, "TextAlignment");
@@ -59,12 +58,12 @@ public static partial class ElementRenderer
             }
 
             double lw = Num(Xml.Tx(s.Def, "LabelWidth"));
-            // Breite grob aus der Zeichenanzahl abschätzen
+            // estimate the width roughly from the character count
             double approx = lw > 0 ? JsRound(lw * s.Fonts.SizePx(fn) * 0.55) : 120;
             double bh = s.H != 0 ? s.H : 14;
 
-            // Die Beschriftung steht NEBEN dem Kästchen und darf über die
-            // Elementfläche hinausreichen (im Original overflow:visible).
+            // The label sits BESIDE the box and may reach beyond the element
+            // box (overflow:visible in the original).
             s.ClipContent = false;
             TextDrawer.Draw(c, s.Fonts, fn, s.Text,
                 new SKRect(to.X, to.Y, (float)(to.X + approx), (float)(to.Y + bh)),
@@ -78,17 +77,16 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Fortschritts- und Statusbalken, waagerecht und senkrecht
-    /// (Original 1444).
+    /// Progress and status bars, across and down (original 1444).
     /// </summary>
     private static void StatusBar(SKCanvas c, ElState s)
     {
         bool vertical = s.Tag == "VerticalStatusbarDef";
         var tpl = s.Tpl("StatusBarTemplate", "VerticalStatusBarTemplate");
 
-        // Je nach Vorlage heißen die Felder unterschiedlich:
-        // waagerecht: Background/ForegroundHResizeTemplate
-        // senkrecht:  Background/ForegroundImage
+        // The fields are named differently depending on the template:
+        // across: Background/ForegroundHResizeTemplate
+        // down:   Background/ForegroundImage
         string bgN = First(tpl, "BackgroundHResizeTemplate", "BackgroundImage",
             "BackgroundVResizeTemplate", "BackgroundTemplateName", "Background");
         string fgN = First(tpl, "ForegroundHResizeTemplate", "ForegroundImage",
@@ -100,8 +98,8 @@ public static partial class ElementRenderer
             t is not null && (t.Name.LocalName.Contains("Vertical")
                               || t.Name.LocalName.Contains("VResize"));
 
-        // Maße: eigene Angabe, sonst die der Vorlage, sonst die der
-        // Hintergrundvorlage, sonst ein brauchbarer Erfahrungswert.
+        // Measurements: its own value, else the template's, else the
+        // background template's, else a workable value from experience.
         if (s.H == 0)
             s.H = FirstNonZero(Num(Xml.Tx(tpl, "Height")), Num(Xml.Tx(bg, "Height")),
                 vertical ? 40 : 8);
@@ -121,7 +119,7 @@ public static partial class ElementRenderer
         {
             if (vertical || IsV(fg))
             {
-                // senkrecht: von unten nach oben füllen
+                // vertical: fill from the bottom up
                 double fh = JsRound((s.H - off.Y) * pct);
                 float top = (float)(off.Y + (s.H - off.Y - fh));
                 c.Save();
@@ -144,9 +142,9 @@ public static partial class ElementRenderer
 
         if (bg is null && fg is null && s.TplName.Length > 0 && s.TplName != "none")
         {
-            // Nur wenn eine Vorlage gemeint war, sie aber nicht auffindbar
-            // ist. Bei <TemplateName>none</TemplateName> bleibt der Balken
-            // absichtlich unsichtbar.
+            // Only when a template was meant but cannot be found. With
+            // <TemplateName>none</TemplateName> the bar stays deliberately
+            // invisible.
             Placeholders.SplitBar(c, s.Box, pct,
                 new SKColor(0x7A, 0x1C, 0x14), new SKColor(0x24, 0x18, 0x12), vertical);
             s.ShowedSubstitute = true;
@@ -154,9 +152,9 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Füllstand eines Balkens. Bevorzugt aus echtem Wert und Maximum des
-    /// Original-Editors, damit sich Balken im richtigen Verhältnis füllen
-    /// (Original 1460–1477).
+    /// Fill level of a bar. Preferably from the real value and maximum of the
+    /// original editor, so that bars fill in the right proportion
+    /// (original 1460–1477).
     /// </summary>
     private static double FillFraction(ElState s)
     {
@@ -166,7 +164,7 @@ public static partial class ElementRenderer
 
         if (RefFraction(s.Ctx, ad, out _) is { } f) return f;
 
-        // Kein Zahlenpaar hinterlegt: aus dem Beispieltext ableiten.
+        // No pair of numbers on file: derive it from the sample text.
         string raw = SampleData.For(ad.ToLowerInvariant(), 0, s.Ctx.Reference) ?? "";
         if (IsClockLike(raw)) return 0.55;
         double v = Num(raw, double.NaN);
@@ -174,7 +172,7 @@ public static partial class ElementRenderer
         return fallback;
     }
 
-    /// <summary>Entspricht <c>/^\d+:\d+/</c> — eine Zeitangabe wie „0:24".</summary>
+    /// <summary>Equivalent to <c>/^\d+:\d+/</c> — a time such as "0:24".</summary>
     private static bool IsClockLike(string s)
     {
         int i = 0;
@@ -183,12 +181,12 @@ public static partial class ElementRenderer
         return i + 1 < s.Length && char.IsAsciiDigit(s[i + 1]);
     }
 
-    /// <summary>Auswahlfeld (Original 1777).</summary>
+    /// <summary>Combo box (original 1777).</summary>
     private static void ComboBox(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("ComboBoxTemplate");
-        // ComboBox zeichnet nicht selbst, sondern verweist auf ein
-        // LabelButtonTemplate (Feld) und ein DownButtonTemplate (Pfeil).
+        // ComboBox does not draw itself; it points at a LabelButtonTemplate
+        // (the field) and a DownButtonTemplate (the arrow).
         var labT = s.Find(Xml.Tx(tpl, "LabelButtonTemplate"));
         var dwnT = s.Find(Xml.Tx(tpl, "DownButtonTemplate"));
         var lsz = Pt(labT, "Size");
@@ -216,7 +214,7 @@ public static partial class ElementRenderer
         c.Restore();
     }
 
-    /// <summary>Waagerechter Regler (Original 1805).</summary>
+    /// <summary>Horizontal slider (original 1805).</summary>
     private static void HorizontalSlider(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("HorizontalSliderTemplate");
@@ -233,7 +231,7 @@ public static partial class ElementRenderer
         {
             var sz = Pt(ind, "Size");
             double kw = sz?.X ?? 16, kh = sz?.Y ?? 16;
-            // Der Knopf sitzt in der Vorschau in der Mitte der Bahn.
+            // In the preview the knob sits in the middle of the track.
             float kx = (float)JsRound((s.W != 0 ? s.W : 100) * 0.5);
             c.Save();
             c.ClipRect(new SKRect(kx, 0, (float)(kx + kw), (float)kh));
@@ -251,7 +249,7 @@ public static partial class ElementRenderer
         s.Drew |= drew;
     }
 
-    /// <summary>Senkrechter Regler (Original 1825).</summary>
+    /// <summary>Vertical slider (original 1825).</summary>
     private static void VerticalSlider(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("VerticalSliderTemplate");
@@ -267,11 +265,11 @@ public static partial class ElementRenderer
         s.Drew |= drew;
     }
 
-    /// <summary>Kompass (Original 1835).</summary>
+    /// <summary>Compass (original 1835).</summary>
     private static void Compass(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("CompassControlTemplate");
-        // Hier heißt das Feld <Texture> und ist ein Texturname, kein Block.
+        // Here the field is called <Texture> and holds a texture name, not a block.
         string texName = Xml.Tx(tpl, "Texture");
         bool drew = false;
         if (texName.Length > 0 && s.W != 0 && s.H != 0)
@@ -288,15 +286,14 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Reiterleiste (Original 1849). Anzahl und Namen stehen in
-    /// &lt;Tab&gt;-Kindelementen; der sichtbare Reiter kommt aus den
-    /// Vorschau-Schaltern.
+    /// Tab row (original 1849). Count and names come from &lt;Tab&gt; child
+    /// elements; which tab is visible comes from the preview switches.
     /// </summary>
     private static void Tabs(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("TabsTemplate");
 
-        // Hintergrundfläche über das referenzierte FullResize-Template
+        // background area through the referenced FullResize template
         var bg = s.Find(Xml.Tx(tpl, "ControlAreaFullResizeImageTemplate"),
             "FullResizeImageTemplate");
         bool drew = false;
@@ -314,7 +311,7 @@ public static partial class ElementRenderer
 
         if (myTabs.Count > 0)
         {
-            // Reiter für die Reiterleiste der App melden.
+            // report the tabs for the app's tab row
             foreach (var t in myTabs)
                 if (!s.Ctx.Tabs.Contains(t)) s.Ctx.Tabs.Add(t);
             s.Ctx.ActiveTab ??= s.Opt.ActiveTab ?? myTabs[0].Id;
@@ -365,7 +362,7 @@ public static partial class ElementRenderer
         s.Drew |= drew;
     }
 
-    /// <summary>Symbolraster, z. B. Zauber- und Gegenstandsleisten (Original 1897).</summary>
+    /// <summary>Icon grid, e.g. spell and item bars (original 1897).</summary>
     private static void IconSet(SKCanvas c, ElState s)
     {
         var tpl = s.Tpl("IconSetTemplate");
@@ -375,7 +372,7 @@ public static partial class ElementRenderer
         double cp = Num(Xml.Tx(tpl, "CellPadding"));
         double lp = Num(Xml.Tx(tpl, "LinePadding"));
 
-        // Anzahl bevorzugt aus <Rows>/<Columns>, sonst aus der Fläche ableiten
+        // count preferably from <Rows>/<Columns>, else derived from the area
         double declCols = Num(Xml.Tx(s.Def, "Columns"));
         double declRows = Num(Xml.Tx(s.Def, "Rows"));
         int cols = (int)Math.Max(1, declCols != 0 ? declCols
@@ -411,8 +408,8 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Eingabefeld (Original 1924). Das Original zeichnet hier bewusst nur
-    /// eine Fläche: den Inhalt füllt im Spiel die Engine.
+    /// Edit box (original 1924). The original deliberately draws only an area
+    /// here: in the game the engine fills the content.
     /// </summary>
     private static void EditBox(SKCanvas c, ElState s)
     {

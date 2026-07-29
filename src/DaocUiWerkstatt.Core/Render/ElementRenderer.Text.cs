@@ -5,42 +5,40 @@ using static DaocUiWerkstatt.Core.Render.RenderMath;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Textelemente: Beschriftungen, Listen, Bäume und Textbereiche.
-/// Portiert aus <c>renderEl</c>, Zweige <c>LabelDef</c> …
-/// <c>ChatControlDef</c>.
+/// Text elements: labels, lists, trees and text areas. Ported from
+/// <c>renderEl</c>, branches <c>LabelDef</c> … <c>ChatControlDef</c>.
 /// </summary>
 public static partial class ElementRenderer
 {
     /// <summary>
-    /// Farben der Statuseffekte, nachgemessen in
-    /// <c>status_effect_icon.tga</c>: Mez, Diz, Gift, Nearsight.
-    /// Ist ein Zustand simuliert, färbt sich der Name passend mit — so wie
-    /// im Spiel, wo <c>group_colorN</c> die Wirkung widerspiegelt.
+    /// Colours of the status effects, measured off
+    /// <c>status_effect_icon.tga</c>: mez, diz, poison, nearsight. With a
+    /// state simulated the name takes on the matching colour — as in the game,
+    /// where <c>group_colorN</c> reflects the effect.
     /// </summary>
     private static readonly SKColor[] StateColors =
     {
-        default,                        // 0 = kein Zustand
-        new(0x00, 0xFF, 0xFF),          // 1 Mez
-        new(0xFD, 0x8F, 0x4D),          // 2 Diz
-        new(0x9B, 0xFF, 0x85),          // 3 Gift
-        new(0xD1, 0x9D, 0xFB),          // 4 Nearsight
+        default,                        // 0 = no state
+        new(0x00, 0xFF, 0xFF),          // 1 mez
+        new(0xFD, 0x8F, 0x4D),          // 2 diz
+        new(0x9B, 0xFF, 0x85),          // 3 poison
+        new(0xD1, 0x9D, 0xFB),          // 4 nearsight
     };
 
     /// <summary>
-    /// Freistehendes Textfeld (Original 1585).
+    /// A free-standing text field (original 1585).
     ///
-    /// Zwei Eigenheiten (SKILL §4): &lt;Height&gt; ist hier ein
-    /// BESCHNEIDUNGSRAHMEN, keine Layoutgröße — Überlappungen mit
-    /// Nachbarelementen sind normal und kein Fehler. Und DAoC setzt den
-    /// Text OBEN in den Kasten, nicht mittig.
+    /// Two quirks (SKILL §4): &lt;Height&gt; is a CLIPPING FRAME here, not a
+    /// layout size — overlaps with neighbouring elements are normal and not an
+    /// error. And DAoC puts the text at the TOP of the box, not centred.
     /// </summary>
     private static void Label(SKCanvas c, ElState s)
     {
         var col = ColorOf(s.Def, "Color", LabelStandalone);
 
-        /* <ColorAdapter> färbt den Text zur Laufzeit ein — im Spiel z. B.
-           rot, wenn ein Gruppenmitglied tot ist oder einen Status hat.
-           Die feste <Color> ist nur der Ausgangswert. */
+        /* <ColorAdapter> colours the text at run time — red in the game, say,
+           when a group member is dead or carries a status. The fixed <Color>
+           is only the starting value. */
         string cad = First(s.Def, "ColorAdapter", "Coloradapter");
         if (s.Opt.ShowSampleData && cad.Length > 0)
         {
@@ -55,8 +53,8 @@ public static partial class ElementRenderer
         float px = s.Fonts.SizePx(s.FontName);
         if (s.H == 0) s.H = px + 3;
 
-        // Ausrichtung: <TextCentered> und <EndAligned> stehen direkt im Def,
-        // CenterHorizontally/Right im <Alignment>-Block.
+        // Alignment: <TextCentered> and <EndAligned> sit in the Def itself,
+        // CenterHorizontally/Right in the <Alignment> block.
         var hAlign = HAlign.Start;
         if (Flag(s.Def, "TextCentered")) hAlign = HAlign.Center;
         else if (Flag(s.Def, "EndAligned")) hAlign = HAlign.End;
@@ -64,8 +62,8 @@ public static partial class ElementRenderer
         else if (s.Align is not null && (Flag(s.Align, "Right") || Flag(s.Align, "EndAligned")))
             hAlign = HAlign.End;
 
-        // Ohne <Width> ist der Kasten inhaltsbreit (CSS shrink-to-fit), und
-        // dann bleibt jede waagerechte Ausrichtung wirkungslos.
+        // Without <Width> the box is content-wide (CSS shrink-to-fit), and
+        // then any horizontal alignment has no effect.
         if (s.W == 0) hAlign = HAlign.Start;
 
         string shown = s.Text;
@@ -83,7 +81,7 @@ public static partial class ElementRenderer
         }
         if (shown.Length == 0) return;
 
-        // Beispielwerte etwas blasser (im Original opacity:.92).
+        // Sample values a little paler (opacity:.92 in the original).
         if (fromSample) col = col.WithAlpha((byte)(col.Alpha * 235 / 255));
 
         float boxW = s.W != 0 ? (float)s.W : RecordArea.Right;
@@ -95,7 +93,7 @@ public static partial class ElementRenderer
         s.Drew = true;
     }
 
-    /// <summary>Entspricht <c>/^group_color\d+$/i</c>.</summary>
+    /// <summary>Equivalent to <c>/^group_color\d+$/i</c>.</summary>
     private static bool IsGroupColor(string name)
     {
         const string prefix = "group_color";
@@ -104,7 +102,7 @@ public static partial class ElementRenderer
         return rest.Length > 0 && rest.All(char.IsAsciiDigit);
     }
 
-    /// <summary>Sechsstelliger Hexwert ohne <c>#</c>, wie in colors.json.</summary>
+    /// <summary>Six-digit hex value without <c>#</c>, as in colors.json.</summary>
     private static bool TryHex(string hex, out SKColor color)
     {
         color = default;
@@ -116,9 +114,9 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Listenfeld und Baumansicht (Original 1627). Aufbau laut
-    /// DAoCEd-Modell: Hintergrund-Vorlage, Zeilen aus IconTemplate +
-    /// TextFont, optional eine Bildlaufleiste rechts.
+    /// List box and tree view (original 1627). Structure per the DAoCEd model:
+    /// a background template, rows made of IconTemplate + TextFont, optionally
+    /// a scroll bar on the right.
     /// </summary>
     private static void ListBox(SKCanvas c, ElState s)
     {
@@ -150,15 +148,14 @@ public static partial class ElementRenderer
         double rowH = Math.Max(ih, s.Fonts.SizePx(fn) + 2) + lp;
         if (rowH <= 0) return;
 
-        // Bildlaufleiste rechts freihalten
+        // keep the scroll bar space on the right free
         double sb = Flag(tpl, "DrawScroll") ? 8 : 0;
         int rows = (int)Math.Max(0, Math.Floor((s.H - tto) / rowH));
 
-        /* Spalten (nur TreeControlDef): <Column1Offset>/<Column1Width> und
-           <Column2Offset>/<Column2Width> legen fest, wo die beiden
-           Textspalten beginnen und wie breit sie sind. Fehlen die Angaben,
-           wird eine einzige Spalte gezeichnet, die den Rest der Zeile
-           füllt. */
+        /* Columns (TreeControlDef only): <Column1Offset>/<Column1Width> and
+           <Column2Offset>/<Column2Width> say where the two text columns start
+           and how wide they are. Without those values a single column is
+           drawn that fills the rest of the row. */
         double c1o = Num(Xml.Tx(s.Def, "Column1Offset"), double.NaN);
         double c1w = Num(Xml.Tx(s.Def, "Column1Width"), double.NaN);
         double c2o = Num(Xml.Tx(s.Def, "Column2Offset"), double.NaN);
@@ -194,15 +191,15 @@ public static partial class ElementRenderer
 
             if (hasCols)
             {
-                // Spalte 2 endet spätestens am Listenrand (abzüglich Bildlaufleiste)
-                Cell(c1o, Math.Min(c1w, Math.Max(0, s.W - c1o - sb)), "Eintrag " + (r + 1));
+                // column 2 ends at the list edge at the latest (minus the scroll bar)
+                Cell(c1o, Math.Min(c1w, Math.Max(0, s.W - c1o - sb)), "Entry " + (r + 1));
                 if (!double.IsNaN(c2o) && !double.IsNaN(c2w) && c2o < s.W - sb)
-                    Cell(c2o, Math.Min(c2w, Math.Max(0, s.W - c2o - sb)), "Wert " + (r + 1));
+                    Cell(c2o, Math.Min(c2w, Math.Max(0, s.W - c2o - sb)), "Value " + (r + 1));
             }
             else
             {
                 double indent = cp + (iw > 0 ? iw + 2 : 0) + tlo;
-                Cell(indent, Math.Max(0, s.W - indent - sb), "Eintrag " + (r + 1));
+                Cell(indent, Math.Max(0, s.W - indent - sb), "Entry " + (r + 1));
             }
         }
 
@@ -219,11 +216,11 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Textbereich und Chatfenster (Original 1706).
+    /// Text area and chat window (original 1706).
     ///
-    /// TextArea hat eine eigene Vorlage (<c>TextAreaTemplate</c>) mit
-    /// BackgroundTemplate, TextOffset und Font — es ist KEIN Listenfeld mit
-    /// Zeilen und Symbolen.
+    /// TextArea has a template of its own (<c>TextAreaTemplate</c>) with
+    /// BackgroundTemplate, TextOffset and Font — it is NOT a list box with
+    /// rows and icons.
     /// </summary>
     private static void TextArea(SKCanvas c, ElState s)
     {
@@ -262,10 +259,10 @@ public static partial class ElementRenderer
                 : SampleData.For(SampleData.AdapterOf(s.Def), 0, s.Ctx.Reference) ?? "";
             if (raw.Length == 0) return;
 
-            /* <HasHotspots>/<HotspotDelineator>: Im Text markiert ein
-               Trennzeichen (meist "{") anklickbare Stellen — im Spiel z. B.
-               Questziele. Wir heben sie farblich hervor, damit sichtbar ist,
-               dass der Bereich interaktiv ist. */
+            /* <HasHotspots>/<HotspotDelineator>: inside the text a delimiter
+               (usually "{") marks clickable spots — quest goals in the game,
+               say. They are highlighted in colour so it is visible that the
+               area is interactive. */
             string del = Xml.Tx(s.Def, "HotspotDelineator");
             if (Flag(s.Def, "HasHotspots") && del.Length > 0 && raw.Contains(del))
             {
@@ -298,12 +295,12 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
-    /// Beispielzeilen des Chatfensters. Die Zeilen der Referenzdaten
-    /// beginnen mit <c>~RRGGBB</c> — das ist die Farbe der Zeile, nicht Text.
+    /// Sample lines of the chat window. Lines in the reference data start with
+    /// <c>~RRGGBB</c> — that is the colour of the line, not text.
     /// </summary>
     private static void DrawChat(SKCanvas c, ElState s)
     {
-        // <BufferName> wählt den Textpuffer (chat, system, …)
+        // <BufferName> picks the text buffer (chat, system, …)
         string bufN = Xml.Tx(s.Def, "BufferName");
         if (bufN.Length == 0) bufN = "chat";
         if (!s.Ctx.Reference.Buffers.TryGetValue(bufN, out var lines))
@@ -311,7 +308,7 @@ public static partial class ElementRenderer
         if (lines is null || lines.Count == 0) return;
 
         string fn = s.FontName.Length > 0 ? s.FontName : "TokaFontRegular11";
-        // Der Chat setzt line-height:1.25 — nicht die Zeilenhöhe der Schrift.
+        // The chat sets line-height:1.25 — not the font's own line height.
         float rowH = s.Fonts.SizePx(fn) * 1.25f;
         var box = new SKRect(4, 2, (float)s.W - 4, (float)s.H - 2);  // padding:2px 4px
         if (box.Width <= 0 || box.Height <= 0) return;
@@ -331,7 +328,7 @@ public static partial class ElementRenderer
         c.Restore();
     }
 
-    /// <summary>Führendes <c>~RRGGBB</c> abtrennen (Original Zeile 1731).</summary>
+    /// <summary>Split off a leading <c>~RRGGBB</c> (original line 1731).</summary>
     private static (string Text, SKColor Color) SplitChatColor(string line)
     {
         if (line.Length >= 7 && line[0] == '~'

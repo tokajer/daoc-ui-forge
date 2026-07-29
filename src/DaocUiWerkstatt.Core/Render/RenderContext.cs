@@ -6,15 +6,15 @@ using DaocUiWerkstatt.Core.Reference;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Bündelt alles, was die Zeichenschicht braucht: Paket, Texturcache,
-/// Schriften, Referenzdaten und die Vorschau-Schalter.
+/// Everything the drawing layer needs, in one place: package, texture cache,
+/// fonts, reference data and the preview switches.
 ///
-/// Im Original waren das globale Variablen. Als Objekt lässt sich der
-/// Zustand testen und mehrfach nebeneinander halten (z. B. Vorschau und
-/// Bildexport gleichzeitig).
+/// These were global variables in the original. As an object the state can be
+/// tested and kept side by side more than once (preview and image export at
+/// the same time, say).
 ///
-/// Die Instanz überdauert mehrere Zeichenvorgänge — der Texturcache soll
-/// nicht bei jedem Neuzeichnen verworfen werden.
+/// An instance outlives many drawing passes — the texture cache is not meant
+/// to be thrown away on every redraw.
 /// </summary>
 public sealed class RenderContext : IDisposable
 {
@@ -25,26 +25,25 @@ public sealed class RenderContext : IDisposable
     public RenderOptions Options { get; }
 
     /// <summary>
-    /// Tatsächliche Inhaltsausdehnung des Fensters. Elemente mit
-    /// &lt;GrowWidth&gt;/&lt;GrowHeight&gt; wachsen bis hierher.
-    /// Wird von <see cref="WindowRenderer"/> je Durchgang gesetzt.
+    /// Actual content extent of the window. Elements carrying
+    /// &lt;GrowWidth&gt;/&lt;GrowHeight&gt; grow up to here. Set by
+    /// <see cref="WindowRenderer"/> once per pass.
     /// </summary>
     internal double GrowW { get; set; }
 
     internal double GrowH { get; set; }
 
     /// <summary>
-    /// Reiter des laufenden Fensters; leer, wenn es keine gibt. Wird beim
-    /// Zeichnen eines &lt;TabsDef&gt; gefüllt. Öffentlich, weil die App
-    /// daraus die Reiterleiste über der Vorschau baut (im Original
-    /// <c>drawTabBar</c>).
+    /// Tabs of the window being drawn; empty when it has none. Filled while
+    /// drawing a &lt;TabsDef&gt;. Public because the app builds the tab row
+    /// above the preview from it (<c>drawTabBar</c> in the original).
     /// </summary>
     public List<TabInfo> Tabs { get; } = new();
 
     /// <summary>
-    /// Kennung des gerade sichtbaren Reiters. Gesetzt wird sie beim
-    /// Zeichnen — entweder aus <see cref="RenderOptions.ActiveTab"/> oder,
-    /// wenn dort nichts steht, auf den ersten vorhandenen Reiter.
+    /// Id of the tab currently visible. It is set while drawing — either from
+    /// <see cref="RenderOptions.ActiveTab"/> or, when that says nothing, to
+    /// the first tab there is.
     /// </summary>
     public string? ActiveTab { get; internal set; }
 
@@ -57,7 +56,7 @@ public sealed class RenderContext : IDisposable
         Fonts = new FontProvider(package);
     }
 
-    /// <summary>Vorlage nachschlagen (siehe <see cref="PackageLoader.FindTemplate"/>).</summary>
+    /// <summary>Look up a template (see <see cref="PackageLoader.FindTemplate"/>).</summary>
     public XElement? FindTemplate(string? name, params string[] preferredTags)
     {
         var tpl = PackageLoader.FindTemplate(Package, name, preferredTags);

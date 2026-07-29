@@ -1,56 +1,55 @@
-# Prüfung und Arbeitsweise beim Portieren
+# Inspection, and how to work while porting
 
-Ergänzung zu `SKILL.md`. Wie im Original wird vor jeder Auslieferung
-geprüft — nur laufen die Prüfungen jetzt als xUnit-Tests statt als
-Node-Skripte.
+A companion to `SKILL.md`. As in the original, everything is checked before it
+ships — only now the checks run as xUnit tests rather than as Node scripts.
 
-## Vor jeder Änderung
+## Before every change
 
-1. Betroffene Original-Funktion in `daoc-ui-editor.html` lesen. Das
-   Original ist maßgeblich.
-2. Portieren, dabei die Format-Regeln aus `SKILL.md` §4 einhalten.
-3. Test schreiben oder erweitern, **bevor** die Änderung als fertig gilt.
+1. Read the original function concerned in `daoc-ui-editor.html`. The original is
+   authoritative.
+2. Port it, keeping to the format rules from `SKILL.md` §4.
+3. Write or extend a test **before** the change counts as done.
 
-## Prüfen
+## Checking
 
 ```bash
 dotnet test
 ```
 
-Die Suite deckt bislang ab: TGA/DDS-Dekoder, TTF-Metrik, Ingest
-(Wurzelfilter, `<n>`-Kurzform, „letzte Vorlage gewinnt", `WindowId` nicht
-als Kennung), Referenzdaten. Beim Ausbau der Render-Schicht jeweils
-mitwachsen lassen.
+The suite covers: TGA/DDS decoders, TTF metrics, ingest (root filter, the `<n>`
+short form, "the last template wins", `WindowId` not used as the id), reference
+data, `ElementRenderer` (geometry rules from §4, states, report, pixel tests) and
+`WindowRenderer` (tabs, content extent, title zone, overflow). Let it grow along
+with every addition.
 
-## Was aus dem Original noch als Test nachzubauen ist
+## What is still to be rebuilt as a test
 
-Das Original hatte drei Node-Skripte. Ihre Idee überträgt sich so:
+The original had three Node scripts. Their ideas transfer like this:
 
-- **`features.js`** (68 Merkmale + Syntax + IDs): In C# ersetzt der
-  Compiler die Syntax-/ID-Prüfung. Das „alle Funktionen noch vorhanden"
-  wird durch Tests pro portierter Einheit abgedeckt. Beim Hinzufügen einer
-  Render-Funktion einen Test ergänzen, der ihren Kernfall festnagelt.
-- **`check.js`** (Render-Abdeckung an einem echten Paket): **erledigt
-  2026-07-29**, zweigeteilt. `tools/DaocUiWerkstatt.Rauchtest` ist das
-  Werkzeug zum Ansehen (Zahlen und PNG je Fenster),
-  `EchtesPaketTests.cs` dasselbe im Testlauf. Der Test prüft absichtlich nur
-  paketunabhängige Zusagen — keine Ausnahme, kein unbekannter Elementtyp,
-  jede Elementlage innerhalb des Bildes, mindestens 80 % der Elementknoten
-  gezeichnet. Feste Zählwerte wären mit einem anderen Paket bedeutungslos.
-  Referenzwerte des Originals mit dem Paket *TokaZerkUI*: 121 Fenster, 35
-  mit leeren Elementen, 111 leere Elemente (alle geprüft und legitim).
-- **`audit.js`** (nicht ausgewertete XML-Felder): optionaler Test, der
-  meldet, welche XML-Felder der Renderer ignoriert — nützlich, um
-  Lücken zu finden.
+- **`features.js`** (68 features + syntax + ids): in C# the compiler takes over
+  the syntax and id checking. "Every function is still there" is covered by a
+  test per ported unit. When adding a render function, add a test that pins down
+  its core case.
+- **`check.js`** (render coverage against a real package): **done 2026-07-29**,
+  in two parts. `tools/DaocUiWerkstatt.SmokeTest` is the tool for looking
+  (numbers and a PNG per window), `RealPackageTests.cs` is the same thing in the
+  test run. The test deliberately checks only package-independent promises — no
+  exception, no unknown element type, every element box inside the image, at
+  least 80 % of the element nodes drawn. Fixed counts would be meaningless with a
+  different package. Reference values of the original with the package
+  *TokaZerkUI*: 121 windows, 35 with empty elements, 111 empty elements (all
+  checked and legitimate).
+- **`audit.js`** (XML fields that are never evaluated): an optional test that
+  reports which XML fields the renderer ignores — useful for finding gaps.
 
-Echte UI-Pakete **nicht** ins Repo einchecken (fremdes Urheberrecht). Für
-lokale Integrationstests einen Ordner `testpackages/` nutzen; er ist in
-`.gitignore`. Den Pfad über eine Umgebungsvariable (z. B. `DAOC_PKG`)
-beziehen, damit die Tests ohne Paket sauber übersprungen werden.
+Do **not** check real UI packages into the repository (someone else's copyright).
+For local integration tests use a folder `testpackages/`; it is in `.gitignore`.
+Take the path from an environment variable (`DAOC_PKG`) so that the tests are
+skipped cleanly without a package.
 
-## Golden-Image-Vergleich (empfohlen für Rendering)
+## Golden-image comparison (recommended for rendering)
 
-Der stärkste Schutz gegen Render-Regressionen: einmal ein bekannt gutes
-Fenster als PNG festhalten, danach bei jeder Änderung pixelweise
-vergleichen. SkiaSharp kann `SKBitmap` direkt als PNG schreiben. Toleranz
-klein halten (wenige Farbstufen), sonst schlüpfen Fehler durch.
+The strongest protection against rendering regressions: capture a known-good
+window as a PNG once, then compare pixel by pixel on every change. SkiaSharp can
+write an `SKBitmap` straight out as PNG. Keep the tolerance small (a few colour
+steps), otherwise faults slip through.

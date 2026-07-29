@@ -6,16 +6,19 @@ using DaocUiWerkstatt.Core.Reference;
 namespace DaocUiWerkstatt.Core.Render;
 
 /// <summary>
-/// Beispielinhalte für Felder, die im Spiel erst die Engine füllt.
-/// Portiert aus <c>adapterOf</c> und <c>dummyFor</c> der HTML-Fassung.
+/// Sample content for fields that only the engine fills in the game. Ported
+/// from <c>adapterOf</c> and <c>dummyFor</c> of the HTML original.
 ///
-/// Viele Elemente holen ihren Inhalt über &lt;Adapter&gt; und stehen in
-/// der XML leer. Ohne Beispielwerte lässt sich weder Textbreite noch
-/// Layout beurteilen. Die XML wird dabei NIE verändert.
+/// Many elements fetch their content through &lt;Adapter&gt; and sit empty in
+/// the XML. Without sample values neither text width nor layout can be
+/// judged. The XML is NEVER modified in the process.
 ///
-/// Reihenfolge: Zuerst die echten Werte aus dem DAoCEd-Datensatz
-/// (<see cref="ReferenceData"/>), dann Regeln vom Speziellen zum
-/// Allgemeinen, zuletzt der Adaptername selbst in lesbarer Form.
+/// Order: first the real values from the DAoCEd data set
+/// (<see cref="ReferenceData"/>), then rules from the specific to the
+/// general, and finally the adapter name itself in readable form.
+///
+/// The values are English because the game is: a UI editor has to show the
+/// string widths that will actually occur.
 /// </summary>
 public static class SampleData
 {
@@ -23,14 +26,14 @@ public static class SampleData
         { "Toka", "Brannoc", "Sirona", "Alrik", "Maeve", "Gorm", "Nyra", "Cadoc" };
 
     private static readonly string[] Classes =
-        { "Berserker", "Heiler", "Schamane", "Runenmeister", "Schattenklinge", "Jäger", "Thane", "Skalde" };
+        { "Berserker", "Healer", "Shaman", "Runemaster", "Shadowblade", "Hunter", "Thane", "Skald" };
 
     private static readonly string[] Specs =
-        { "Axt", "Schild", "Parieren", "Linkshand", "Kampfrausch", "Hammer", "Schwert", "Speer" };
+        { "Axe", "Shield", "Parry", "Left Axe", "Berserk", "Hammer", "Sword", "Spear" };
 
     /// <summary>
-    /// Adaptername eines Elements. DAoC kennt mehrere Schreibweisen —
-    /// alle müssen berücksichtigt werden, sonst bleiben Felder leer.
+    /// Adapter name of an element. DAoC knows several spellings — all of them
+    /// have to be taken into account or fields stay empty.
     /// </summary>
     public static string AdapterOf(XElement? def)
     {
@@ -43,10 +46,10 @@ public static class SampleData
     }
 
     /// <summary>
-    /// Beispieltext für einen Adapter. Null, wenn kein Adapter gesetzt
-    /// ist oder er ausdrücklich "none" heißt.
+    /// Sample text for an adapter. Null when no adapter is set or when it is
+    /// explicitly called "none".
     /// </summary>
-    /// <param name="maxChars">&lt;MaxCharacters&gt;; 0 = unbegrenzt.</param>
+    /// <param name="maxChars">&lt;MaxCharacters&gt;; 0 means unlimited.</param>
     public static string? For(string? adapter, int maxChars = 0, ReferenceData? data = null)
     {
         if (string.IsNullOrEmpty(adapter) || adapter == "none") return null;
@@ -54,13 +57,13 @@ public static class SampleData
 
         string a = adapter.ToLowerInvariant();
 
-        // Endziffern bestimmen die Reihe: group_health3 -> 3
+        // Trailing digits pick the row: group_health3 -> 3
         int end = a.Length, start = end;
         while (start > 0 && char.IsAsciiDigit(a[start - 1])) start--;
         int idx = start < end && int.TryParse(a.AsSpan(start, end - start), out var n) ? n : 0;
         string baseName = a[..start];
 
-        // 1) Echte Werte aus dem Original-Editor (exakte Schreibweise zuerst)
+        // 1) Real values from the original editor (exact spelling first)
         foreach (var table in new[] { data.Texts, data.Current })
             if (table.TryGetValue(adapter, out var exact)) return Clip(exact, maxChars);
         foreach (var table in new[] { data.Texts, data.Current })
@@ -68,13 +71,13 @@ public static class SampleData
                 if (string.Equals(kv.Key, a, StringComparison.OrdinalIgnoreCase))
                     return Clip(kv.Value, maxChars);
 
-        // 2) Regeln, speziell vor allgemein
+        // 2) Rules, specific before general
         foreach (var (re, value) in Rules)
             if (re.IsMatch(baseName) || re.IsMatch(a))
                 return Clip(value(idx), maxChars);
 
-        // 3) Letzter Rückfall: aus dem Adapternamen etwas Lesbares machen,
-        //    damit auch unbekannte UI-Pakete beurteilbar bleiben.
+        // 3) Last resort: turn the adapter name into something readable, so
+        //    that unfamiliar UI packages stay judgeable too.
         string words = baseName.Replace('_', ' ').Trim();
         return Clip(words.Length > 0 ? char.ToUpperInvariant(words[0]) + words[1..] : "—", maxChars);
     }
@@ -105,24 +108,24 @@ public static class SampleData
             (@"realm_rank|^rank$",               _ => "RR 7L4"),
             (@"realm_level",                     _ => "74"),
             (@"realm_name",                      i => Pick(new[] { "Albion", "Midgard", "Hibernia" }, i)),
-            (@"realm_points|^rp$",               _ => "4.512.880"),
-            (@"realm_cost",                      _ => "3.200"),
-            (@"bounty_points|^bp$",              _ => "18.420"),
-            (@"merit_points",                    _ => "250.000"),
+            (@"realm_points|^rp$",               _ => "4,512,880"),
+            (@"realm_cost",                      _ => "3,200"),
+            (@"bounty_points|^bp$",              _ => "18,420"),
+            (@"merit_points",                    _ => "250,000"),
             (@"champ|^cl_",                      _ => "CL 10"),
             (@"master_rank",                     _ => "ML 10"),
-            (@"master_title|master_window_title", _ => "Meisterstufen"),
+            (@"master_title|master_window_title", _ => "Master Levels"),
 
-            (@"guild_name",                      _ => "Die Wächter"),
-            (@"alliance_name",                   _ => "Nordwind-Allianz"),
+            (@"guild_name",                      _ => "The Wardens"),
+            (@"alliance_name",                   _ => "Northwind Alliance"),
             (@"guild_level",                     _ => "15"),
-            (@"guild_dues",                      _ => "5 %"),
-            (@"guild_money|guild_bp|guild_bounty", _ => "42.100"),
+            (@"guild_dues",                      _ => "5%"),
+            (@"guild_money|guild_bp|guild_bounty", _ => "42,100"),
             (@"member_count",                    _ => "128"),
             (@"current_page",                    _ => "1"),
             (@"total_pages",                     _ => "7"),
-            (@"house_lot",                       _ => "Los 421"),
-            (@"banner_status",                   _ => "Aktiv"),
+            (@"house_lot",                       _ => "Lot 421"),
+            (@"banner_status",                   _ => "Active"),
 
             (@"platinum",                        _ => "3"),
             (@"^.*gold$",                        _ => "184"),
@@ -130,8 +133,8 @@ public static class SampleData
             (@"copper",                          _ => "77"),
             (@"mithril",                         _ => "0"),
             (@"quantity",                        _ => "1"),
-            (@"merchant_title",                  _ => "Händler"),
-            (@"page_display|_page$",             _ => "Seite 1 / 4"),
+            (@"merchant_title",                  _ => "Merchant"),
+            (@"page_display|_page$",             _ => "Page 1 / 4"),
 
             (@"stats_strength",                  _ => "312"),
             (@"stats_constitution",              _ => "287"),
@@ -141,52 +144,52 @@ public static class SampleData
             (@"stats_empathy",                   _ => "75"),
             (@"stats_piety",                     _ => "80"),
             (@"stats_charisma",                  _ => "72"),
-            (@"stats_hitpoints",                 _ => "3.184"),
-            (@"stats_weapon_skill",              _ => "1.402"),
-            (@"stats_armor_factor",              _ => "1.128"),
+            (@"stats_hitpoints",                 _ => "3,184"),
+            (@"stats_weapon_skill",              _ => "1,402"),
+            (@"stats_armor_factor",              _ => "1,128"),
             (@"stats_level",                     _ => "50"),
             (@"^stats_",                         _ => "128"),
 
-            (@"keep_status_title|keep_upgrade_title", _ => "Burg Benowyc"),
-            (@"keep_status_type",                _ => "Festung"),
-            (@"keep_status_claimed",             _ => "Die Wächter"),
+            (@"keep_status_title|keep_upgrade_title", _ => "Caer Benowyc"),
+            (@"keep_status_type",                _ => "Keep"),
+            (@"keep_status_claimed",             _ => "The Wardens"),
             (@"keep_status_target|keep_upgrade_target", _ => "Benowyc"),
-            (@"keep_upgrade_level|keep_status_level", _ => "Stufe 8"),
-            (@"siege_title",                     _ => "Rammbock"),
+            (@"keep_upgrade_level|keep_status_level", _ => "Level 8"),
+            (@"siege_title",                     _ => "Battering Ram"),
             (@"siege_timer",                     _ => "0:24"),
 
             (@"game_time",                       _ => "21:47"),
             (@"alpha_value",                     _ => "80"),
             (@"lfg_min_level",                   _ => "45"),
             (@"lfg_max_level",                   _ => "50"),
-            (@"lfg_title",                       _ => "Gruppensuche"),
-            (@"mount_name",                      _ => "Reitpferd"),
+            (@"lfg_title",                       _ => "Looking for Group"),
+            (@"mount_name",                      _ => "Horse"),
             (@"mount_encumbrance",               _ => "40 / 120"),
-            (@"saddlebag",                       _ => "Leer"),
-            (@"mini_pet_title",                  _ => "Begleiter"),
+            (@"saddlebag",                       _ => "Empty"),
+            (@"mini_pet_title",                  _ => "Companion"),
             (@"mini_pet_life",                   _ => "100"),
             (@"quiver_count",                    _ => "40"),
-            (@"mini_craft_title",                _ => "Handwerk"),
-            (@"mini_info_string",                _ => "Bereit"),
+            (@"mini_craft_title",                _ => "Crafting"),
+            (@"mini_info_string",                _ => "Ready"),
             (@"interact_title|info_title",       _ => "Information"),
-            (@"hookpoint_store_title",           _ => "Hakenpunkt"),
-            (@"quest_title",                     _ => "Der verlorene Bote"),
+            (@"hookpoint_store_title",           _ => "Hookpoint"),
+            (@"quest_title",                     _ => "The Lost Messenger"),
             (@"opt_reward_count",                _ => "2"),
-            (@"summary_title",                   _ => "Übersicht"),
-            (@"summary_target",                  _ => "Ziel"),
+            (@"summary_title",                   _ => "Summary"),
+            (@"summary_target",                  _ => "Target"),
             (@"summary_label|summary_amount|summary_skill_amount", _ => "100"),
             (@"^summary_",                       _ => "50"),
             (@"train_.*points",                  _ => "14"),
-            (@"low_pop_rp_bonus",                _ => "+15 %"),
-            (@"realmwar_info",                   _ => "4 / 7 Reliktburgen"),
-            (@"realm_(df|keep|power|exp)_text",  _ => "Kontrolliert"),
+            (@"low_pop_rp_bonus",                _ => "+15%"),
+            (@"realmwar_info",                   _ => "4 / 7 relic keeps"),
+            (@"realm_(df|keep|power|exp)_text",  _ => "Controlled"),
             (@"map_info",                        _ => "Emain Macha"),
-            (@"chat_entry",                      _ => "Willkommen in Camelot!"),
-            (@"_title$",                         _ => "Titel"),
+            (@"chat_entry",                      _ => "Welcome to Camelot!"),
+            (@"_title$",                         _ => "Title"),
             (@"window_alpha|font_alpha",         _ => "80"),
-            (@"time_of_day",                     _ => "Abend"),
-            (@"realm_exp_fine",                  _ => "82 %"),
-            (@"realm_strength_text",             _ => "Stark"),
+            (@"time_of_day",                     _ => "Evening"),
+            (@"realm_exp_fine",                  _ => "82%"),
+            (@"realm_strength_text",             _ => "Strong"),
             (@"release_timer_text|timer_text|timer_time", _ => "0:08"),
             (@"training_.*avail",                _ => "14"),
             (@"training_.*needed",               _ => "6"),
@@ -195,17 +198,17 @@ public static class SampleData
             (@"_name$",                          i => Pick(Names, i)),
             (@"count|amount|_num$",              _ => "12"),
 
-            // --- allgemeine Rückfallregeln für fremde UI-Pakete ---
+            // --- general fallback rules for unfamiliar UI packages ---
             (@"percent|pct|_pc$|ratio",          _ => "75"),
             (@"xp|experience",                   _ => "62"),
             (@"mana|energy|stamina|fatigue",     _ => "85"),
             (@"gold|money|coin|cash|currency",   _ => "184"),
             (@"time|clock|duration|timer",       _ => "0:42"),
-            (@"date|day",                        _ => "12.06."),
+            (@"date|day",                        _ => "Jun 12"),
             (@"zone|region|area|location|map",   _ => "Emain Macha"),
-            (@"target|enemy|mob",                _ => "Ziel"),
-            (@"text|string|message|desc",        _ => "Beispieltext"),
-            (@"^is_|^has_|enabled|active|state", _ => "Ja"),
+            (@"target|enemy|mob",                _ => "Target"),
+            (@"text|string|message|desc",        _ => "Sample text"),
+            (@"^is_|^has_|enabled|active|state", _ => "Yes"),
             (@"current|value|val$|total|max|min", _ => "100"),
             (@"id$|index|slot|page|rank|tier",   _ => "1"),
         };

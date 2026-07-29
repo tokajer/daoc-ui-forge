@@ -1,319 +1,310 @@
 ---
 name: daoc-format
 description: >
-  Wissensspeicher für die Weiterentwicklung der DAoC UI Werkstatt
-  (Desktop-Portierung nach C#/.NET, Avalonia, SkiaSharp). Enthält Ziel,
-  Quelle, Architekturentscheidungen und die mühsam erarbeiteten
-  Eigenheiten des DAoC-UI-Formats. IMMER konsultieren, bevor an Ingest,
-  Rendering, Dekodern oder Geometrie gearbeitet wird — diese Regeln sind
-  nicht offensichtlich und schon einmal teuer wiederentdeckt worden.
+  The knowledge store for developing DAoC UI Forge (a desktop port to
+  C#/.NET, Avalonia, SkiaSharp). Holds the goal, the source, the
+  architectural decisions and the hard-won quirks of the DAoC UI format.
+  ALWAYS consult it before working on ingest, rendering, decoders or
+  geometry — these rules are not obvious and have already been
+  rediscovered the expensive way once.
 ---
 
-# DAoC UI Werkstatt — Entwickler-Skill
+# DAoC UI Forge — developer skill
 
-## 1. Ziel
+## 1. Goal
 
-Eine plattformübergreifende Desktop-Anwendung (Windows + Linux), die
-DAoC-Oberflächenpakete lädt, die Fenster **pixelgenau wie im Spiel**
-zeichnet und das Bearbeiten von Fenstern, Elementen, Vorlagen, Farben und
-Texturen erlaubt. Ergebnis wird als geänderte XML-Dateien oder als ZIP
-ausgegeben.
+A cross-platform desktop application (Windows + Linux) that loads DAoC
+user-interface packages, draws their windows **pixel-exact as in the game**, and
+allows editing windows, elements, templates, colours and textures. The result is
+written out as changed XML files or as a ZIP.
 
-Vorbild ist DAoCEd von Brad Townsend. Vorgänger dieses Projekts ist eine
-vollständige Ein-Datei-HTML-App (`daoc-ui-editor.html`, ~3500 Zeilen), die
-offline im Browser lief. Diese Desktop-Fassung übernimmt deren gesamte
-Formatlogik und hebt zwei Grenzen auf, die nur der Browser hatte.
+The model is DAoCEd by Brad Townsend. The predecessor of this project is a
+complete single-file HTML app (`daoc-ui-editor.html`, ~3500 lines) that ran
+offline in a browser. This desktop version takes over all of its format logic and
+lifts the two limits that only the browser had.
 
-## 2. Quelle
+## 2. Source
 
-Die HTML-Fassung ist die **maßgebliche Referenz** für jedes Verhalten.
-Wenn beim Portieren etwas unklar ist, gilt: erst im Original nachsehen,
-dann übertragen — nicht aus dem Gedächtnis rekonstruieren.
+The HTML version is the **authoritative reference** for every behaviour. When
+something is unclear while porting, the rule is: look in the original first, then
+transfer — do not reconstruct from memory.
 
-- Original: `daoc-ui-editor.html` (im ursprünglichen Repo `daoc-ui-werkstatt.zip`)
-- Architektur-/Formatnotizen des Originals: dort `docs/ARCHITEKTUR.md`
-- Prüfskripte des Originals: `tools/features.js`, `check.js`, `audit.js`
-- DAoC-Doku: <https://www.darkageofcamelot.com/xml-user-interface/>
+- Original: `daoc-ui-editor.html` (in the original repository `daoc-ui-werkstatt.zip`)
+- Architecture and format notes of the original: `docs/ARCHITEKTUR-original.md` there
+- Inspection scripts of the original: `tools/features.js`, `check.js`, `audit.js`
+- DAoC documentation: <https://www.darkageofcamelot.com/xml-user-interface/>
 
-Portierte Entsprechungen im aktuellen Repo:
+The ported counterparts in the current repository:
 
-| Original (JS)                       | Portiert (C#)                                   | Status |
+| Original (JS)                       | Ported (C#)                                     | Status |
 |-------------------------------------|-------------------------------------------------|--------|
-| `decodeTGA`                         | `Core/Formats/TgaDecoder.cs`                    | fertig, getestet |
-| `decodeDDS`                         | `Core/Formats/DdsDecoder.cs`                    | fertig, getestet |
-| `ttfLineHeight`                     | `Core/Formats/TtfMetrics.cs`                    | fertig, getestet |
-| `putImageData` + Spiegeln           | `Core/Formats/BitmapBuilder.cs`                 | fertig |
-| `ingest`, `findTpl`                 | `Core/Ingest/PackageLoader.cs`                  | fertig, getestet |
-| `normPath`, `findFile`              | `Core/Ingest/FileResolver.cs`                   | fertig |
-| `tx`, `sub`, `nameOf`               | `Core/Model/Xml.cs`                             | fertig |
-| `windows[]`, `templates{}`, `fonts{}` | `Core/Model/Package.cs`, `WindowDef.cs`       | fertig |
-| `A`, `COLORS`, `EVENTS`, `BUFFERS`  | `Core/Reference/*.json` + `ReferenceData.cs`    | fertig |
-| `slice`, `loadTex`                  | `Core/Render/TextureCache.cs`                   | fertig, indirekt getestet |
-| `drawHResize/VResize/FullResize/Area`| `Core/Render/NineSlice.cs`                     | fertig, indirekt getestet |
-| `num`, `pt`, `rgba`, `Math.round`   | `Core/Render/RenderMath.cs`                     | fertig, getestet |
-| `fontInfo`, `fontPx`, `fontLine`    | `Core/Render/FontProvider.cs`                   | fertig, getestet |
-| Label-Zeichnen (CSS-Zeilenkasten)   | `Core/Render/TextDrawer.cs`                     | fertig, indirekt getestet |
-| `adapterOf`, `dummyFor`             | `Core/Render/SampleData.cs`                     | fertig, getestet |
-| globale Schalter, DOM-Knoten        | `Core/Render/RenderContext.cs`, `RenderOptions.cs` | fertig |
-| CSS-Behelfe (Streifen, Rahmen)      | `Core/Render/Placeholders.cs`                   | fertig |
-| `renderEl` (Kern, Typverzweigung)   | `Core/Render/ElementRenderer{,.Images,.Text,.Controls}.cs` | fertig, getestet |
-| `renderWindow`                      | `Core/Render/WindowRenderer.cs`                 | fertig, getestet |
-| `check.js` (Rauchtest am Paket)     | `tools/DaocUiWerkstatt.Rauchtest`, `EchtesPaketTests.cs` | fertig |
-| Vorschau-Control, Reiterleiste      | `App/` — **offen, als Nächstes**                | **offen** |
-| Eigenschaften/Baum/Listen/Speichern | `App/` (Avalonia-ViewModels)                    | **offen** |
-| `ClientLoadAction` (Spielordner)    | neu in Desktop möglich                          | **offen** |
-| `CreateFontAction` (TTF erzeugen)   | neu in Desktop möglich                          | **offen** |
+| `decodeTGA`                         | `Core/Formats/TgaDecoder.cs`                    | done, tested |
+| `decodeDDS`                         | `Core/Formats/DdsDecoder.cs`                    | done, tested |
+| `ttfLineHeight`                     | `Core/Formats/TtfMetrics.cs`                    | done, tested |
+| `putImageData` + flipping           | `Core/Formats/BitmapBuilder.cs`                 | done |
+| `ingest`, `findTpl`                 | `Core/Ingest/PackageLoader.cs`                  | done, tested |
+| `normPath`, `findFile`              | `Core/Ingest/FileResolver.cs`                   | done |
+| `tx`, `sub`, `nameOf`               | `Core/Model/Xml.cs`                             | done |
+| `windows[]`, `templates{}`, `fonts{}` | `Core/Model/Package.cs`, `WindowDef.cs`       | done |
+| `A`, `COLORS`, `EVENTS`, `BUFFERS`  | `Core/Reference/*.json` + `ReferenceData.cs`    | done |
+| `slice`, `loadTex`                  | `Core/Render/TextureCache.cs`                   | done, tested indirectly |
+| `drawHResize/VResize/FullResize/Area`| `Core/Render/NineSlice.cs`                     | done, tested indirectly |
+| `num`, `pt`, `rgba`, `Math.round`   | `Core/Render/RenderMath.cs`                     | done, tested |
+| `fontInfo`, `fontPx`, `fontLine`    | `Core/Render/FontProvider.cs`                   | done, tested |
+| label drawing (CSS line box)        | `Core/Render/TextDrawer.cs`                     | done, tested indirectly |
+| `adapterOf`, `dummyFor`             | `Core/Render/SampleData.cs`                     | done, tested |
+| global switches, DOM nodes          | `Core/Render/RenderContext.cs`, `RenderOptions.cs` | done |
+| CSS stand-ins (stripes, borders)    | `Core/Render/Placeholders.cs`                   | done |
+| `renderEl` (core, type dispatch)    | `Core/Render/ElementRenderer{,.Images,.Text,.Controls}.cs` | done, tested |
+| `renderWindow`                      | `Core/Render/WindowRenderer.cs`                 | done, tested |
+| `#stage`, `#canvasHost`, picking    | `App/PreviewControl.cs`                         | done |
+| `drawTabBar`, `#dims`, view switches| `App/MainWindow.axaml{,.cs}`                    | done |
+| `check.js` (smoke test on a package)| `tools/DaocUiWerkstatt.SmokeTest`, `RealPackageTests.cs` | done |
+| inspector, tree, lists, saving      | `App/` — **open, next up**                      | **open** |
+| `ClientLoadAction` (game folder)    | newly possible on the desktop                   | **open** |
+| `CreateFontAction` (create a TTF)   | newly possible on the desktop                   | **open** |
 
-## 3. Technische Entscheidungen (und warum)
+## 3. Technical decisions (and why)
 
-- **C# / .NET, Avalonia, SkiaSharp.** Ein einziges Rendering-Backend
-  (Skia) zeichnet auf Windows und Linux identisch. Das ist bei einem
-  pixelgenauen UI-Nachbau der entscheidende Punkt. Tauri/WebView wurde
-  verworfen, weil Windows (WebView2) und Linux (WebKitGTK) sich genau in
-  der Darstellung unterscheiden.
-- **Core ohne UI-Referenz.** `DaocUiWerkstatt.Core` referenziert nur
-  SkiaSharp, niemals Avalonia. So laufen Format-Tests headless. Das ist
-  die Regressionsprüfung, die im Original einen stillen Funktionsverlust
-  aufdeckte (siehe `features.js`). Diese Trennung nicht aufweichen.
-- **Zielframework zentral** in `Directory.Build.props`. Umstieg auf .NET 10
-  = eine Zeile.
-- **Referenzdaten als eingebettete JSON**, nicht als Codeblock. Die
-  DAoCEd-Tabellen sind groß und reine Daten.
-- **Standardbibliothek statt Fremdpaketen**, wo möglich:
+- **C# / .NET, Avalonia, SkiaSharp.** A single rendering backend (Skia) draws
+  identically on Windows and Linux. For a pixel-exact UI reproduction that is the
+  decisive point. Tauri/WebView was rejected because Windows (WebView2) and Linux
+  (WebKitGTK) differ in exactly that: presentation.
+- **Core without a UI reference.** `DaocUiWerkstatt.Core` references only
+  SkiaSharp, never Avalonia. That is what lets format tests run headless, and it
+  is the regression check that uncovered a silent loss of function in the original
+  (see `features.js`). Do not soften this separation.
+- **The target framework centrally** in `Directory.Build.props`. Moving to a new
+  .NET is one line.
+- **Reference data as embedded JSON**, not as a block of code. The DAoCEd tables
+  are large and pure data.
+- **The standard library rather than third-party packages** where possible:
   `System.IO.Compression` (ZIP), `System.Xml.Linq` (XML).
-- **Updates über Velopack.** Windows = Setup/exe, Linux = AppImage.
-  `VelopackApp.Build().Run()` MUSS vor jeder Avalonia-Initialisierung in
-  `Program.Main` laufen. Feed-Quelle (GitHub Releases) in
-  `App/UpdateService.cs`, `RepoUrl`.
+- **Updates through Velopack.** Windows = setup/exe, Linux = AppImage.
+  `VelopackApp.Build().Run()` MUST run before any Avalonia initialisation in
+  `Program.Main`. Feed source (GitHub releases) in `App/UpdateService.cs`,
+  `RepoUrl`.
+- **English is the language of the project** (2026-07-30). Code, comments,
+  documentation and the interface are English; German is planned as a second,
+  selectable language. Sample values are English too — the game is, and a UI
+  editor has to show the string widths that will actually occur.
 
-## 4. DAoC-Format — die harten Regeln
+## 4. The DAoC format — the hard rules
 
-Diese Punkte sind mühsam erarbeitet. Beim Weiterbauen unbedingt erhalten.
-Details und Herkunft in `docs/ARCHITEKTUR.md` §3; hier die Kurzfassung als
-Checkliste.
+These points were worked out the hard way. Preserve them while building further.
+Details and provenance in `docs/ARCHITEKTUR.md` §3; here the short version as a
+checklist.
 
-### Laden
-- **uimain.xml im Paket ist nicht maßgeblich** — der Patch überschreibt
-  sie. Nicht als Include-Wurzel verwenden.
-- **Nur XML im Wurzelordner laden** (geringste Pfadtiefe). Unterordner
-  (`NF`, `OF`, `Options`) sind Varianten → überspringen. Ein früherer
-  Include-Ketten-Ansatz versteckte 54 von 107 Fenstern.
-- Vorlagen **generisch** einsammeln: alles, was auf `Template` endet
-  (außer `WindowTemplate`). Feste Typliste übersieht welche (~40 Typen).
+### Loading
+- **uimain.xml inside the package is not authoritative** — the patch overwrites
+  it. Do not use it as an include root.
+- **Load only the XML in the root folder** (smallest path depth). Subfolders
+  (`NF`, `OF`, `Options`) are variants → skip them. An earlier include-chain
+  approach hid 54 of 107 windows.
+- Collect templates **generically**: everything ending in `Template` (except
+  `WindowTemplate`). A fixed list of types misses some (~40 types).
 
-### Namen
-- Fenster-Kennung ist `<Name>` bzw. Kurzform `<n>`, **nicht** `<WindowId>`
-  (nicht eindeutig — vier Fenster teilen sich eine in `context_window.xml`).
-- Bei doppelten Vorlagennamen gewinnt die **zuletzt geladene**.
-- Groß-/Kleinschreibung irrelevant → `ByNameLc`.
+### Names
+- The window id is `<Name>` or the short form `<n>`, **not** `<WindowId>` (which
+  is not unique — four windows share one in `context_window.xml`).
+- With duplicate template names the **last one loaded** wins.
+- Case is irrelevant → `ByNameLc`.
 
-### Geometrie (kommt beim Rendering-Port dran)
-- `OffsetRight`/`OffsetBottom` sind **Verankerungen**, keine gespiegelten
-  Positionen. `OffsetBottom` misst immer vom unteren Rand. `OffsetRight`
-  **nur** ohne `TopLeft` anwenden, sonst kippen Knopfreihen.
-- `TitleHeight` ist eine **Ziehzone**, kein sichtbarer Balken. Nicht malen.
-- `GrowWidth`/`GrowHeight`: Element füllt Fenster. Bei Inhaltsberechnung
-  zählt nur der **Startpunkt**, sonst schaukelt sich die Größe hoch.
-- Inhaltsausdehnung nur aus **sichtbaren** Elementen (versteckte Reiter
-  würden das Fenster dehnen).
-- `<Height>` bei Labels ist ein **Beschneidungsrahmen**, keine
-  Layoutgröße. Überlappungen sind normal.
+### Geometry
+- `OffsetRight`/`OffsetBottom` are **anchors**, not mirrored positions.
+  `OffsetBottom` always measures from the bottom edge. Apply `OffsetRight`
+  **only** without `TopLeft`, otherwise button rows tip over.
+- `TitleHeight` is a **drag zone**, not a visible bar. Do not paint it.
+- `GrowWidth`/`GrowHeight`: the element fills the window. In the content
+  calculation only the **starting point** counts, otherwise the size ratchets up.
+- Content extent only from **visible** elements (hidden tabs would stretch the
+  window).
+- A label's `<Height>` is a **clipping frame**, not a layout size. Overlaps are
+  normal.
 
-### Schrift
-- `<TTFFont><Height>` ist die **Zeilenhöhe in Pixeln**, nicht die
-  Schriftgröße. Schriftgröße = `Height / Zeilenhöhe_em`, wobei
-  `Zeilenhöhe_em = (ascender − descender + lineGap) / unitsPerEm`
-  (aus `TtfMetrics.LineHeightEm`). Ohne Umrechnung ~25 % zu groß.
+### Fonts
+- `<TTFFont><Height>` is the **line height in pixels**, not the font size. Font
+  size = `Height / lineHeightEm`, where
+  `lineHeightEm = (ascender − descender + lineGap) / unitsPerEm` (from
+  `TtfMetrics.LineHeightEm`). Without the conversion everything is ~25 % too
+  large.
 
-### Texturen
-- TGA/DDS werden selbst dekodiert (fertig). Neun-Felder-Hintergründe
-  (`FullResizeImage`) werden **gekachelt, nicht gedehnt**.
-- Texturen mit Verweis auf den Atlantis-Spielordner
-  (`atlantis/emoticons.tga`, `atlantis/smallarrows.dds`) sind **korrekt**,
-  nur ohne Spielordner nicht ladbar → Element schraffiert markieren, im
-  Prüfbericht getrennt ausweisen. (In der Desktop-Fassung via
-  `ClientLoadAction` später doch ladbar.)
+### Textures
+- TGA/DDS are decoded by us (done). Nine-slice backgrounds (`FullResizeImage`) are
+  **tiled, not stretched**.
+- Textures referring into the Atlantis game folder
+  (`atlantis/emoticons.tga`, `atlantis/smallarrows.dds`) are **correct**, merely
+  unloadable without the game folder → mark the element with hatching and report
+  the texture separately. (In the desktop version they become loadable later
+  through `ClientLoadAction`.)
 
-### Zustände und Adapter
-- Statuseffekt-Vorlagen (`*_mez`, `*_diz`, `*_psn`, `*_ns`): Effekt N auf
-  Sprite-Stufe N, Stufe 0 leer. Zwei Familien mit 16-px- bzw. 10-px-Zeilen.
-- Mehrstufige `StatusIcon`: `Stufe = round(Wert/Max × (Stufen−1))`.
-- `<ColorAdapter>group_colorN` überschreibt festes `<Color>`.
-- Laufzeitfelder (`StateAdapterName`, `OnHeaderClickEvent`, `BufferName`)
-  ohne Spiel wirkungslos, aber im Editor bearbeitbar.
+### States and adapters
+- Effect templates (`*_mez`, `*_diz`, `*_psn`, `*_ns`): effect N on sprite level
+  N, level 0 empty. Two families, with 16 px and 10 px rows.
+- Multi-level `StatusIcon`: `level = round(value/max × (levels−1))`.
+- `<ColorAdapter>group_colorN` overrides a fixed `<Color>`.
+- Run-time fields (`StateAdapterName`, `OnHeaderClickEvent`, `BufferName`) do
+  nothing without the game, but stay editable in the editor.
 
-## 5. Fallen aus dem Original (nicht wiederholen)
+## 5. Traps from the original (do not repeat them)
 
-- **Textblöcke nie über Zeichenpositionen ersetzen**, immer über
-  eindeutige Suchmuster. Im Original wurde so `colorRow` samt Aufrufen
-  überschrieben, ohne dass Syntax- oder ID-Prüfung anschlug.
-- Im Original war `renderWindow` `async` und wurde ohne `await`
-  aufgerufen; ein `renderSeq`-Zähler brach überholte Läufe ab. **In der
-  C#-Fassung Texturen vorab laden und synchron zeichnen** — dann entfällt
-  diese Nebenläufigkeitsfalle. Falls doch async gerendert wird, den
-  Abbruchmechanismus nachbauen.
-- **`Math.Round` ist nicht `Math.round`.** C# rundet bankerskonform
-  (0,5 → 0), JavaScript immer aufwärts (0,5 → 1), und im Negativen weichen
-  beide zusätzlich ab (−1,5 → −2 gegen −1). Wo das Original rundet, gehört
-  `RenderMath.JsRound` hin — sonst sitzen zentrierte Elemente und
-  Sprite-Stufen einen Pixel daneben. 2026-07-29 beim `ElementRenderer`
-  eingeführt und mit Test abgesichert.
-- **`childElementCount` im Original heißt nicht „es wurde etwas
-  gezeichnet".** `drawHResize`/`drawVResize`/`drawFullResize`/`drawArea`
-  geben immer einen Host-`<div>` zurück, den der Aufrufer meist
-  bedingungslos anhängt. Die Zahl ist deshalb bei einfachen Bild- und
-  Knopfelementen nie 0, und die daran hängende Markierung „Textur nicht im
-  Paket" greift ausgerechnet dort nicht, wo sie gedacht war. Nur die
-  Zweige, in denen der Autor zusätzlich `if(...childElementCount)`
-  geschrieben hat, markieren überhaupt. Wer daraus portiert: erst prüfen,
-  was die Bedingung tatsächlich bedeutet.
-- **`tx` trimmt — und zerstört damit Ausrichtung.** DAoC-Pakete richten
-  Text über führende Leerzeichen aus: `<Data>         %</Data>` in
-  `custom3_window.xml` schiebt das Prozentzeichen hinter den Zahlenwert
-  davor. Weil `tx` im Original ausnahmslos trimmt, zeigt die HTML-Fassung
-  „% 87" statt „87 %". In der C#-Fassung lesen Anzeigetexte
-  (`<Data>`/`<Label>`/`<Text>`) darum über **`Xml.TxDisplay`**: einzeilige
-  Werte bleiben unangetastet, mehrzeilige werden getrimmt (dort ist der
-  Umbruch nur XML-Einrückung). `Xml.Tx` trimmt weiter — Zahlen, Namen und
-  Ja/Nein-Felder brauchen das.
-- **Eine CSS-Klasse im Original heißt nicht, dass es dazu eine Regel gibt.**
-  Die Eckknöpfe des Fensterrahmens (`MoveButton`, `CloseButton`, die
-  Resize-Knöpfe) erzeugen `<div class="wbtn wclose">` und Verwandte — im
-  ganzen Stilblock steht zu `.wbtn`, `.wmove`, `.wclose`, `.wsize` **keine
-  einzige Regel**. Die Knöpfe sind dort also ohne Größe und ohne Farbe,
-  sichtbar wird nichts. Wer sie „nachbaut", erfindet Pixel: das Format nennt
-  nur `ResizeButtonOffsetX/Y`, keine Größe. Deshalb gibt der
-  `WindowRenderer` die Angaben als `WindowChrome` weiter und malt nichts.
-  Vor dem Portieren einer CSS-getragenen Darstellung immer erst prüfen, ob
-  es die Regel überhaupt gibt.
-- **`el.style.width` ist im Original oft leer — und leer zählt als 0.** Die
-  Überstandsmessung in `renderWindow` liest die Stilwerte zurück; ohne
-  `<Width>` ist da nichts, `parseFloat('')||0` ergibt 0. Im Browser ragte
-  der Inhalt dann unbemerkt aus dem Rahmen (nichts schneidet ihn ab), in ein
-  Bild passt er aber nicht mehr hinein. Beim Portieren einer Messung, die
-  Stilwerte zurückliest, immer fragen, ob dort überhaupt je ein Wert stand.
-- **Der Kasten eines Elements ist nicht immer so groß wie `<Width>`.**
-  `renderEl` setzt `el.style.width` nur bei `if(w)`. Ohne `<Width>` war der
-  Kasten inhaltsbreit (CSS shrink-to-fit) — dort schneidet `overflow:hidden`
-  also nichts ab, und waagerechte Ausrichtung bleibt wirkungslos. Wer auf
-  0 beschneidet, lässt Textfelder verschwinden. Für die Ausrichtung gilt
-  trotzdem weiter `w = 0` (das Original schreibt bewusst `w||0`).
+- **Never replace blocks of text by character position**, always by a unique
+  search pattern. In the original that is how `colorRow` and its call sites were
+  overwritten without the syntax or id check noticing.
+- In the original `renderWindow` was `async` and called without `await`; a
+  `renderSeq` counter aborted superseded runs. **In the C# version load textures
+  up front and draw synchronously** — then this concurrency trap goes away. Should
+  rendering ever become async, rebuild the abort mechanism.
+- **`Math.Round` is not `Math.round`.** C# rounds to even (0.5 → 0), JavaScript
+  always up (0.5 → 1), and for negative values the two differ again (−1.5 → −2
+  against −1). Wherever the original rounds, `RenderMath.JsRound` belongs —
+  otherwise centred elements and sprite levels sit a pixel off. Introduced with
+  the `ElementRenderer` on 2026-07-29 and covered by a test.
+- **`childElementCount` in the original does not mean "something was drawn".**
+  `drawHResize`/`drawVResize`/`drawFullResize`/`drawArea` always return a host
+  `<div>`, which the caller mostly appends unconditionally. For plain image and
+  button elements the count is therefore never 0, and the "texture not in the
+  package" marker hanging off it fails precisely where it was meant to fire. Only
+  the branches where the author additionally wrote `if(...childElementCount)` mark
+  anything at all. Anyone porting from it: first work out what the condition
+  actually means.
+- **`tx` trims — and destroys alignment doing so.** DAoC packages align text with
+  leading spaces: `<Data>         %</Data>` in `custom3_window.xml` pushes the
+  per-cent sign behind the number in front of it. Because `tx` in the original
+  trims without exception, the HTML version shows "% 87" instead of "87 %". In the
+  C# version display text (`<Data>`/`<Label>`/`<Text>`) therefore goes through
+  **`Xml.TxDisplay`**: single-line values are left alone, multi-line ones are
+  trimmed (there the break is only XML indentation). `Xml.Tx` still trims —
+  numbers, names and yes/no fields need it.
+- **A CSS class in the original does not mean there is a rule for it.** The corner
+  buttons of the window frame (`MoveButton`, `CloseButton`, the resize buttons)
+  create `<div class="wbtn wclose">` and relatives — and the entire stylesheet
+  holds **not one rule** for `.wbtn`, `.wmove`, `.wclose`, `.wsize`. Those buttons
+  therefore have no size and no colour there; nothing becomes visible. Anyone
+  "rebuilding" them invents pixels: the format names only
+  `ResizeButtonOffsetX/Y`, no size. That is why the `WindowRenderer` passes the
+  values on as `WindowChrome` and paints nothing. Before porting anything
+  CSS-borne, check whether the rule exists at all.
+- **`el.style.width` is often empty in the original — and empty counts as 0.** The
+  overflow measurement in `renderWindow` reads the style values back; without
+  `<Width>` there is nothing there, and `parseFloat('')||0` gives 0. In the
+  browser the content then reached out of the frame unnoticed (nothing clips it),
+  but it no longer fits into an image. When porting a measurement that reads style
+  values back, always ask whether a value was ever there.
+- **The box of an element is not always as large as `<Width>`.** `renderEl` sets
+  `el.style.width` only under `if(w)`. Without `<Width>` the box was content-wide
+  (CSS shrink-to-fit) — `overflow:hidden` clips nothing there, and horizontal
+  alignment has no effect. Clipping to 0 makes text fields vanish. For alignment
+  `w = 0` nevertheless still applies (the original deliberately writes `w||0`).
 
-## 6. Bauen und Testen
+## 6. Building and testing
 
-Der erste echte Build lief am 2026-07-29: **fehlerfrei, 19/19 Tests grün**
-auf .NET 10 unter Linux.
+The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
+.NET 10 under Linux. Current state: 66/66.
 
-Auf der Entwicklungsmaschine ist das System-`dotnet` unter `/usr/bin/dotnet`
-verwaist (`dotnet-host` ohne SDK). Vor jedem Aufruf:
+On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
+(`dotnet-host` without an SDK). Before every call:
 
 ```bash
 export DOTNET_ROOT=$HOME/.dotnet
 export PATH=$HOME/.dotnet:$PATH
 ```
 
-Damit erledigte Prüfpunkte (nicht neu aufrollen):
+Checkpoints settled that way (do not reopen them):
 
-1. ~~**SkiaSharp `GetPixel` bei `SKAlphaType.Unpremul`**~~ — liefert
-   straight Alpha wie erwartet. Die Dekoderarithmetik bleibt unverändert.
-2. ~~**`unsafe`-Block** in `BitmapBuilder`~~ — baut fehlerfrei,
-   `AllowUnsafeBlocks` bleibt gesetzt.
-3. ~~**Paketversionen**~~ — .NET 10, Avalonia 11.3.18, SkiaSharp 2.88.8.
-   `System.Text.Encoding.CodePages` wurde entfernt (ab .NET 10 im
-   Framework). Tests brauchen `SkiaSharp.NativeAssets.Linux`, sonst fehlt
-   `libSkiaSharp.so` und der headless Testlauf scheitert.
+1. ~~**SkiaSharp `GetPixel` with `SKAlphaType.Unpremul`**~~ — delivers straight
+   alpha as expected. The decoder arithmetic stays as it is.
+2. ~~**the `unsafe` block** in `BitmapBuilder`~~ — builds without error,
+   `AllowUnsafeBlocks` stays set.
+3. ~~**package versions**~~ — .NET 10, Avalonia 11.3.18, SkiaSharp 2.88.8.
+   `System.Text.Encoding.CodePages` was removed (in the framework as of .NET 10).
+   The tests need `SkiaSharp.NativeAssets.Linux`, otherwise `libSkiaSharp.so` is
+   missing and the headless test run fails.
 
-Noch offen:
+Still open:
 
-4. **`XDocument.Parse` mit `PreserveWhitespace`**: prüft, ob die
-   Formatierung beim späteren Speichern erhalten bleibt. Für saubere Diffs
-   ggf. nur geänderte Knoten textuell ersetzen statt den ganzen Baum neu zu
-   serialisieren (siehe `docs/ARCHITEKTUR.md` §4).
-5. ~~**Die Render-Schicht hat keinen einzigen Test.**~~ — `ElementRenderer`
-   und `WindowRenderer` haben zusammen 46 Fälle, die Geometrieregeln aus §4
-   sind festgenagelt. Offen bleiben eigene Tests für `NineSlice`
-   (`drawHResize`/`drawVResize`) und `TextureCache`; die laufen bislang nur
-   indirekt über die Pixeltests mit.
+4. **`XDocument.Parse` with `PreserveWhitespace`**: check whether the formatting
+   survives a later save. For clean diffs, possibly replace only changed nodes
+   textually instead of re-serialising the whole tree (see
+   `docs/ARCHITEKTUR.md` §4).
+5. ~~**The drawing layer has not a single test.**~~ — `ElementRenderer` and
+   `WindowRenderer` have 46 cases between them, and the geometry rules from §4 are
+   pinned down. What stays open are tests of their own for `NineSlice`
+   (`drawHResize`/`drawVResize`) and `TextureCache`; so far those only run
+   indirectly through the pixel tests.
 
-### Lokale Prüfmittel (beide **gitignoriert**, nicht im Repo)
+### Local means of inspection (both **gitignored**, not in the repository)
 
-- **`ui-files/`** — ein echtes UI-Paket. `ui-files/custom` ist das Paket
-  (107 Fenster, 1086 Vorlagen, 10 439 Dateien), `ui-files/atlantis` der
-  Spielordner. **Immer hiergegen rauchtesten**, bevor eine Änderung an der
-  Zeichenschicht als fertig gilt: synthetische Test-XML findet keine
-  falschen Annahmen über echte Vorlagenstrukturen. Als Paketwurzel
-  `ui-files/custom` laden, nicht `ui-files/` — sonst greift die
-  Wurzeltiefen-Regel (§4) falsch und mischt Varianten.
-- **`daoced/`** — Original-DAoCEd (Java), 856 MB. Brauchbar sind
-  `daoced/data/` (Adapter-, Ereignis-, Pufferlisten, `uimain.xml`) und
+- **`ui-files/`** — a real UI package. `ui-files/custom` is the package (107
+  windows, 1086 templates, 10,439 files), `ui-files/atlantis` the game folder.
+  **Always smoke-test against this** before a change to the drawing layer counts
+  as done: synthetic test XML finds no wrong assumptions about real template
+  structures. Load `ui-files/custom` as the package root, not `ui-files/` — the
+  root-depth rule (§4) would otherwise bite wrongly and mix variants.
+- **`daoced/`** — the original DAoCEd (Java), 856 MB. The usable parts are
+  `daoced/data/` (adapter, event and buffer lists, `uimain.xml`) and
   `daoced/help/`.
 
-Der Rauchtest ist ein Werkzeug im Repo:
+The smoke test is a tool in the repository:
 
 ```bash
-dotnet run --project tools/DaocUiWerkstatt.Rauchtest -- ui-files/custom /tmp/vorschau
+dotnet run --project tools/DaocUiWerkstatt.SmokeTest -- ui-files/custom /tmp/preview
 ```
 
-Ohne Zielordner wird nur gezählt, mit Fensternamen als weiteren Argumenten
-nur diese als PNG geschrieben. Rückgabewert 1, sobald etwas geworfen hat.
-Dieselbe Prüfung läuft als `EchtesPaketTests.cs` im normalen Testlauf mit
-(Pfad aus `DAOC_PKG`, Rückfall `ui-files/custom`, ohne Paket still
-übersprungen) — dort aber nur mit paketunabhängigen Zusagen, keine festen
-Zählwerte.
+Without a target folder it only counts; with window names as further arguments it
+writes only those as PNG. Exit code 1 as soon as anything threw. The same check
+runs as `RealPackageTests.cs` in the ordinary test run (path from `DAOC_PKG`,
+falling back to `ui-files/custom`, silently skipped without a package) — but there
+with package-independent promises only, no fixed counts.
 
-Stand am 2026-07-29 nach dem `WindowRenderer`: **107 Fenster, 3114
-Elemente, 0 Ausnahmen, 0 unbekannte Elementtypen**, 2 fehlende Vorlagen
-(beides echte Paketfehler). Die Zahl der Elemente ist niedriger als die
-3331 Elementknoten des Pakets, weil 217 davon zu nicht aktiven Reitern
-gehören — richtig so.
+State on 2026-07-29 after the `WindowRenderer`: **107 windows, 3114 elements,
+0 exceptions, 0 unknown element types**, 2 missing templates (both real package
+faults). The number of elements is lower than the package's 3331 element nodes
+because 217 of them belong to tabs that are not the active one — as it should be.
 
-## 7. Nächste Schritte (empfohlene Reihenfolge)
+## 7. Next steps (recommended order)
 
-Die Zeichenschicht ist seit 2026-07-29 vollständig. Ab hier wird die App
-gebaut; `Core` bleibt dabei UI-frei (§3).
+The drawing layer has been complete since 2026-07-29, the preview in the app since
+2026-07-30. From here on the app gets built; `Core` stays free of UI (§3).
 
-1. **Vorschau-Control** in der App: das Bild aus `RenderedWindow` anzeigen,
-   Klick über `RenderedElement.Bounds` auf ein Element abbilden. Dabei
-   `RenderedWindow.Origin` beachten — 48 der 107 Fenster des Testpakets sind
-   größer als deklariert (der Kompass: 14 × 14 deklariert, 66 × 66
-   gezeichnet), Mauskoordinaten sind also keine Fensterkoordinaten.
-   Reiterleiste aus `Tabs`/`ActiveTab` (im Original `drawTabBar`); ein
-   Reiterwechsel setzt `RenderOptions.ActiveTab` und zeichnet neu.
-2. **Eigenschaften-Editor**: Baumansicht + Feldbearbeitung, Änderungen auf
-   den XML-Baum.
-3. **Speichern/Export**: einzelne XML oder ZIP.
-4. **Prüfbericht**: `RenderedWindow.Failures`, `MissingTemplateCount`,
-   `Clipped` sowie `Package.MissingTemplates`/`MissingTextures`. Dabei `none`
-   und nicht deklarierte Namen herausfiltern — originalgetreu, aber Rauschen.
-5. **Neue Funktionen**: `ClientLoadAction` (aus Spielordner laden),
-   `CreateFontAction` (TTF erzeugen).
+1. **Property editor**: a tree view plus field editing, with changes going onto
+   the XML tree. `RenderedElement.Def` is the node that was clicked.
+2. **Saving and export**: individual XML or a ZIP.
+3. **Inspection report**: `RenderedWindow.Failures`, `MissingTemplateCount`,
+   `Clipped` as well as `Package.MissingTemplates`/`MissingTextures`. Filter out
+   `none` and undeclared names — faithful to the original, but noise.
+4. **Localisation**: English is the primary language, German a selectable second
+   one. Collect user-visible strings while doing so instead of scattering them
+   further.
+5. **New functions**: `ClientLoadAction` (load from the game folder),
+   `CreateFontAction` (create a TTF).
 
-Nach jeder Render-Änderung die portierten Prüfungen laufen lassen (siehe
+After every rendering change, run the ported checks (see
 `.claude/skills/daoc-format/pruefung.md`).
 
-## 8. Sitzungskontinuität (WICHTIG)
+## 8. Session continuity (IMPORTANT)
 
-Damit nach einem verlorenen Chat oder einer abgebrochenen Coding-Session
-nahtlos weitergearbeitet werden kann, wird der Stand fortlaufend in
-`FORTSCHRITT.md` (im Repo-Wurzelverzeichnis) festgehalten.
+So that work can continue seamlessly after a lost chat or an aborted coding
+session, the state is recorded continuously in `FORTSCHRITT.md` (in the repository
+root).
 
-**Zu Beginn jeder Sitzung:**
-1. `FORTSCHRITT.md` lesen — zeigt den momentanen Stand, das nächste
-   To-do und offene Prüfpunkte.
-2. Diesen Skill lesen (Format-Regeln, Entscheidungen).
-3. Bei Unklarheit die Original-HTML in `reference-original/` heranziehen.
+**At the start of every session:**
+1. Read `FORTSCHRITT.md` — it shows the current state, the next to-do and the open
+   questions.
+2. Read this skill (format rules, decisions).
+3. When something is unclear, consult the original HTML in `reference-original/`.
 
-**Während der Sitzung:**
-- Getroffene Entscheidungen sofort im Abschnitt „Entscheidungen" von
-  `FORTSCHRITT.md` notieren, nicht erst am Ende.
+**During the session:**
+- Note decisions taken in the "decisions" section of `FORTSCHRITT.md` right away,
+  not at the end.
 
-**Am Ende jeder Sitzung `FORTSCHRITT.md` aktualisieren:**
-- „Datum der letzten Aktualisierung" und „Aktuelle Phase" setzen.
-- Erledigte Punkte in „Fertig" abhaken, neue offene Punkte ergänzen.
-- Neuen Logbuch-Eintrag oben anfügen: Was gemacht, was als Nächstes.
-- Offene Fragen/Prüfpunkte aktuell halten.
-- Änderungen committen (aussagekräftige Nachricht auf Deutsch).
+**Update `FORTSCHRITT.md` at the end of every session:**
+- Set "last updated" and "current phase".
+- Tick off items under "done", add new open ones.
+- Add a new log entry at the top: what was done, what comes next.
+- Keep the open questions current.
+- Commit the changes (with a meaningful message) — unless the user says not to.
 
-So genügt beim Wiedereinstieg das Repo allein — der Gesprächsverlauf wird
-nicht gebraucht. Der passende Wiedereinstiegs-Prompt steht in
+That way the repository alone suffices when picking the work back up; the
+conversation is not needed. The matching resume prompt is in
 `docs/WIEDEREINSTIEG.md`.

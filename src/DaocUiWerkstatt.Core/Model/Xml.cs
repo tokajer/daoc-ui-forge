@@ -3,18 +3,18 @@ using System.Xml.Linq;
 namespace DaocUiWerkstatt.Core.Model;
 
 /// <summary>
-/// Kleine XML-Zugriffshelfer, portiert aus den Funktionen
-/// <c>tx</c>, <c>sub</c>, <c>nameOf</c> der HTML-Fassung.
-/// Kapseln bewusst die Format-Eigenheiten des DAoC-XML.
+/// Small XML access helpers, ported from the functions <c>tx</c>, <c>sub</c>
+/// and <c>nameOf</c> of the HTML original. They deliberately encapsulate the
+/// format quirks of DAoC's XML.
 /// </summary>
 public static class Xml
 {
     /// <summary>
-    /// Textinhalt eines direkten Kindelements, case-insensitiv im
-    /// Elementnamen. Leerstring, wenn nicht vorhanden.
+    /// Text content of a direct child element, case-insensitive on the element
+    /// name. Empty string when absent.
     ///
-    /// <paramref name="node"/> darf null sein — wie <c>tx</c> im Original,
-    /// wo laufend auf Vorlagen zugegriffen wird, die es nicht geben muss.
+    /// <paramref name="node"/> may be null — as with <c>tx</c> in the original,
+    /// where templates that need not exist are accessed all the time.
     /// </summary>
     public static string Tx(XElement? node, string tag)
     {
@@ -26,25 +26,25 @@ public static class Xml
     }
 
     /// <summary>
-    /// Wie <see cref="Tx"/>, aber für ANZEIGETEXTE
+    /// Like <see cref="Tx"/>, but for DISPLAY TEXT
     /// (&lt;Data&gt;, &lt;Label&gt;, &lt;Text&gt;).
     ///
-    /// <para><b>Warum eigens.</b> DAoC-Pakete richten Text über führende
-    /// Leerzeichen aus. In <c>custom3_window.xml</c> steht buchstäblich
-    /// <c>&lt;Data&gt;         %&lt;/Data&gt;</c> — die neun Leerzeichen
-    /// schieben das Prozentzeichen an das rechte Ende seines 50 px breiten
-    /// Kastens, hinter den Zahlenwert davor. Wird getrimmt, rutscht das
-    /// Zeichen nach links und es steht „% 87" statt „87 %".</para>
+    /// <para><b>Why it exists separately.</b> DAoC packages align text with
+    /// leading spaces. <c>custom3_window.xml</c> literally contains
+    /// <c>&lt;Data&gt;         %&lt;/Data&gt;</c> — those nine spaces push the
+    /// per-cent sign to the right end of its 50 px box, behind the number in
+    /// front of it. Trimmed, the sign slides left and it reads "% 87" instead
+    /// of "87 %".</para>
     ///
-    /// <para><b>Abweichung vom Original.</b> Dort trimmt <c>tx</c>
-    /// ausnahmslos (Zeile 488), die HTML-Fassung zeigt also denselben
-    /// Fehler. Da Ziel §1 „pixelgenau wie im Spiel" lautet und das Spiel
-    /// die Leerzeichen beachtet, wird hier bewusst abgewichen.</para>
+    /// <para><b>Deviation from the original.</b> There <c>tx</c> trims without
+    /// exception (line 488), so the HTML version shows the same fault. Since
+    /// goal §1 is "pixel-exact as in the game" and the game honours the
+    /// spaces, this deliberately deviates.</para>
     ///
-    /// <para><b>Warum nicht einfach nie trimmen.</b> Steht der Wert in der
-    /// XML eingerückt auf eigener Zeile, gehören Zeilenumbruch und
-    /// Einrückung zur Formatierung der Datei, nicht zum Text. Deshalb:
-    /// mehrzeilige Werte werden getrimmt, einzeilige bleiben unangetastet.</para>
+    /// <para><b>Why not simply never trim.</b> When the value sits indented on
+    /// a line of its own in the XML, the line break and indentation belong to
+    /// the formatting of the file, not to the text. Hence: multi-line values
+    /// are trimmed, single-line ones are left alone.</para>
     /// </summary>
     public static string TxDisplay(XElement? node, string tag)
     {
@@ -59,7 +59,7 @@ public static class Xml
         return "";
     }
 
-    /// <summary>Erstes direktes Kindelement mit passendem Namen (case-insensitiv).</summary>
+    /// <summary>First direct child element with a matching name (case-insensitive).</summary>
     public static XElement? Sub(XElement? node, string tag)
     {
         if (node is null) return null;
@@ -70,10 +70,9 @@ public static class Xml
     }
 
     /// <summary>
-    /// Kennung eines Fensters oder einer Vorlage. Liest &lt;Name&gt;
-    /// ODER die Kurzform &lt;n&gt; — manche Pakete nutzen Letztere
-    /// (siehe §3.2). &lt;WindowId&gt; ist NICHT die Kennung: sie ist
-    /// nicht eindeutig.
+    /// Id of a window or a template. Reads &lt;Name&gt; OR the short form
+    /// &lt;n&gt; — some packages use the latter (see §3.2). &lt;WindowId&gt; is
+    /// NOT the id: it is not unique.
     /// </summary>
     public static string NameOf(XElement? node, string def = "")
     {

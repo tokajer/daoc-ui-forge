@@ -3,50 +3,50 @@ using System.Xml.Linq;
 namespace DaocUiWerkstatt.Core.Model;
 
 /// <summary>
-/// Ein geladenes DAoC-Oberflächenpaket. Entspricht dem globalen
-/// Zustand der HTML-Fassung (windows[], templates{}, textures{},
-/// fonts{}); siehe docs/ARCHITEKTUR.md §2.
+/// A loaded DAoC user-interface package. Equivalent to the global state of the
+/// HTML version (windows[], templates{}, textures{}, fonts{}); see
+/// docs/ARCHITEKTUR.md §2.
 ///
-/// Grundsatz aus dem Original: Alle Änderungen gehen direkt auf den
-/// XML-Baum (<see cref="WindowDef.Doc"/>). Speichern serialisiert nur
-/// den Baum — es wird nichts nachgeführt.
+/// A principle taken from the original: every change goes straight onto the
+/// XML tree (<see cref="WindowDef.Doc"/>). Saving only serialises the tree —
+/// nothing is tracked alongside it.
 /// </summary>
 public sealed class Package
 {
-    /// <summary>Ein Eintrag je &lt;WindowTemplate&gt;.</summary>
+    /// <summary>One entry per &lt;WindowTemplate&gt;.</summary>
     public List<WindowDef> Windows { get; } = new();
 
     /// <summary>
-    /// Vorlagen nach Typ und Name: Templates["ButtonTemplate"]["mein_knopf"].
+    /// Templates by type and name: Templates["ButtonTemplate"]["my_button"].
     /// </summary>
     public Dictionary<string, Dictionary<string, XElement>> Templates { get; } =
         new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Typunabhängiger Schnellzugriff auf Vorlagen, case-insensitiv.
-    /// Bei doppelten Namen gewinnt die zuletzt geladene (laut Doku).
+    /// Type-independent fast access to templates, case-insensitive. With
+    /// duplicate names the one loaded last wins (per the documentation).
     /// </summary>
     public Dictionary<string, XElement> ByNameLc { get; } =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Texturname → relativer Pfad aus &lt;Texture&gt;&lt;File&gt;.</summary>
+    /// <summary>Texture name → relative path from &lt;Texture&gt;&lt;File&gt;.</summary>
     public Dictionary<string, string> Textures { get; } =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Schriftname → Metadaten.</summary>
+    /// <summary>Font name → metadata.</summary>
     public Dictionary<string, FontRef> Fonts { get; } =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Alle Dateien des Pakets: normalisierter Kleinbuchstaben-Pfad →
-    /// Rohbytes. Texturen und Schriften werden hierüber aufgelöst.
+    /// Every file of the package: normalised lower-case path → raw bytes.
+    /// Textures and fonts are resolved through this.
     /// </summary>
     public Dictionary<string, byte[]> Files { get; } =
         new(StringComparer.Ordinal);
 
-    /// <summary>Vorlagen, die referenziert, aber nicht gefunden wurden (Prüfbericht).</summary>
+    /// <summary>Templates that were referenced but not found (inspection report).</summary>
     public HashSet<string> MissingTemplates { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Texturen, die referenziert, aber nicht gefunden wurden (Prüfbericht).</summary>
+    /// <summary>Textures that were referenced but not found (inspection report).</summary>
     public HashSet<string> MissingTextures { get; } = new(StringComparer.OrdinalIgnoreCase);
 }

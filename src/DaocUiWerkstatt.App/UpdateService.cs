@@ -4,46 +4,46 @@ using Velopack.Sources;
 namespace DaocUiWerkstatt.App;
 
 /// <summary>
-/// Kapselt die Velopack-Updateprüfung. Die Feed-Quelle ist bewusst
-/// an einer Stelle konfiguriert. Standard: GitHub Releases.
+/// Wraps the Velopack update check. The feed source is deliberately
+/// configured in exactly one place. Default: GitHub releases.
 ///
-/// Vor der Auslieferung <see cref="RepoUrl"/> auf das echte Repository
-/// setzen. Solange die URL leer ist, tut die Prüfung nichts — praktisch
-/// für lokale Entwicklung.
+/// Set <see cref="RepoUrl"/> to the real repository before shipping. While
+/// the URL is empty the check does nothing, which is what local development
+/// wants.
 /// </summary>
 public static class UpdateService
 {
-    // TODO: auf das tatsächliche GitHub-Repository setzen, z. B.
-    // "https://github.com/DEIN_NUTZER/daoc-ui-werkstatt".
+    // TODO: point this at the actual GitHub repository, e.g.
+    // "https://github.com/YOUR_USER/daoc-ui-forge".
     private const string RepoUrl = "";
 
     public static async Task CheckForUpdatesAsync()
     {
         if (string.IsNullOrWhiteSpace(RepoUrl))
-            return; // keine Feed-Quelle konfiguriert
+            return; // no feed source configured
 
         try
         {
             var mgr = new UpdateManager(new GithubSource(RepoUrl, null, false));
 
-            // Nur wenn diese Instanz überhaupt über Velopack installiert wurde.
+            // Only if this instance was installed through Velopack at all.
             if (!mgr.IsInstalled)
                 return;
 
             var info = await mgr.CheckForUpdatesAsync();
             if (info == null)
-                return; // aktuell
+                return; // already up to date
 
             await mgr.DownloadUpdatesAsync(info);
 
-            // Anwenden beim nächsten Start. Für sofortiges Neustarten
-            // stattdessen ApplyUpdatesAndRestart(info) verwenden — dann
-            // aber vorher ungespeicherte Änderungen abfragen.
+            // Apply on next start. For an immediate restart use
+            // ApplyUpdatesAndRestart(info) instead — but then ask about
+            // unsaved changes first.
             mgr.WaitExitThenApplyUpdates(info);
         }
         catch
         {
-            // Updatefehler dürfen den Programmstart nie verhindern.
+            // A failed update must never keep the program from starting.
         }
     }
 }

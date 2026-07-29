@@ -7,29 +7,28 @@ using DaocUiWerkstatt.Core.Model;
 namespace DaocUiWerkstatt.Core.Ingest;
 
 /// <summary>
-/// Liest ein DAoC-Oberflächenpaket aus einem Ordner oder einer
-/// ZIP-Datei ein. Portiert aus <c>ingest</c> der HTML-Fassung, samt
-/// aller Format-Regeln aus docs/ARCHITEKTUR.md §3.1/§3.2.
+/// Reads a DAoC user-interface package out of a folder or a ZIP file. Ported
+/// from <c>ingest</c> of the HTML original, including every format rule from
+/// docs/ARCHITEKTUR.md §3.1/§3.2.
 ///
-/// Wesentliche Regeln, die erhalten bleiben müssen:
-/// - Nur XML-Dateien im WURZELordner des Pakets werden ausgewertet.
-///   Unterordner (NF, OF, Options) sind Varianten und bleiben außen vor.
-///   Die Wurzeltiefe = geringste Pfadtiefe aller XML-Dateien.
-/// - Vorlagen: generisch alles, was auf "Template" endet (außer
-///   WindowTemplate). Eine feste Typliste würde welche übersehen.
-/// - Bei doppelten Namen gewinnt die ZULETZT geladene (ByNameLc wird
-///   überschrieben).
-/// - Fenster-Kennung ist &lt;Name&gt;/&lt;n&gt;, NICHT &lt;WindowId&gt;.
+/// The essential rules, which have to be preserved:
+/// - Only XML files in the package's ROOT folder are evaluated. Subfolders
+///   (NF, OF, Options) are variants and stay out of it. The root depth is the
+///   smallest path depth among all XML files.
+/// - Templates: generically everything ending in "Template" (except
+///   WindowTemplate). A fixed list of types would miss some.
+/// - With duplicate names the one loaded LAST wins (ByNameLc is overwritten).
+/// - The window id is &lt;Name&gt;/&lt;n&gt;, NOT &lt;WindowId&gt;.
 /// </summary>
 public static class PackageLoader
 {
     static PackageLoader()
     {
-        // Für die ISO-8859-1-Rückfallebene beim Dekodieren kaputter Umlaute.
+        // For the ISO-8859-1 fallback when decoding broken umlauts.
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    /// <summary>Lädt aus einem entpackten Ordner (rekursiv).</summary>
+    /// <summary>Loads from an unpacked folder (recursively).</summary>
     public static Package LoadFromDirectory(string dir)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -41,21 +40,21 @@ public static class PackageLoader
         return Load(files);
     }
 
-    /// <summary>Lädt aus einer ZIP-Datei.</summary>
+    /// <summary>Loads from a ZIP file.</summary>
     public static Package LoadFromZip(string zipPath)
     {
         using var fs = File.OpenRead(zipPath);
         return LoadFromZip(fs);
     }
 
-    /// <summary>Lädt aus einem ZIP-Stream (z. B. Upload).</summary>
+    /// <summary>Loads from a ZIP stream (an upload, say).</summary>
     public static Package LoadFromZip(Stream zipStream)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         using var zip = new ZipArchive(zipStream, ZipArchiveMode.Read);
         foreach (var entry in zip.Entries)
         {
-            if (entry.FullName.EndsWith("/")) continue; // Ordner
+            if (entry.FullName.EndsWith("/")) continue; // folder
             using var es = entry.Open();
             using var ms = new MemoryStream();
             es.CopyTo(ms);
@@ -64,7 +63,7 @@ public static class PackageLoader
         return Load(files);
     }
 
-    /// <summary>Kern: baut aus rohen Dateien das Paketmodell.</summary>
+    /// <summary>The core: builds the package model out of raw files.</summary>
     public static Package Load(Dictionary<string, byte[]> rawFiles)
     {
         var pkg = new Package();
@@ -76,7 +75,7 @@ public static class PackageLoader
 
         if (xmlFiles.Count == 0) return pkg;
 
-        // Wurzeltiefe = geringste Pfadtiefe. Nur diese Dateien sind aktiv.
+        // Root depth = smallest path depth. Only those files are active.
         int rootDepth = xmlFiles.Min(k => k.Split('/').Length);
         var activeXml = xmlFiles.Where(k => k.Split('/').Length == rootDepth).ToList();
 
@@ -90,7 +89,7 @@ public static class PackageLoader
             }
             catch
             {
-                continue; // Parserfehler → Datei überspringen (wie im Original)
+                continue; // parse error → skip the file (as the original does)
             }
             if (doc.Root == null) continue;
 
@@ -102,7 +101,7 @@ public static class PackageLoader
 
         pkg.Windows.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
 
-        // TTF-Zeilenhöhen ermitteln (siehe TtfMetrics).
+        // Work out the TTF line heights (see TtfMetrics).
         ResolveFontMetrics(pkg);
 
         return pkg;
@@ -116,7 +115,7 @@ public static class PackageLoader
             string name = Xml.NameOf(tex);
             string file = Xml.Tx(tex, "File");
             if (name.Length > 0 && file.Length > 0)
-                pkg.Textures[name] = file; // case-insensitiv über Comparer
+                pkg.Textures[name] = file; // case-insensitive through the comparer
         }
     }
 
@@ -151,7 +150,7 @@ public static class PackageLoader
                 pkg.Templates[tag] = byType;
             }
             byType[nm] = t;
-            pkg.ByNameLc[nm] = t; // letzte gewinnt
+            pkg.ByNameLc[nm] = t; // last one wins
         }
     }
 
@@ -189,8 +188,8 @@ public static class PackageLoader
     }
 
     /// <summary>
-    /// Findet eine Vorlage über bevorzugte Typen, dann case-insensitiv.
-    /// Portiert aus <c>findTpl</c>.
+    /// Finds a template through the preferred types, then case-insensitively.
+    /// Ported from <c>findTpl</c>.
     /// </summary>
     public static XElement? FindTemplate(Package pkg, string? name, params string[] preferredTags)
     {
@@ -203,12 +202,12 @@ public static class PackageLoader
 
     private static string DecodeXmlText(byte[] bytes)
     {
-        // UTF-8 zuerst; bei Ersatzzeichen (kaputte Umlaute) auf Latin-1.
+        // UTF-8 first; on replacement characters (broken umlauts) try Latin-1.
         string text = Encoding.UTF8.GetString(bytes);
         if (text.Contains('\uFFFD'))
         {
             try { text = Encoding.GetEncoding("iso-8859-1").GetString(bytes); }
-            catch { /* Rückfall behalten */ }
+            catch { /* keep the fallback */ }
         }
         return text;
     }
