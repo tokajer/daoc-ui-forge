@@ -57,7 +57,9 @@ Portierte Entsprechungen im aktuellen Repo:
 | globale Schalter, DOM-Knoten        | `Core/Render/RenderContext.cs`, `RenderOptions.cs` | fertig |
 | CSS-Behelfe (Streifen, Rahmen)      | `Core/Render/Placeholders.cs`                   | fertig |
 | `renderEl` (Kern, Typverzweigung)   | `Core/Render/ElementRenderer{,.Images,.Text,.Controls}.cs` | fertig, getestet |
-| `renderWindow`                      | `Core/Render/WindowRenderer.cs`                 | **offen — als Nächstes** |
+| `renderWindow`                      | `Core/Render/WindowRenderer.cs`                 | fertig, getestet |
+| `check.js` (Rauchtest am Paket)     | `tools/DaocUiWerkstatt.Rauchtest`, `EchtesPaketTests.cs` | fertig |
+| Vorschau-Control, Reiterleiste      | `App/` — **offen, als Nächstes**                | **offen** |
 | Eigenschaften/Baum/Listen/Speichern | `App/` (Avalonia-ViewModels)                    | **offen** |
 | `ClientLoadAction` (Spielordner)    | neu in Desktop möglich                          | **offen** |
 | `CreateFontAction` (TTF erzeugen)   | neu in Desktop möglich                          | **offen** |
@@ -174,6 +176,22 @@ Checkliste.
   Werte bleiben unangetastet, mehrzeilige werden getrimmt (dort ist der
   Umbruch nur XML-Einrückung). `Xml.Tx` trimmt weiter — Zahlen, Namen und
   Ja/Nein-Felder brauchen das.
+- **Eine CSS-Klasse im Original heißt nicht, dass es dazu eine Regel gibt.**
+  Die Eckknöpfe des Fensterrahmens (`MoveButton`, `CloseButton`, die
+  Resize-Knöpfe) erzeugen `<div class="wbtn wclose">` und Verwandte — im
+  ganzen Stilblock steht zu `.wbtn`, `.wmove`, `.wclose`, `.wsize` **keine
+  einzige Regel**. Die Knöpfe sind dort also ohne Größe und ohne Farbe,
+  sichtbar wird nichts. Wer sie „nachbaut", erfindet Pixel: das Format nennt
+  nur `ResizeButtonOffsetX/Y`, keine Größe. Deshalb gibt der
+  `WindowRenderer` die Angaben als `WindowChrome` weiter und malt nichts.
+  Vor dem Portieren einer CSS-getragenen Darstellung immer erst prüfen, ob
+  es die Regel überhaupt gibt.
+- **`el.style.width` ist im Original oft leer — und leer zählt als 0.** Die
+  Überstandsmessung in `renderWindow` liest die Stilwerte zurück; ohne
+  `<Width>` ist da nichts, `parseFloat('')||0` ergibt 0. Im Browser ragte
+  der Inhalt dann unbemerkt aus dem Rahmen (nichts schneidet ihn ab), in ein
+  Bild passt er aber nicht mehr hinein. Beim Portieren einer Messung, die
+  Stilwerte zurückliest, immer fragen, ob dort überhaupt je ein Wert stand.
 - **Der Kasten eines Elements ist nicht immer so groß wie `<Width>`.**
   `renderEl` setzt `el.style.width` nur bei `if(w)`. Ohne `<Width>` war der
   Kasten inhaltsbreit (CSS shrink-to-fit) — dort schneidet `overflow:hidden`
@@ -211,9 +229,11 @@ Noch offen:
    Formatierung beim späteren Speichern erhalten bleibt. Für saubere Diffs
    ggf. nur geänderte Knoten textuell ersetzen statt den ganzen Baum neu zu
    serialisieren (siehe `docs/ARCHITEKTUR.md` §4).
-5. **Die Render-Schicht hat keinen einzigen Test.** Die Geometrieregeln aus
-   §4 gehören als Regressionsnetz festgenagelt, bevor der Editor darauf
-   aufsetzt.
+5. ~~**Die Render-Schicht hat keinen einzigen Test.**~~ — `ElementRenderer`
+   und `WindowRenderer` haben zusammen 46 Fälle, die Geometrieregeln aus §4
+   sind festgenagelt. Offen bleiben eigene Tests für `NineSlice`
+   (`drawHResize`/`drawVResize`) und `TextureCache`; die laufen bislang nur
+   indirekt über die Pixeltests mit.
 
 ### Lokale Prüfmittel (beide **gitignoriert**, nicht im Repo)
 
@@ -228,27 +248,44 @@ Noch offen:
   `daoced/data/` (Adapter-, Ereignis-, Pufferlisten, `uimain.xml`) und
   `daoced/help/`.
 
-Stand des Rauchtests am 2026-07-29: 3331 Elemente, 0 Ausnahmen, 0
-unbekannte Elementtypen.
+Der Rauchtest ist ein Werkzeug im Repo:
+
+```bash
+dotnet run --project tools/DaocUiWerkstatt.Rauchtest -- ui-files/custom /tmp/vorschau
+```
+
+Ohne Zielordner wird nur gezählt, mit Fensternamen als weiteren Argumenten
+nur diese als PNG geschrieben. Rückgabewert 1, sobald etwas geworfen hat.
+Dieselbe Prüfung läuft als `EchtesPaketTests.cs` im normalen Testlauf mit
+(Pfad aus `DAOC_PKG`, Rückfall `ui-files/custom`, ohne Paket still
+übersprungen) — dort aber nur mit paketunabhängigen Zusagen, keine festen
+Zählwerte.
+
+Stand am 2026-07-29 nach dem `WindowRenderer`: **107 Fenster, 3114
+Elemente, 0 Ausnahmen, 0 unbekannte Elementtypen**, 2 fehlende Vorlagen
+(beides echte Paketfehler). Die Zahl der Elemente ist niedriger als die
+3331 Elementknoten des Pakets, weil 217 davon zu nicht aktiven Reitern
+gehören — richtig so.
 
 ## 7. Nächste Schritte (empfohlene Reihenfolge)
 
-1. **`WindowRenderer.cs`** — `renderWindow`, Original Zeile 1991–2186. Das
-   letzte fehlende Stück der Zeichenschicht. Dabei beachten:
-   - `GrowW`/`GrowH` im `RenderContext` setzen, gemessen **nur an
-     sichtbaren** Elementen (§4 — versteckte Reiter würden das Fenster
-     dehnen). `RenderedElement.Visible` liefert das.
-   - `TitleHeight` ist eine Ziehzone, **nicht malen** (§4).
-   - Synchron zeichnen (§5), nicht `async`.
-   - `RenderMath.JsRound` verwenden, wo das Original `Math.round` benutzt.
-2. **Vorschau-Control** in der App: `SKBitmap` aus dem WindowRenderer
-   anzeigen; Klick auf Elemente → Auswahl.
-3. **Eigenschaften-Editor**: Baumansicht + Feldbearbeitung, Änderungen auf
+Die Zeichenschicht ist seit 2026-07-29 vollständig. Ab hier wird die App
+gebaut; `Core` bleibt dabei UI-frei (§3).
+
+1. **Vorschau-Control** in der App: das Bild aus `RenderedWindow` anzeigen,
+   Klick über `RenderedElement.Bounds` auf ein Element abbilden. Dabei
+   `RenderedWindow.Origin` beachten — 48 der 107 Fenster des Testpakets sind
+   größer als deklariert (der Kompass: 14 × 14 deklariert, 66 × 66
+   gezeichnet), Mauskoordinaten sind also keine Fensterkoordinaten.
+   Reiterleiste aus `Tabs`/`ActiveTab` (im Original `drawTabBar`); ein
+   Reiterwechsel setzt `RenderOptions.ActiveTab` und zeichnet neu.
+2. **Eigenschaften-Editor**: Baumansicht + Feldbearbeitung, Änderungen auf
    den XML-Baum.
-4. **Speichern/Export**: einzelne XML oder ZIP.
-5. **Prüfbericht**: fehlende Vorlagen/Texturen (`MissingTemplates`,
-   `MissingTextures` sind im Modell schon vorgesehen).
-6. **Neue Funktionen**: `ClientLoadAction` (aus Spielordner laden),
+3. **Speichern/Export**: einzelne XML oder ZIP.
+4. **Prüfbericht**: `RenderedWindow.Failures`, `MissingTemplateCount`,
+   `Clipped` sowie `Package.MissingTemplates`/`MissingTextures`. Dabei `none`
+   und nicht deklarierte Namen herausfiltern — originalgetreu, aber Rauschen.
+5. **Neue Funktionen**: `ClientLoadAction` (aus Spielordner laden),
    `CreateFontAction` (TTF erzeugen).
 
 Nach jeder Render-Änderung die portierten Prüfungen laufen lassen (siehe

@@ -30,12 +30,15 @@ Das Original hatte drei Node-Skripte. Ihre Idee überträgt sich so:
   Compiler die Syntax-/ID-Prüfung. Das „alle Funktionen noch vorhanden"
   wird durch Tests pro portierter Einheit abgedeckt. Beim Hinzufügen einer
   Render-Funktion einen Test ergänzen, der ihren Kernfall festnagelt.
-- **`check.js`** (Render-Abdeckung an einem echten Paket): sobald der
-  `WindowRenderer` steht, einen Integrationstest bauen, der ein echtes
-  Paket lädt und prüft, dass alle Fenster ohne Ausnahme rendern und die
-  erwartete Zahl nicht-leerer Elemente erreichen. Referenzwerte des
-  Originals mit dem Paket *TokaZerkUI*: 121 Fenster, 35 mit leeren
-  Elementen, 111 leere Elemente (alle geprüft und legitim).
+- **`check.js`** (Render-Abdeckung an einem echten Paket): **erledigt
+  2026-07-29**, zweigeteilt. `tools/DaocUiWerkstatt.Rauchtest` ist das
+  Werkzeug zum Ansehen (Zahlen und PNG je Fenster),
+  `EchtesPaketTests.cs` dasselbe im Testlauf. Der Test prüft absichtlich nur
+  paketunabhängige Zusagen — keine Ausnahme, kein unbekannter Elementtyp,
+  jede Elementlage innerhalb des Bildes, mindestens 80 % der Elementknoten
+  gezeichnet. Feste Zählwerte wären mit einem anderen Paket bedeutungslos.
+  Referenzwerte des Originals mit dem Paket *TokaZerkUI*: 121 Fenster, 35
+  mit leeren Elementen, 111 leere Elemente (alle geprüft und legitim).
 - **`audit.js`** (nicht ausgewertete XML-Felder): optionaler Test, der
   meldet, welche XML-Felder der Renderer ignoriert — nützlich, um
   Lücken zu finden.

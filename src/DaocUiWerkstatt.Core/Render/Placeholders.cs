@@ -191,4 +191,30 @@ internal static class Placeholders
         Fill(canvas, r, new SKColor(255, 160, 60, 23));
         Dashed(canvas, r, MissingTpl);
     }
+
+    /// <summary>
+    /// Ziehzone des Titelbereichs (<c>&lt;TitleWidth&gt;/&lt;TitleHeight&gt;</c>).
+    /// Das ist KEIN Spielelement — die Zone verschiebt das Fenster nur mit
+    /// der Maus (SKILL §4). Sie erscheint deshalb ausschließlich, wenn
+    /// <see cref="RenderOptions.ShowZones"/> gesetzt ist; im Original ist der
+    /// Umriss ohne <c>#canvasHost.showzones</c> vollständig durchsichtig.
+    /// </summary>
+    public static void TitleZone(SKCanvas canvas, SKRect r)
+    {
+        Fill(canvas, r, new SKColor(120, 180, 255, 13));   // rgba(120,180,255,.05)
+        Dotted(canvas, r, new SKColor(120, 180, 255, 140)); // rgba(120,180,255,.55)
+    }
+
+    /// <summary>
+    /// Hilfslinie um die deklarierte Fenstergröße. Sie erscheint nur, wenn
+    /// Elemente darüber hinausragen — dann ist sonst nicht zu erkennen, wo
+    /// das Fenster laut XML endet (<c>.declframe</c>).
+    ///
+    /// <para>Kleine Abweichung: Im Original ist das ein CSS-<c>outline</c>,
+    /// also eine Linie AUSSERHALB des Kastens. Auf einem Bild wäre die dann
+    /// bei einem Überstand nur nach rechts/unten abgeschnitten, weil links
+    /// und oben kein Rand entsteht. Darum liegt sie hier innen.</para>
+    /// </summary>
+    public static void DeclaredFrame(SKCanvas canvas, SKRect r) =>
+        Dashed(canvas, r, Brass(115));   // rgba(200,160,74,.45)
 }

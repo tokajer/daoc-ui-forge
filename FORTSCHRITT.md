@@ -12,13 +12,23 @@
 ## Momentaner Stand
 
 **Datum der letzten Aktualisierung:** 2026-07-29
-**Aktuelle Phase:** `ElementRenderer` fertig und getestet. Als Nächstes:
-`WindowRenderer` — das letzte fehlende Stück der Zeichenschicht.
-**Branch:** main (alles noch **unversioniert**, kein zweiter Commit)
+**Aktuelle Phase:** **Die Zeichenschicht ist vollständig.** `WindowRenderer`
+portiert und getestet. Als Nächstes: das **Vorschau-Control** in der App —
+`SKBitmap` anzeigen, Elemente über `RenderedElement.Bounds` auswählen.
+**Branch:** main. Zwei Commits (`523ba09 init`, `2e63bc1 renderEl portiert`);
+die Arbeit dieser Sitzung ist auf Wunsch des Nutzers **noch nicht
+committet**.
 **Baut/Tests laufen durch?** **Ja.** `dotnet build` fehlerfrei (0 Warnungen),
-`dotnet test` 46/46 bestanden, .NET 10 auf Linux. Zusätzlich gegen ein
-echtes Paket geprüft: **107 Fenster, 3331 Elemente, 0 Ausnahmen, 0
-unbekannte Elementtypen.**
+`dotnet test` 66/66 bestanden, .NET 10 auf Linux. Darin enthalten ist ein
+Integrationstest gegen das echte Paket. Rauchtest über
+`tools/DaocUiWerkstatt.Rauchtest`: **107 Fenster, 3114 Elemente,
+0 Ausnahmen, 0 unbekannte Elementtypen.**
+
+> Die 3114 sind kein Verlust gegenüber den 3331 der letzten Sitzung: das
+> Paket hat 3331 Elementknoten, 217 davon gehören zu Reitern, die nicht der
+> aktive sind. Die zählte der damalige Rauchtest mit, weil er `renderEl`
+> ohne Fensterebene aufrief. `<Visible>false</Visible>` kommt im Paket kein
+> einziges Mal vor.
 
 > **Build auf dieser Maschine:** Das System-`dotnet` unter `/usr/bin/dotnet`
 > ist verwaist (`dotnet-host` ohne SDK, `host/fxr` leer) und bricht mit
@@ -78,22 +88,33 @@ unbekannte Elementtypen.**
       SKILL §4, Zustände, Prüfbericht, und **drei Pixeltests** für die
       Kette Aufzeichnen → Verschieben → Beschneiden
 - [x] `Xml.TxDisplay` — Anzeigetexte ohne Trimmen (siehe „Entscheidungen")
+- [x] **`WindowRenderer.cs`** — `renderWindow` vollständig: Reiter,
+      Inhaltsausdehnung, Titelzone, Überstand über den Fensterrand.
+      Ergebnis ist `RenderedWindow` (Bild, Lage, Reiter, Rahmenangaben,
+      Prüfzahlen)
+- [x] Tests: `WindowRendererTests.cs`, 19 Fälle — darunter der
+      Community-Fall (versteckte Reiter dehnen das Fenster nicht) und drei
+      Pixeltests für Titelzone, Überstand und `GrowWidth`
+- [x] **`tools/DaocUiWerkstatt.Rauchtest`** — Rauchtest gegen ein echtes
+      Paket, schreibt auf Wunsch alle Fenster als PNG. Ersetzt das
+      Scratchpad-Skript der letzten Sitzung
+- [x] `EchtesPaketTests.cs` — die `check.js`-Idee als Test. Pfad aus
+      `DAOC_PKG`, Rückfall auf `ui-files/custom`; ohne Paket still übersprungen
 
 ## Offen (in empfohlener Reihenfolge)
 
-- [ ] **`WindowRenderer.cs`** — ganzes Fenster → `SKBitmap`
-      (Original Zeile 1991–2186). Muss `GrowW`/`GrowH` im `RenderContext`
-      setzen (Inhaltsausdehnung nur aus **sichtbaren** Elementen, SKILL §4),
-      die Reiterlogik nutzen und `TitleHeight` als Ziehzone **nicht** malen
-- [ ] Vorschau-Control in der App (SKBitmap anzeigen, Element-Auswahl über
+- [ ] **Vorschau-Control in der App** (SKBitmap anzeigen, Element-Auswahl über
       `RenderedElement.Bounds`) — `MainWindow.axaml` hat dafür noch einen
-      Text-Platzhalter
+      Text-Platzhalter. Dazu die Reiterleiste aus `RenderedWindow.Tabs` und
+      die Statuszeile aus `DeclaredWidth`/`ContentWidth`/`MissingTemplateCount`
+      (im Original der Text in `#dims`)
 - [ ] Eigenschaften-Editor (Baum + Feldbearbeitung → XML-Baum)
 - [ ] Speichern/Export (einzelne XML + ZIP)
 - [ ] Prüfbericht (fehlende Vorlagen/Texturen)
 - [ ] `ClientLoadAction` (aus Spielordner laden)
 - [ ] `CreateFontAction` (TTF erzeugen)
-- [ ] Integrationstest gegen echtes Paket (check.js-Idee, siehe pruefung.md)
+- [ ] Eigene Tests für `NineSlice` (`drawHResize`/`drawVResize`) und
+      `TextureCache` — bislang nur indirekt über die Pixeltests abgedeckt
 
 ---
 
@@ -110,18 +131,16 @@ unbekannte Elementtypen.**
 - `XDocument`-Serialisierung vs. saubere Diffs beim Speichern
   (ARCHITEKTUR §6). Entscheidung fällt erst beim Export-Feature.
   **Noch offen.**
-- ~~Render-Schicht ist ungetestet~~ — **erledigt für `ElementRenderer`**
-  (25 Tests). `NineSlice` und `TextureCache` sind nur indirekt über die
-  Pixeltests abgedeckt; eigene Fälle für `drawHResize`/`drawVResize` fehlen
-  noch.
+- ~~Render-Schicht ist ungetestet~~ — **erledigt für `ElementRenderer` und
+  `WindowRenderer`** (46 Fälle). `NineSlice` und `TextureCache` sind nur
+  indirekt über die Pixeltests abgedeckt; eigene Fälle für
+  `drawHResize`/`drawVResize` fehlen noch (steht in „Offen").
 - ~~Kein Rauchtest gegen ein echtes Paket~~ — **erledigt 2026-07-29.**
   Ein echtes Paket liegt in `ui-files/` (gitignoriert): `ui-files/custom`
-  ist das UI-Paket, `ui-files/atlantis` der Spielordner. Ergebnis: 107
-  Fenster, 1086 Vorlagen in 25 Typen, 3331 Elemente, **0 Ausnahmen, 0
-  unbekannte Typen**. Acht Fenster als PNG geprüft (u. a. `custom3_window`,
-  `merchant`, `chat`, `stats_group`) — plausibel.
-  Der Rauchtest lag im Scratchpad und ist **nicht** im Repo. Beim nächsten
-  Mal neu bauen oder als richtiges Werkzeug anlegen (`tools/`).
+  ist das UI-Paket, `ui-files/atlantis` der Spielordner.
+- ~~Der Rauchtest lag im Scratchpad und ist nicht im Repo~~ — **erledigt:**
+  jetzt `tools/DaocUiWerkstatt.Rauchtest` (in der Solution) plus
+  `EchtesPaketTests.cs` im Testlauf.
 - **`ui-files/atlantis` wird noch nicht mitgeladen.** `emoticons` verweist
   auf `atlantis/emoticons.tga` und gilt darum als nicht ladbar — korrekt
   laut SKILL §4, aber der Ordner liegt jetzt vor. Das ist genau der Fall
@@ -134,6 +153,15 @@ unbekannte Elementtypen.**
   `<Width>` die gemessene Textbreite (`ContentW`). Für mehrzeilige oder
   nachträglich geänderte Texte könnte sie danebenliegen — beim Bau des
   Vorschau-Controls prüfen, ob die Auswahl sich richtig anfühlt.
+- **48 der 107 Fenster ragen über ihre deklarierte Größe hinaus**, das Bild
+  ist dort größer als `<Width>`/`<Height>`. Das Vorschau-Control muss darum
+  mit `RenderedWindow.Origin` rechnen (Fensterpunkt (0,0) im Bild) und darf
+  Mauskoordinaten nicht direkt als Fensterkoordinaten nehmen. Beim Kompass
+  ist der Unterschied groß: 14 × 14 deklariert, 66 × 66 gezeichnet.
+- **Der Prüfbericht kann `RenderedWindow` direkt auswerten**:
+  `Failures` (Ausnahmen je Element), `MissingTemplateCount`, `Clipped`.
+  Beim echten Paket sind das genau die zwei schon bekannten Fälle
+  (`nonefloating_healthbar_13`, `group_member_graphic`).
 - Kleine Abweichung in den Referenzdaten: `Reference/a.json` hat 366
   Skalar-/146 Text-Adapter, `daoced/data/adapters/` zählt ~424/~157
   Zeilen. Vermutlich Leer- und Kommentarzeilen, evtl. auch echte Lücken.
@@ -193,6 +221,39 @@ unbekannte Elementtypen.**
 - **`RenderContext.Tabs` und `.ActiveTab` sind öffentlich**, weil die App
   daraus die Reiterleiste über der Vorschau baut (im Original `drawTabBar`).
   `GrowW`/`GrowH` bleiben `internal` — die setzt nur der `WindowRenderer`.
+- **Das Fenster wird ebenfalls aufgezeichnet und dann verschoben.** Derselbe
+  Griff wie eine Ebene tiefer, aus demselben Grund: Elemente dürfen auf
+  negativen Positionen liegen (Kompass in einem 14 × 14-Fenster), das
+  Original schiebt dafür die Zeichenfläche im DOM nachträglich zurecht, ein
+  `SKBitmap` braucht seine Größe aber vorher. `RenderedWindow.Origin` sagt,
+  wo der Fensterpunkt (0,0) im Bild liegt; die Lage der Elemente ist schon
+  umgerechnet.
+- **Der Überstand wird an den tatsächlichen Elementkästen gemessen**, nicht
+  an den deklarierten Größen wie im Original. Dort liest die Messung
+  `el.style.width`, was ohne `<Width>` leer ist und als 0 zählt — im Browser
+  ragte der Inhalt dann einfach unbemerkt aus dem Rahmen heraus. Ein Bild
+  kann das nicht: was außerhalb liegt, ist weg. Darum zählt hier
+  `RenderedElement.Bounds` (mit der gemessenen Inhaltsbreite). Bewusste
+  Abweichung, im Kopfkommentar von `WindowRenderer.cs` begründet.
+- **Eckknöpfe werden gemeldet, aber nicht gemalt** (`WindowChrome`). Das
+  Original legt dafür `<div class="wbtn wclose">` & Co. an — zu denen es
+  keine einzige CSS-Regel gibt, sie sind also ohne Größe und ohne Farbe.
+  Das Format nennt nur den Versatz (`ResizeButtonOffsetX/Y`), keine Größe.
+  Eine zu erfinden hieße, Pixel zu malen, die es nicht gibt; die Angaben
+  gehen darum als Daten an die App.
+- **Was ins Bild gehört und was nicht.** Im Bild: Fensterpixel, die
+  Titelzone (nur bei `ShowZones`, im Original sonst durchsichtig) und die
+  Hilfslinie um die deklarierte Größe bei Überstand. **Nicht** im Bild: der
+  gestrichelte Auswahlrahmen (`.dw.sel`) und der schwache Umriss um die
+  Zeichenfläche (`.dw .surface::before`) — beides Zubehör der Vorschau und
+  Sache des Controls, sonst steckt es im Bildexport mit drin.
+- **`WindowRenderer.MaxSurface` = 8192** als Notbremse. Eine vertippte
+  fünfstellige `<Position>` würde sonst Hunderte Megabyte belegen. Greift
+  sie, sagt `RenderedWindow.Clipped` das — beim echten Paket nie.
+- **Ausnahmen einzelner Elemente werden gesammelt, nicht verschluckt.** Das
+  Original hat `catch(e){ el=null; }`; ein kaputtes Element darf das Fenster
+  nicht mitnehmen. Sichtbar bleibt der Fehlschlag hier trotzdem, über
+  `RenderedWindow.Failures` — sonst sucht man ihn im Prüfbericht vergebens.
 - **Original-DAoCEd (Java) liegt lokal in `daoced/`** als Vergleichs­referenz,
   ist aber **gitignoriert** (856 MB, fremdes Urheberrecht). Interessant sind
   daraus `daoced/data/` (Adapter-, Ereignis-, Pufferlisten, `uimain.xml`)
@@ -201,6 +262,49 @@ unbekannte Elementtypen.**
 ---
 
 ## Sitzungs-Logbuch (neueste zuerst)
+
+### 2026-07-29 (3) — `WindowRenderer`: die Zeichenschicht ist vollständig
+
+`renderWindow` (Original 1991–2186) portiert. Der Ablauf des Originals ist
+zwingend: Reiter einsammeln → Inhalt messen → Elemente zeichnen → Überstand
+ausgleichen. Die Messung muss vor dem Zeichnen stehen, weil `GrowWidth`
+über `RenderContext.GrowW` darauf zugreift.
+
+Ergebnis ist `RenderedWindow`: Bild, `Origin`, Inhaltsausdehnung, Reiter,
+`WindowChrome`, `Failures`, `MissingTemplateCount`. Damit hat die App alles,
+was das Original in Statuszeilen und Reiterleiste zeigte — und der spätere
+Prüfbericht seine Quelle.
+
+Fünf Dinge in „Entscheidungen" festgehalten: die **Aufzeichnung auch auf
+Fensterebene** (negative Positionen), die Messung des Überstands an den
+**tatsächlichen** Elementkästen statt an den deklarierten (ein Bild schneidet
+ab, wo das DOM nur überlief), die **Eckknöpfe als Daten** (im Original
+CSS-los und damit unsichtbar), die Grenze zwischen Bild und Vorschau-Zubehör
+und die Notbremse `MaxSurface`.
+
+19 neue Tests (`WindowRendererTests.cs`): Titelzone wird nicht gemalt,
+Reiterfilter in beide Richtungen, der **Community-Fall** (versteckte Reiter
+dürfen das Fenster nicht dehnen — 605 statt 690), dehnbare Elemente zählen
+nur mit ihrem Startpunkt, Überstand nach links/oben und rechts/unten.
+Gegengeprüft: Reiterfilter, Lageverschiebung und die Übergabe der
+Inhaltsmessung je einzeln gebrochen → jedes Mal schlägt genau ein Test an.
+
+**Rauchtest jetzt als Werkzeug im Repo** (`tools/DaocUiWerkstatt.Rauchtest`),
+weil das Skript der letzten Sitzung im Scratchpad verloren ging. Gegen
+`ui-files/custom`: **107 Fenster, 3114 Elemente, 0 Ausnahmen, 0 unbekannte
+Elementtypen**, 5,7 s. Angesehen: `community` zeichnet genau 605 × 410 und
+nur den aktiven Reiter, `clock` (200 × 15) ist nicht mehr von einem
+Titelbalken zugedeckt, `compass` wächst von 14 × 14 auf 66 × 66,
+`custom3_window` zeigt die Realm-Rank-Tabelle mit „87 %".
+Dieselbe Prüfung läuft als `EchtesPaketTests.cs` im Testlauf mit — mit
+paketunabhängigen Zusagen, damit sie auch mit einem anderen Paket etwas
+bedeutet. Stand: **66/66 grün.**
+
+**Nächster Schritt:** Vorschau-Control in der App. Das Bild aus
+`RenderedWindow` anzeigen, Klick über `RenderedElement.Bounds` auf ein
+Element abbilden (dabei `Origin` beachten — 48 der 107 Fenster sind größer
+als deklariert), Reiterleiste aus `Tabs`/`ActiveTab` bauen und bei einem
+Reiterwechsel `RenderOptions.ActiveTab` setzen und neu zeichnen.
 
 ### 2026-07-29 (2) — `ElementRenderer` portiert und getestet
 

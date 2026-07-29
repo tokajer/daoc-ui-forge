@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DaocUiWerkstatt.Rauchtest</RootNamespace>
+    <AssemblyName>rauchtest</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Wie im Testprojekt: die native Skia-Bibliothek liegt nicht im
+         SkiaSharp-Hauptpaket. Ohne diese Zeile findet das Werkzeug unter
+         Linux libSkiaSharp.so nicht. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DaocUiWerkstatt.Core\DaocUiWerkstatt.Core.csproj" />
+  </ItemGroup>
+
+</Project>

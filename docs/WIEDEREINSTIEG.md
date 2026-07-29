@@ -28,7 +28,7 @@ portierte Einheit bekommt einen Test, Textblöcke nur über eindeutige
 Suchmuster ersetzen.
 
 Aktualisiere FORTSCHRITT.md am Ende unserer Sitzung (erledigte Punkte,
-neuer Logbuch-Eintrag, nächster Schritt) und committe die Änderungen.
+neuer Logbuch-Eintrag, nächster Schritt) und committe nicht die Änderungen.
 
 Sag mir zu Beginn kurz, wo wir laut FORTSCHRITT.md stehen und was der
 nächste sinnvolle Schritt ist. Dann fangen wir damit an.
