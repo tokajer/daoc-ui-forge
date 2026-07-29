@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>DaocUiWerkstatt.App</RootNamespace>
+    <AssemblyName>DaocUiWerkstatt</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WinExe unterdrückt das Konsolenfenster unter Windows; unter
+         Linux/macOS ist der Schalter wirkungslos und stört nicht. -->
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <!-- SkiaSharp-Anbindung für das Vorschau-Control (SKCanvasView). -->
+    <PackageReference Include="Avalonia.Skia" Version="11.2.3" />
+    <!-- Updates: Windows (Setup/exe) und Linux (AppImage). -->
+    <PackageReference Include="Velopack" Version="0.0.1053" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DaocUiWerkstatt.Core\DaocUiWerkstatt.Core.csproj" />
+  </ItemGroup>
+
+</Project>

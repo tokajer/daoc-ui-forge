@@ -1,0 +1,42 @@
+# .NET Build-Ausgaben
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+
+# Publish- und Velopack-Ausgaben
+publish/
+Releases/
+*.nupkg
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider
+*.DotSettings.user
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Testergebnisse
+[Tt]est[Rr]esults/
+*.trx
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# Lokale UI-Testpakete (nicht einchecken — fremdes Urheberrecht)
+/testpackages/
+*.zip
+!docs/**/*.zip

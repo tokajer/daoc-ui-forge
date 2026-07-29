@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>DaocUiWerkstatt.Core</RootNamespace>
+    <AssemblyName>DaocUiWerkstatt.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Core bleibt bewusst UI-frei: nur SkiaSharp als Zeichen- und
+         Bildbibliothek, sonst nur die Standardbibliothek. So laufen
+         die Format-Tests headless (siehe docs/ARCHITEKTUR.md, §4). -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+    <!-- ISO-8859-1 als Rückfallebene für kaputte Umlaute in alten XML. -->
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Referenzdaten aus DAoCEd (Beispielwerte, Farben, Ereignisse,
+         Chatpuffer). Als eingebettete Ressource statt als Codeblock. -->
+    <EmbeddedResource Include="Reference\a.json" />
+    <EmbeddedResource Include="Reference\colors.json" />
+    <EmbeddedResource Include="Reference\events.json" />
+    <EmbeddedResource Include="Reference\buffers.json" />
+  </ItemGroup>
+
+</Project>

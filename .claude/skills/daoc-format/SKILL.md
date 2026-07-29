@@ -1,0 +1,214 @@
+---
+name: daoc-format
+description: >
+  Wissensspeicher für die Weiterentwicklung der DAoC UI Werkstatt
+  (Desktop-Portierung nach C#/.NET, Avalonia, SkiaSharp). Enthält Ziel,
+  Quelle, Architekturentscheidungen und die mühsam erarbeiteten
+  Eigenheiten des DAoC-UI-Formats. IMMER konsultieren, bevor an Ingest,
+  Rendering, Dekodern oder Geometrie gearbeitet wird — diese Regeln sind
+  nicht offensichtlich und schon einmal teuer wiederentdeckt worden.
+---
+
+# DAoC UI Werkstatt — Entwickler-Skill
+
+## 1. Ziel
+
+Eine plattformübergreifende Desktop-Anwendung (Windows + Linux), die
+DAoC-Oberflächenpakete lädt, die Fenster **pixelgenau wie im Spiel**
+zeichnet und das Bearbeiten von Fenstern, Elementen, Vorlagen, Farben und
+Texturen erlaubt. Ergebnis wird als geänderte XML-Dateien oder als ZIP
+ausgegeben.
+
+Vorbild ist DAoCEd von Brad Townsend. Vorgänger dieses Projekts ist eine
+vollständige Ein-Datei-HTML-App (`daoc-ui-editor.html`, ~3500 Zeilen), die
+offline im Browser lief. Diese Desktop-Fassung übernimmt deren gesamte
+Formatlogik und hebt zwei Grenzen auf, die nur der Browser hatte.
+
+## 2. Quelle
+
+Die HTML-Fassung ist die **maßgebliche Referenz** für jedes Verhalten.
+Wenn beim Portieren etwas unklar ist, gilt: erst im Original nachsehen,
+dann übertragen — nicht aus dem Gedächtnis rekonstruieren.
+
+- Original: `daoc-ui-editor.html` (im ursprünglichen Repo `daoc-ui-werkstatt.zip`)
+- Architektur-/Formatnotizen des Originals: dort `docs/ARCHITEKTUR.md`
+- Prüfskripte des Originals: `tools/features.js`, `check.js`, `audit.js`
+- DAoC-Doku: <https://www.darkageofcamelot.com/xml-user-interface/>
+
+Portierte Entsprechungen im aktuellen Repo:
+
+| Original (JS)                       | Portiert (C#)                                   | Status |
+|-------------------------------------|-------------------------------------------------|--------|
+| `decodeTGA`                         | `Core/Formats/TgaDecoder.cs`                    | fertig, getestet |
+| `decodeDDS`                         | `Core/Formats/DdsDecoder.cs`                    | fertig, getestet |
+| `ttfLineHeight`                     | `Core/Formats/TtfMetrics.cs`                    | fertig, getestet |
+| `putImageData` + Spiegeln           | `Core/Formats/BitmapBuilder.cs`                 | fertig |
+| `ingest`, `findTpl`                 | `Core/Ingest/PackageLoader.cs`                  | fertig, getestet |
+| `normPath`, `findFile`              | `Core/Ingest/FileResolver.cs`                   | fertig |
+| `tx`, `sub`, `nameOf`               | `Core/Model/Xml.cs`                             | fertig |
+| `windows[]`, `templates{}`, `fonts{}` | `Core/Model/Package.cs`, `WindowDef.cs`       | fertig |
+| `A`, `COLORS`, `EVENTS`, `BUFFERS`  | `Core/Reference/*.json` + `ReferenceData.cs`    | fertig |
+| `slice`, `loadTex`                  | `Core/Render/` (Texture-Cache + Slice)          | **offen** |
+| `drawHResize/VResize/FullResize/Area`| `Core/Render/`                                 | **offen** |
+| `renderEl` (Kern, Typverzweigung)   | `Core/Render/ElementRenderer.cs`                | **offen** |
+| `renderWindow`                      | `Core/Render/WindowRenderer.cs`                 | **offen** |
+| Eigenschaften/Baum/Listen/Speichern | `App/` (Avalonia-ViewModels)                    | **offen** |
+| `ClientLoadAction` (Spielordner)    | neu in Desktop möglich                          | **offen** |
+| `CreateFontAction` (TTF erzeugen)   | neu in Desktop möglich                          | **offen** |
+
+## 3. Technische Entscheidungen (und warum)
+
+- **C# / .NET, Avalonia, SkiaSharp.** Ein einziges Rendering-Backend
+  (Skia) zeichnet auf Windows und Linux identisch. Das ist bei einem
+  pixelgenauen UI-Nachbau der entscheidende Punkt. Tauri/WebView wurde
+  verworfen, weil Windows (WebView2) und Linux (WebKitGTK) sich genau in
+  der Darstellung unterscheiden.
+- **Core ohne UI-Referenz.** `DaocUiWerkstatt.Core` referenziert nur
+  SkiaSharp, niemals Avalonia. So laufen Format-Tests headless. Das ist
+  die Regressionsprüfung, die im Original einen stillen Funktionsverlust
+  aufdeckte (siehe `features.js`). Diese Trennung nicht aufweichen.
+- **Zielframework zentral** in `Directory.Build.props`. Umstieg auf .NET 10
+  = eine Zeile.
+- **Referenzdaten als eingebettete JSON**, nicht als Codeblock. Die
+  DAoCEd-Tabellen sind groß und reine Daten.
+- **Standardbibliothek statt Fremdpaketen**, wo möglich:
+  `System.IO.Compression` (ZIP), `System.Xml.Linq` (XML).
+- **Updates über Velopack.** Windows = Setup/exe, Linux = AppImage.
+  `VelopackApp.Build().Run()` MUSS vor jeder Avalonia-Initialisierung in
+  `Program.Main` laufen. Feed-Quelle (GitHub Releases) in
+  `App/UpdateService.cs`, `RepoUrl`.
+
+## 4. DAoC-Format — die harten Regeln
+
+Diese Punkte sind mühsam erarbeitet. Beim Weiterbauen unbedingt erhalten.
+Details und Herkunft in `docs/ARCHITEKTUR.md` §3; hier die Kurzfassung als
+Checkliste.
+
+### Laden
+- **uimain.xml im Paket ist nicht maßgeblich** — der Patch überschreibt
+  sie. Nicht als Include-Wurzel verwenden.
+- **Nur XML im Wurzelordner laden** (geringste Pfadtiefe). Unterordner
+  (`NF`, `OF`, `Options`) sind Varianten → überspringen. Ein früherer
+  Include-Ketten-Ansatz versteckte 54 von 107 Fenstern.
+- Vorlagen **generisch** einsammeln: alles, was auf `Template` endet
+  (außer `WindowTemplate`). Feste Typliste übersieht welche (~40 Typen).
+
+### Namen
+- Fenster-Kennung ist `<Name>` bzw. Kurzform `<n>`, **nicht** `<WindowId>`
+  (nicht eindeutig — vier Fenster teilen sich eine in `context_window.xml`).
+- Bei doppelten Vorlagennamen gewinnt die **zuletzt geladene**.
+- Groß-/Kleinschreibung irrelevant → `ByNameLc`.
+
+### Geometrie (kommt beim Rendering-Port dran)
+- `OffsetRight`/`OffsetBottom` sind **Verankerungen**, keine gespiegelten
+  Positionen. `OffsetBottom` misst immer vom unteren Rand. `OffsetRight`
+  **nur** ohne `TopLeft` anwenden, sonst kippen Knopfreihen.
+- `TitleHeight` ist eine **Ziehzone**, kein sichtbarer Balken. Nicht malen.
+- `GrowWidth`/`GrowHeight`: Element füllt Fenster. Bei Inhaltsberechnung
+  zählt nur der **Startpunkt**, sonst schaukelt sich die Größe hoch.
+- Inhaltsausdehnung nur aus **sichtbaren** Elementen (versteckte Reiter
+  würden das Fenster dehnen).
+- `<Height>` bei Labels ist ein **Beschneidungsrahmen**, keine
+  Layoutgröße. Überlappungen sind normal.
+
+### Schrift
+- `<TTFFont><Height>` ist die **Zeilenhöhe in Pixeln**, nicht die
+  Schriftgröße. Schriftgröße = `Height / Zeilenhöhe_em`, wobei
+  `Zeilenhöhe_em = (ascender − descender + lineGap) / unitsPerEm`
+  (aus `TtfMetrics.LineHeightEm`). Ohne Umrechnung ~25 % zu groß.
+
+### Texturen
+- TGA/DDS werden selbst dekodiert (fertig). Neun-Felder-Hintergründe
+  (`FullResizeImage`) werden **gekachelt, nicht gedehnt**.
+- Texturen mit Verweis auf den Atlantis-Spielordner
+  (`atlantis/emoticons.tga`, `atlantis/smallarrows.dds`) sind **korrekt**,
+  nur ohne Spielordner nicht ladbar → Element schraffiert markieren, im
+  Prüfbericht getrennt ausweisen. (In der Desktop-Fassung via
+  `ClientLoadAction` später doch ladbar.)
+
+### Zustände und Adapter
+- Statuseffekt-Vorlagen (`*_mez`, `*_diz`, `*_psn`, `*_ns`): Effekt N auf
+  Sprite-Stufe N, Stufe 0 leer. Zwei Familien mit 16-px- bzw. 10-px-Zeilen.
+- Mehrstufige `StatusIcon`: `Stufe = round(Wert/Max × (Stufen−1))`.
+- `<ColorAdapter>group_colorN` überschreibt festes `<Color>`.
+- Laufzeitfelder (`StateAdapterName`, `OnHeaderClickEvent`, `BufferName`)
+  ohne Spiel wirkungslos, aber im Editor bearbeitbar.
+
+## 5. Fallen aus dem Original (nicht wiederholen)
+
+- **Textblöcke nie über Zeichenpositionen ersetzen**, immer über
+  eindeutige Suchmuster. Im Original wurde so `colorRow` samt Aufrufen
+  überschrieben, ohne dass Syntax- oder ID-Prüfung anschlug.
+- Im Original war `renderWindow` `async` und wurde ohne `await`
+  aufgerufen; ein `renderSeq`-Zähler brach überholte Läufe ab. **In der
+  C#-Fassung Texturen vorab laden und synchron zeichnen** — dann entfällt
+  diese Nebenläufigkeitsfalle. Falls doch async gerendert wird, den
+  Abbruchmechanismus nachbauen.
+
+## 6. Zu prüfen beim ersten echten Build
+
+Diese Umgebung hatte kein .NET SDK; der Code wurde gegen das Original
+geschrieben, aber nicht kompiliert. Beim ersten `dotnet build`/`dotnet test`
+gezielt ansehen:
+
+1. **SkiaSharp `GetPixel` bei `SKAlphaType.Unpremul`.** Die Dekoder-Tests
+   erwarten unmultiplizierte (straight) Alphawerte zurück. Falls Skia hier
+   premultipliziert zurückgibt, die Testerwartung oder den `SKImageInfo`
+   in `BitmapBuilder` anpassen — nicht die Dekoderarithmetik.
+2. **`unsafe`-Block** in `BitmapBuilder`: `AllowUnsafeBlocks` ist in Core
+   und Tests gesetzt. Falls unerwünscht, auf `SKBitmap.SetPixels(byte[])`
+   oder `InstallPixels` umstellen.
+3. **Paketversionen** in den `.csproj` sind bewusste, plausible Stände.
+   Beim Restore ggf. auf die aktuell verfügbaren anheben (besonders
+   Velopack und Avalonia 11.x).
+4. **`XDocument.Parse` mit `PreserveWhitespace`**: prüft, ob die
+   Formatierung beim späteren Speichern erhalten bleibt. Für saubere Diffs
+   ggf. nur geänderte Knoten textuell ersetzen statt den ganzen Baum neu zu
+   serialisieren (siehe `docs/ARCHITEKTUR.md` §4).
+
+## 7. Nächste Schritte (empfohlene Reihenfolge)
+
+1. **Render-Schicht** (`Core/Render/`): zuerst `Slicer` (Sprite-Ausschnitt
+   aus dekodierter Textur, mit Cache), dann `drawArea`/`drawHResize`/
+   `drawVResize`/`drawFullResize`, dann `ElementRenderer` (Typverzweigung
+   aus `renderEl`), zuletzt `WindowRenderer`. Ziel: auf `SKCanvas`
+   zeichnen, Ergebnis als `SKBitmap` oder direkt in ein Avalonia-Control.
+2. **Vorschau-Control** in der App: `SKBitmap` aus dem WindowRenderer
+   anzeigen; Klick auf Elemente → Auswahl.
+3. **Eigenschaften-Editor**: Baumansicht + Feldbearbeitung, Änderungen auf
+   den XML-Baum.
+4. **Speichern/Export**: einzelne XML oder ZIP.
+5. **Prüfbericht**: fehlende Vorlagen/Texturen (`MissingTemplates`,
+   `MissingTextures` sind im Modell schon vorgesehen).
+6. **Neue Funktionen**: `ClientLoadAction` (aus Spielordner laden),
+   `CreateFontAction` (TTF erzeugen).
+
+Nach jeder Render-Änderung die portierten Prüfungen laufen lassen (siehe
+`.claude/skills/daoc-format/pruefung.md`).
+
+## 8. Sitzungskontinuität (WICHTIG)
+
+Damit nach einem verlorenen Chat oder einer abgebrochenen Coding-Session
+nahtlos weitergearbeitet werden kann, wird der Stand fortlaufend in
+`FORTSCHRITT.md` (im Repo-Wurzelverzeichnis) festgehalten.
+
+**Zu Beginn jeder Sitzung:**
+1. `FORTSCHRITT.md` lesen — zeigt den momentanen Stand, das nächste
+   To-do und offene Prüfpunkte.
+2. Diesen Skill lesen (Format-Regeln, Entscheidungen).
+3. Bei Unklarheit die Original-HTML in `reference-original/` heranziehen.
+
+**Während der Sitzung:**
+- Getroffene Entscheidungen sofort im Abschnitt „Entscheidungen" von
+  `FORTSCHRITT.md` notieren, nicht erst am Ende.
+
+**Am Ende jeder Sitzung `FORTSCHRITT.md` aktualisieren:**
+- „Datum der letzten Aktualisierung" und „Aktuelle Phase" setzen.
+- Erledigte Punkte in „Fertig" abhaken, neue offene Punkte ergänzen.
+- Neuen Logbuch-Eintrag oben anfügen: Was gemacht, was als Nächstes.
+- Offene Fragen/Prüfpunkte aktuell halten.
+- Änderungen committen (aussagekräftige Nachricht auf Deutsch).
+
+So genügt beim Wiedereinstieg das Repo allein — der Gesprächsverlauf wird
+nicht gebraucht. Der passende Wiedereinstiegs-Prompt steht in
+`docs/WIEDEREINSTIEG.md`.
