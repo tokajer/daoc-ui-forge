@@ -11,8 +11,8 @@
 
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="2.88.8" />
-    <!-- ISO-8859-1 als Rückfallebene für kaputte Umlaute in alten XML. -->
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+    <!-- ISO-8859-1 (Rückfallebene für kaputte Umlaute in alten XML) kommt
+         ab .NET 10 aus dem Framework; ein eigenes Paket ist nicht nötig. -->
   </ItemGroup>
 
   <ItemGroup>

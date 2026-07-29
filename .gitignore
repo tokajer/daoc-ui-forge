@@ -8,6 +8,12 @@ x86/
 [Aa][Rr][Mm]/
 [Aa][Rr][Mm]64/
 
+# Original-DAoCEd (Java) als lokale Vergleichsreferenz. 856 MB, fremdes
+# Urheberrecht — nie einchecken. Nützlich sind daraus nur daoced/data/
+# (Adapter-, Ereignis-, Pufferlisten, uimain.xml) und daoced/help/.
+daoced/
+ui-files/
+
 # Publish- und Velopack-Ausgaben
 publish/
 Releases/

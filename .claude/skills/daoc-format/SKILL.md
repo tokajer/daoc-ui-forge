@@ -48,10 +48,16 @@ Portierte Entsprechungen im aktuellen Repo:
 | `tx`, `sub`, `nameOf`               | `Core/Model/Xml.cs`                             | fertig |
 | `windows[]`, `templates{}`, `fonts{}` | `Core/Model/Package.cs`, `WindowDef.cs`       | fertig |
 | `A`, `COLORS`, `EVENTS`, `BUFFERS`  | `Core/Reference/*.json` + `ReferenceData.cs`    | fertig |
-| `slice`, `loadTex`                  | `Core/Render/` (Texture-Cache + Slice)          | **offen** |
-| `drawHResize/VResize/FullResize/Area`| `Core/Render/`                                 | **offen** |
-| `renderEl` (Kern, Typverzweigung)   | `Core/Render/ElementRenderer.cs`                | **offen** |
-| `renderWindow`                      | `Core/Render/WindowRenderer.cs`                 | **offen** |
+| `slice`, `loadTex`                  | `Core/Render/TextureCache.cs`                   | fertig, indirekt getestet |
+| `drawHResize/VResize/FullResize/Area`| `Core/Render/NineSlice.cs`                     | fertig, indirekt getestet |
+| `num`, `pt`, `rgba`, `Math.round`   | `Core/Render/RenderMath.cs`                     | fertig, getestet |
+| `fontInfo`, `fontPx`, `fontLine`    | `Core/Render/FontProvider.cs`                   | fertig, getestet |
+| Label-Zeichnen (CSS-Zeilenkasten)   | `Core/Render/TextDrawer.cs`                     | fertig, indirekt getestet |
+| `adapterOf`, `dummyFor`             | `Core/Render/SampleData.cs`                     | fertig, getestet |
+| globale Schalter, DOM-Knoten        | `Core/Render/RenderContext.cs`, `RenderOptions.cs` | fertig |
+| CSS-Behelfe (Streifen, Rahmen)      | `Core/Render/Placeholders.cs`                   | fertig |
+| `renderEl` (Kern, Typverzweigung)   | `Core/Render/ElementRenderer{,.Images,.Text,.Controls}.cs` | fertig, getestet |
+| `renderWindow`                      | `Core/Render/WindowRenderer.cs`                 | **offen — als Nächstes** |
 | Eigenschaften/Baum/Listen/Speichern | `App/` (Avalonia-ViewModels)                    | **offen** |
 | `ClientLoadAction` (Spielordner)    | neu in Desktop möglich                          | **offen** |
 | `CreateFontAction` (TTF erzeugen)   | neu in Desktop möglich                          | **offen** |
@@ -144,35 +150,97 @@ Checkliste.
   C#-Fassung Texturen vorab laden und synchron zeichnen** — dann entfällt
   diese Nebenläufigkeitsfalle. Falls doch async gerendert wird, den
   Abbruchmechanismus nachbauen.
+- **`Math.Round` ist nicht `Math.round`.** C# rundet bankerskonform
+  (0,5 → 0), JavaScript immer aufwärts (0,5 → 1), und im Negativen weichen
+  beide zusätzlich ab (−1,5 → −2 gegen −1). Wo das Original rundet, gehört
+  `RenderMath.JsRound` hin — sonst sitzen zentrierte Elemente und
+  Sprite-Stufen einen Pixel daneben. 2026-07-29 beim `ElementRenderer`
+  eingeführt und mit Test abgesichert.
+- **`childElementCount` im Original heißt nicht „es wurde etwas
+  gezeichnet".** `drawHResize`/`drawVResize`/`drawFullResize`/`drawArea`
+  geben immer einen Host-`<div>` zurück, den der Aufrufer meist
+  bedingungslos anhängt. Die Zahl ist deshalb bei einfachen Bild- und
+  Knopfelementen nie 0, und die daran hängende Markierung „Textur nicht im
+  Paket" greift ausgerechnet dort nicht, wo sie gedacht war. Nur die
+  Zweige, in denen der Autor zusätzlich `if(...childElementCount)`
+  geschrieben hat, markieren überhaupt. Wer daraus portiert: erst prüfen,
+  was die Bedingung tatsächlich bedeutet.
+- **`tx` trimmt — und zerstört damit Ausrichtung.** DAoC-Pakete richten
+  Text über führende Leerzeichen aus: `<Data>         %</Data>` in
+  `custom3_window.xml` schiebt das Prozentzeichen hinter den Zahlenwert
+  davor. Weil `tx` im Original ausnahmslos trimmt, zeigt die HTML-Fassung
+  „% 87" statt „87 %". In der C#-Fassung lesen Anzeigetexte
+  (`<Data>`/`<Label>`/`<Text>`) darum über **`Xml.TxDisplay`**: einzeilige
+  Werte bleiben unangetastet, mehrzeilige werden getrimmt (dort ist der
+  Umbruch nur XML-Einrückung). `Xml.Tx` trimmt weiter — Zahlen, Namen und
+  Ja/Nein-Felder brauchen das.
+- **Der Kasten eines Elements ist nicht immer so groß wie `<Width>`.**
+  `renderEl` setzt `el.style.width` nur bei `if(w)`. Ohne `<Width>` war der
+  Kasten inhaltsbreit (CSS shrink-to-fit) — dort schneidet `overflow:hidden`
+  also nichts ab, und waagerechte Ausrichtung bleibt wirkungslos. Wer auf
+  0 beschneidet, lässt Textfelder verschwinden. Für die Ausrichtung gilt
+  trotzdem weiter `w = 0` (das Original schreibt bewusst `w||0`).
 
-## 6. Zu prüfen beim ersten echten Build
+## 6. Bauen und Testen
 
-Diese Umgebung hatte kein .NET SDK; der Code wurde gegen das Original
-geschrieben, aber nicht kompiliert. Beim ersten `dotnet build`/`dotnet test`
-gezielt ansehen:
+Der erste echte Build lief am 2026-07-29: **fehlerfrei, 19/19 Tests grün**
+auf .NET 10 unter Linux.
 
-1. **SkiaSharp `GetPixel` bei `SKAlphaType.Unpremul`.** Die Dekoder-Tests
-   erwarten unmultiplizierte (straight) Alphawerte zurück. Falls Skia hier
-   premultipliziert zurückgibt, die Testerwartung oder den `SKImageInfo`
-   in `BitmapBuilder` anpassen — nicht die Dekoderarithmetik.
-2. **`unsafe`-Block** in `BitmapBuilder`: `AllowUnsafeBlocks` ist in Core
-   und Tests gesetzt. Falls unerwünscht, auf `SKBitmap.SetPixels(byte[])`
-   oder `InstallPixels` umstellen.
-3. **Paketversionen** in den `.csproj` sind bewusste, plausible Stände.
-   Beim Restore ggf. auf die aktuell verfügbaren anheben (besonders
-   Velopack und Avalonia 11.x).
+Auf der Entwicklungsmaschine ist das System-`dotnet` unter `/usr/bin/dotnet`
+verwaist (`dotnet-host` ohne SDK). Vor jedem Aufruf:
+
+```bash
+export DOTNET_ROOT=$HOME/.dotnet
+export PATH=$HOME/.dotnet:$PATH
+```
+
+Damit erledigte Prüfpunkte (nicht neu aufrollen):
+
+1. ~~**SkiaSharp `GetPixel` bei `SKAlphaType.Unpremul`**~~ — liefert
+   straight Alpha wie erwartet. Die Dekoderarithmetik bleibt unverändert.
+2. ~~**`unsafe`-Block** in `BitmapBuilder`~~ — baut fehlerfrei,
+   `AllowUnsafeBlocks` bleibt gesetzt.
+3. ~~**Paketversionen**~~ — .NET 10, Avalonia 11.3.18, SkiaSharp 2.88.8.
+   `System.Text.Encoding.CodePages` wurde entfernt (ab .NET 10 im
+   Framework). Tests brauchen `SkiaSharp.NativeAssets.Linux`, sonst fehlt
+   `libSkiaSharp.so` und der headless Testlauf scheitert.
+
+Noch offen:
+
 4. **`XDocument.Parse` mit `PreserveWhitespace`**: prüft, ob die
    Formatierung beim späteren Speichern erhalten bleibt. Für saubere Diffs
    ggf. nur geänderte Knoten textuell ersetzen statt den ganzen Baum neu zu
    serialisieren (siehe `docs/ARCHITEKTUR.md` §4).
+5. **Die Render-Schicht hat keinen einzigen Test.** Die Geometrieregeln aus
+   §4 gehören als Regressionsnetz festgenagelt, bevor der Editor darauf
+   aufsetzt.
+
+### Lokale Prüfmittel (beide **gitignoriert**, nicht im Repo)
+
+- **`ui-files/`** — ein echtes UI-Paket. `ui-files/custom` ist das Paket
+  (107 Fenster, 1086 Vorlagen, 10 439 Dateien), `ui-files/atlantis` der
+  Spielordner. **Immer hiergegen rauchtesten**, bevor eine Änderung an der
+  Zeichenschicht als fertig gilt: synthetische Test-XML findet keine
+  falschen Annahmen über echte Vorlagenstrukturen. Als Paketwurzel
+  `ui-files/custom` laden, nicht `ui-files/` — sonst greift die
+  Wurzeltiefen-Regel (§4) falsch und mischt Varianten.
+- **`daoced/`** — Original-DAoCEd (Java), 856 MB. Brauchbar sind
+  `daoced/data/` (Adapter-, Ereignis-, Pufferlisten, `uimain.xml`) und
+  `daoced/help/`.
+
+Stand des Rauchtests am 2026-07-29: 3331 Elemente, 0 Ausnahmen, 0
+unbekannte Elementtypen.
 
 ## 7. Nächste Schritte (empfohlene Reihenfolge)
 
-1. **Render-Schicht** (`Core/Render/`): zuerst `Slicer` (Sprite-Ausschnitt
-   aus dekodierter Textur, mit Cache), dann `drawArea`/`drawHResize`/
-   `drawVResize`/`drawFullResize`, dann `ElementRenderer` (Typverzweigung
-   aus `renderEl`), zuletzt `WindowRenderer`. Ziel: auf `SKCanvas`
-   zeichnen, Ergebnis als `SKBitmap` oder direkt in ein Avalonia-Control.
+1. **`WindowRenderer.cs`** — `renderWindow`, Original Zeile 1991–2186. Das
+   letzte fehlende Stück der Zeichenschicht. Dabei beachten:
+   - `GrowW`/`GrowH` im `RenderContext` setzen, gemessen **nur an
+     sichtbaren** Elementen (§4 — versteckte Reiter würden das Fenster
+     dehnen). `RenderedElement.Visible` liefert das.
+   - `TitleHeight` ist eine Ziehzone, **nicht malen** (§4).
+   - Synchron zeichnen (§5), nicht `async`.
+   - `RenderMath.JsRound` verwenden, wo das Original `Math.round` benutzt.
 2. **Vorschau-Control** in der App: `SKBitmap` aus dem WindowRenderer
    anzeigen; Klick auf Elemente → Auswahl.
 3. **Eigenschaften-Editor**: Baumansicht + Feldbearbeitung, Änderungen auf

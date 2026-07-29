@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-    <!-- Zielframework zentral. Bei Umstieg auf .NET 10 nur hier ändern. -->
-    <TargetFramework>net8.0</TargetFramework>
+    <!-- Zielframework zentral. Umstieg = nur diese eine Zeile. -->
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -1,0 +1,252 @@
+using DaocUiWerkstatt.Core.Model;
+using SkiaSharp;
+using static DaocUiWerkstatt.Core.Render.RenderMath;
+
+namespace DaocUiWerkstatt.Core.Render;
+
+/// <summary>
+/// Bild- und Symbolelemente. Portiert aus <c>renderEl</c>,
+/// Zweige <c>FullResizeImageDef</c> … <c>DockableIconDef</c>.
+/// </summary>
+public static partial class ElementRenderer
+{
+    /// <summary>Vollflächiger Hintergrund aus neun Feldern (Original 1309).</summary>
+    private static void FullResizeImage(SKCanvas c, ElState s)
+    {
+        var tpl = s.Tpl("FullResizeImageTemplate");
+        if (s.W == 0) s.W = s.WinW;
+        if (s.H == 0) s.H = s.WinH;
+        s.Drew |= NineSlice.DrawFullResize(c, s.Tex, tpl, s.W, s.H);
+    }
+
+    /// <summary>
+    /// Waagerecht dehnbares Bild, auch als Knopf (Original 1315).
+    /// </summary>
+    private static void HorizontalResize(SKCanvas c, ElState s)
+    {
+        var tpl = s.Tpl("HorizontalResizeImageTemplate",
+            "HorizontalResizeButtonTemplate", "ButtonTemplate");
+
+        // Schriftname aus der URSPRÜNGLICHEN Vorlage lesen — sie wird gleich
+        // ersetzt, und die Ersatzvorlage trägt keine Schrift (Original 1321).
+        string fontFromTpl = Xml.NameOf(Xml.Sub(tpl, "Font"));
+
+        // HorizontalResizeButtonTemplate zeichnet nicht selbst, sondern
+        // verweist über <Normal> auf ein HorizontalResizeImageTemplate.
+        if (tpl is not null && tpl.Name.LocalName == "HorizontalResizeButtonTemplate")
+        {
+            double h0 = Num(Xml.Tx(tpl, "Height"));
+            string inner = First(tpl, "Normal", "NormalHighlit", "Pressed");
+            var res = s.Find(inner, "HorizontalResizeImageTemplate");
+            if (res is not null) tpl = res;
+            if (s.H == 0 && h0 != 0) s.H = h0;
+        }
+        if (s.H == 0) s.H = NumNz(Xml.Tx(tpl, "Height"), 16);
+
+        s.Drew |= NineSlice.DrawHResize(c, s.Tex, tpl, s.W != 0 ? s.W : s.WinW, s.H);
+
+        // Zusammengesetzte Knöpfe (z. B. Emoticons) tragen zusätzlich ein
+        // Symbol aus <ImageAreaTemplateName>, versetzt um <ImageOffset>.
+        string iconName = Xml.Tx(s.Def, "ImageAreaTemplateName");
+        if (iconName.Length > 0 && iconName != "none")
+        {
+            var iTpl = s.Find(iconName, "ImageAreaTemplate", "IconTemplate");
+            var isz = Pt(iTpl, "Size");
+            double iw = isz?.X ?? 16, ih = isz?.Y ?? 16;
+            var io = Pt(s.Def, "ImageOffset") ?? new SKPoint(0, 0);
+            // Ohne senkrechten Versatz sitzt das Symbol mittig (Original 1343).
+            double iy = io.Y != 0 ? io.Y : JsRound((s.H - ih) / 2);
+
+            c.Save();
+            c.ClipRect(new SKRect((float)io.X, (float)iy,
+                (float)(io.X + iw), (float)(iy + ih)));
+            c.Translate((float)io.X, (float)iy);
+            s.Drew |= NineSlice.DrawArea(c, s.Tex, iTpl, iw, ih);
+            c.Restore();
+        }
+
+        if (s.Text.Length > 0)
+        {
+            // <LabelAlignment> ist ein Block mit Flags (kein Textwert) und
+            // kommt in zwei Schreibweisen vor.
+            var la = Xml.Sub(s.Def, "LabelAlignment") ?? Xml.Sub(s.Def, "Labelalignment");
+            bool On(string k) => la is not null && Flag(la, k);
+            double ind = Num(Xml.Tx(s.Def, "LabelIndent"));
+
+            var hAlign = HAlign.Center;
+            var vAlign = VAlign.Center;
+            if (On("TopLeft")) { hAlign = HAlign.Start; vAlign = VAlign.Top; }
+            if (On("EndAligned") || On("Right")) hAlign = HAlign.End;
+            if (On("CenterHorizontally")) hAlign = HAlign.Center;
+            if (On("CenterVertically")) vAlign = VAlign.Center;
+
+            float padL = 0, padR = 0;
+            if (ind != 0)
+            {
+                if (hAlign == HAlign.End) padR = (float)ind;
+                else padL = (float)ind;
+            }
+
+            TextDrawer.Draw(c, s.Fonts,
+                s.FontName.Length > 0 ? s.FontName : fontFromTpl,
+                s.Text, s.Box,
+                ColorOf(s.Def, "Color", LabelOnButton),
+                hAlign, vAlign, padL, padR);
+        }
+    }
+
+    /// <summary>Senkrecht dehnbares Bild (Original 1372).</summary>
+    private static void VerticalResize(SKCanvas c, ElState s)
+    {
+        var tpl = s.Tpl("VerticalResizeImageTemplate");
+        if (s.W == 0) s.W = NumNz(Xml.Tx(tpl, "Width"), 16);
+        if (s.H == 0) s.H = s.WinH;
+        s.Drew |= NineSlice.DrawVResize(c, s.Tex, tpl, s.W, s.H);
+    }
+
+    /// <summary>
+    /// Einfache Bildfläche (Original 1379). <c>DynamicImageDef</c> bringt
+    /// Textur und Maße direkt mit und braucht keine Vorlage.
+    /// </summary>
+    private static void ImageArea(SKCanvas c, ElState s)
+    {
+        string ownTex = Xml.Tx(s.Def, "TextureName");
+        if (s.Tag == "DynamicImageDef" && ownTex.Length > 0)
+        {
+            var dim = Pt(s.Def, "Dimensions");
+            var tc = Pt(s.Def, "TextureCoords") ?? new SKPoint(0, 0);
+            if (s.W == 0) s.W = dim?.X ?? 0;
+            if (s.H == 0) s.H = dim?.Y ?? 0;
+            double w = s.W != 0 ? s.W : 16, h = s.H != 0 ? s.H : 16;
+            s.Drew |= s.Tex.Draw(c, ownTex, tc.X, tc.Y, (float)w, (float)h,
+                new SKRect(0, 0, (float)w, (float)h));
+            return;
+        }
+
+        var tpl = s.Tpl("ImageAreaTemplate", "IconTemplate");
+        var size = Pt(tpl, "Size");
+        if (s.W == 0 && size is not null) s.W = size.Value.X;
+        if (s.H == 0 && size is not null) s.H = size.Value.Y;
+        s.Drew |= NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H);
+    }
+
+    /// <summary>
+    /// Symbole aller Art (Original 1508). Der verwickelte Teil ist die
+    /// Wahl der Sprite-Stufe bei mehrstufigen <c>StatusIconTemplate</c>.
+    /// </summary>
+    private static void Icon(SKCanvas c, ElState s)
+    {
+        var tpl = s.Tpl("StatusIconTemplate", "IconTemplate", "ImageAreaTemplate");
+        int forceLevel = 0;
+
+        /* Zustandssimulation.
+           Wirkungssymbole (Mez, Diz, Gift, Nearsight) liegen alle in
+           derselben Textur, je Effekt eine eigene Zeile über TextureStart.
+           Welcher Effekt gezeigt wird, bestimmt im Spiel die STUFE, die der
+           Adapter (z. B. group_status0) liefert — nicht Ein-/Ausblenden.
+           Nachgemessen in status_effect_icon.tga:
+             Stufe 1 = Mez (cyan), 2 = Diz (orange),
+             Stufe 3 = Gift (grün), 4 = Nearsight (lila), 0 = leer. */
+        int effect = EffectOf(s.TplName);
+        if (effect != 0)
+        {
+            // Ohne gewählten Zustand ist nichts aktiv (wie im Spiel bei „gesund").
+            if (s.Opt.SimulatedState != effect) { s.Hidden = true; return; }
+            forceLevel = effect;   // genau die Stufe zeichnen, die das Symbol trägt
+        }
+
+        bool drewInner;
+        if (tpl is not null && tpl.Name.LocalName == "StatusIconTemplate")
+        {
+            // Sprite-Sheet: <TextureStart> ist der Ursprung, <Width>/<Height>
+            // eine Stufe. MaxLevels Stufen liegen waagerecht oder senkrecht
+            // nebeneinander.
+            string texName = Xml.Tx(tpl, "TextureName");
+            var st = Pt(tpl, "TextureStart") ?? new SKPoint(0, 0);
+            double iw = NumNz(Xml.Tx(tpl, "Width"), 16);
+            double ih = NumNz(Xml.Tx(tpl, "Height"), 16);
+            int levels = (int)Math.Max(1, Num(Xml.Tx(tpl, "MaxLevels"), 1));
+            bool horiz = Flag(tpl, "Horizontal");
+
+            int lvl = ChooseLevel(s, forceLevel, levels);
+
+            if (s.W == 0) s.W = iw;
+            if (s.H == 0) s.H = ih;
+
+            float sx = st.X + (horiz ? (float)(lvl * iw) : 0);
+            float sy = st.Y + (horiz ? 0 : (float)(lvl * ih));
+            drewInner = s.Tex.Draw(c, texName, sx, sy, (float)iw, (float)ih,
+                new SKRect(0, 0, (float)s.W, (float)s.H));
+        }
+        else
+        {
+            var size = Pt(tpl, "Size");
+            // Laut Doku: IconSize 0 = 16x16, sonst 32x32.
+            double isz = tpl is not null && Xml.Tx(tpl, "IconSize").Length > 0
+                ? (Num(Xml.Tx(tpl, "IconSize")) != 0 ? 32 : 16)
+                : 0;
+            if (s.W == 0) s.W = size?.X ?? (isz != 0 ? isz : 16);
+            if (s.H == 0) s.H = size?.Y ?? (isz != 0 ? isz : 16);
+            drewInner = NineSlice.DrawArea(c, s.Tex, tpl, s.W, s.H);
+        }
+
+        if (!drewInner)
+        {
+            // Gegenstands- und Zaubersymbole liefert die Engine erst im Spiel.
+            // Platzhalter zeigen, damit Raster und Größe beurteilbar bleiben.
+            Placeholders.ContentAtRuntime(c, s.Box);
+            s.ShowedSubstitute = true;
+        }
+        s.Drew |= drewInner;
+    }
+
+    /// <summary>
+    /// Wirkungssymbol an der Namensendung erkennen. Die Ziffer ist optional,
+    /// weil die Vorlagen in zwei Familien vorkommen (16-px- und
+    /// 10-px-Zeilen, SKILL §4).
+    /// </summary>
+    private static int EffectOf(string tplName)
+    {
+        string tn = tplName.ToLowerInvariant();
+        if (EndsWithEffect(tn, "_mez")) return 1;
+        if (EndsWithEffect(tn, "_diz")) return 2;
+        if (EndsWithEffect(tn, "_psn")) return 3;
+        if (EndsWithEffect(tn, "_ns")) return 4;
+        return 0;
+    }
+
+    /// <summary>Entspricht <c>/_mez\d?$/</c>: Endung, optional mit einer Ziffer.</summary>
+    private static bool EndsWithEffect(string s, string suffix)
+    {
+        if (s.EndsWith(suffix, StringComparison.Ordinal)) return true;
+        return s.Length > 0 && char.IsAsciiDigit(s[^1])
+            && s[..^1].EndsWith(suffix, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Welche Sprite-Stufe zeigen? (Original 1537–1559)
+    /// 1. Wirkungssymbole geben ihre Stufe fest vor.
+    /// 2. Sonst bestimmt der Adapter die Stufe: Wert/Maximum wird auf die
+    ///    verfügbaren Stufen abgebildet (group_health0 = 20/100 ergibt bei
+    ///    11 Stufen die Stufe 2). Genau so füllt die Engine mehrstufige
+    ///    Symbole wie den Gruppen-Gesundheitsrahmen.
+    /// 3. Richtungsanzeigen (Kompass) zeigen die Grundstellung.
+    /// </summary>
+    private static int ChooseLevel(ElState s, int forceLevel, int levels)
+    {
+        if (forceLevel > 0) return Math.Min(forceLevel, levels - 1);
+
+        string adName = SampleData.AdapterOf(s.Def);
+        string adl = (adName + " " + s.TplName).ToLowerInvariant();
+        bool dirLike = adl.Contains("compass") || adl.Contains("heading")
+            || adl.Contains("direction") || adl.Contains("arrow") || adl.Contains("rotat");
+
+        if (s.Opt.ShowSampleData && adName.Length > 0 && levels > 1)
+        {
+            var frac = RefFraction(s.Ctx, adName, out _);
+            if (frac is { } f) return (int)JsRound(f * (levels - 1));
+            return dirLike ? 0 : levels - 1;
+        }
+        return levels > 1 ? (dirLike ? 0 : levels - 1) : 0;
+    }
+}
