@@ -105,5 +105,14 @@ picks the work up exactly where it stopped — the state comes from
 
 ## Licence
 
-See [`LICENSE`](LICENSE) (MIT). *Dark Age of Camelot* is a trademark of its
-respective owners; this tool has no connection to them.
+Copyright (C) 2026 DAoC UI Forge contributors.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3 as published by the Free
+Software Foundation. It is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See [`LICENSE`](LICENSE) (GPL-3.0) for the
+full text.
+
+*Dark Age of Camelot* is a trademark of its respective owners; this tool has no
+connection to them.

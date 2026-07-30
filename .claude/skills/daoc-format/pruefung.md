@@ -18,9 +18,17 @@ dotnet test
 
 The suite covers: TGA/DDS decoders, TTF metrics, ingest (root filter, the `<n>`
 short form, "the last template wins", `WindowId` not used as the id), reference
-data, `ElementRenderer` (geometry rules from §4, states, report, pixel tests) and
-`WindowRenderer` (tabs, content extent, title zone, overflow). Let it grow along
-with every addition.
+data, `ElementRenderer` (geometry rules from §4, states, report, pixel tests),
+`WindowRenderer` (tabs, tab membership, content extent, title zone, overflow) and
+`Core/Editing` (which tag a value is written into, drawing order, clipboard,
+visibility, renaming and removing windows, the pick lists). Let it grow along with
+every addition.
+
+**Work in the app is not covered by this and must be driven by hand.** Two faults
+of the property editor passed every test and every build and only showed on screen:
+a `TextBox` that reports its initial value as a change, and a `ListBox` subclass
+that draws nothing without `StyleKeyOverride` (SKILL §5b). Take a screenshot of the
+running app against `ui-files/custom` and look at it.
 
 ## What is still to be rebuilt as a test
 

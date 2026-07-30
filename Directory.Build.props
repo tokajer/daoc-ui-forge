@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <!-- Zielframework zentral. Umstieg = nur diese eine Zeile. -->
+    <!-- The target framework, centrally. Moving to a new one is this line. -->
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>

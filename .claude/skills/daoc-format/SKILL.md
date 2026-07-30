@@ -60,7 +60,14 @@ The ported counterparts in the current repository:
 | `#stage`, `#canvasHost`, picking    | `App/PreviewControl.cs`                         | done |
 | `drawTabBar`, `#dims`, view switches| `App/MainWindow.axaml{,.cs}`                    | done |
 | `check.js` (smoke test on a package)| `tools/DaocUiWerkstatt.SmokeTest`, `RealPackageTests.cs` | done |
-| inspector, tree, lists, saving      | `App/` — **open, next up**                      | **open** |
+| `ensure`, `setSub`                  | `Core/Editing/XmlEdit.cs`                       | done, tested |
+| inspector toolbar (DAoCEd actions)  | `Core/Editing/ElementEditor.cs`                 | done, tested |
+| `buildWindowGroup` (rename, delete) | `Core/Editing/PackageEditor.cs`                 | done, tested |
+| `tplItems`, `adItems`, `evItems`    | `Core/Editing/ChoiceList.cs`                    | done, tested |
+| `renderInspector`, `field`, `colorRow` | `App/PropertyEditor.cs`                      | done |
+| `drawElTree`                        | `App/ElementTreeView.cs`                        | done |
+| `pickFrom`                          | `App/PickerDialog.cs`                           | done |
+| saving, export, template and texture lists | `App/` — **open, next up**               | **open** |
 | `ClientLoadAction` (game folder)    | newly possible on the desktop                   | **open** |
 | `CreateFontAction` (create a TTF)   | newly possible on the desktop                   | **open** |
 
@@ -191,16 +198,53 @@ checklist.
   browser the content then reached out of the frame unnoticed (nothing clips it),
   but it no longer fits into an image. When porting a measurement that reads style
   values back, always ask whether a value was ever there.
+- **A write target the reader does not consult is a silent no-op.** The original
+  picks where to put an adapter with
+  `tx(def,'AdapterName')!=='' ? 'AdapterName' : tx(def,'Adaptername')!=='' ? … : 'Adapter'` —
+  but its `tx` is case-insensitive, so those two branches can never come apart, and
+  the fallback `<Adapter>` is not the tag its own reader looks at first. Same shape
+  for events (`<ActionCode>`, which does not occur in real packages at all). The
+  ported `XmlEdit.AdapterKey`/`EventKey`/`TextKey` write into the tag the file
+  already uses and fall back to the name real packages use. **Whenever a value can
+  live under more than one tag, check that writing and reading agree** — the symptom
+  is a field that accepts input and changes nothing.
+- **The original's window rename does not survive a reload.** Its inspector writes
+  `<WindowId>` (line 2571); its loader takes the id from `<Name>`/`<n>` and falls
+  back to `<WindowId>` only when there is no name (line 1094). For every window that
+  has a name — nearly all of them — the file still carries the old one afterwards.
+  And `<WindowId>` is not unique. `XmlEdit.WindowIdKey` writes the tag the id came
+  from.
 - **The box of an element is not always as large as `<Width>`.** `renderEl` sets
   `el.style.width` only under `if(w)`. Without `<Width>` the box was content-wide
   (CSS shrink-to-fit) — `overflow:hidden` clips nothing there, and horizontal
   alignment has no effect. Clipping to 0 makes text fields vanish. For alignment
   `w = 0` nevertheless still applies (the original deliberately writes `w||0`).
 
+## 5b. Traps of the port itself (found the hard way)
+
+- **`.ToString()` on a number is locale-dependent.** Where the decimal separator is
+  a comma, `5.5.ToString()` gives "5,5" and `RenderMath.Num` reads it back as 5.
+  Every number written into the XML goes through the invariant culture
+  (`XmlEdit.SetSub(node, double, …)`). `InvariantGlobalization` currently hides
+  this — and has to come off for the German interface.
+- **An Avalonia `TextBox` raises `TextChanged` after the initial value.** It fires
+  once more while the template is applied, carrying the value that was already
+  there. Subscribing after setting `Text` is not enough. Acting on that event wrote
+  every field of the property editor back on its first build: windows were marked
+  dirty untouched, and `<Width>`/`<Name>` elements appeared in files that had none.
+  **A handler that writes must compare first** (`PropertyEditor.Field`).
+- **A control derived from a themed Avalonia control needs `StyleKeyOverride`.**
+  The template is looked up by the exact type, so `ElementTreeView : ListBox` found
+  no theme and drew nothing at all — an empty pane with the items present and
+  invisible. `protected override Type StyleKeyOverride => typeof(ListBox);`
+- **Drive the real app before calling app work done.** Both faults above pass every
+  unit test and every build: they only show up on screen. The two that were caught
+  this way had been invisible for a full feature.
+
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 66/66.
+.NET 10 under Linux. Current state: 149/149.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:
@@ -264,19 +308,20 @@ because 217 of them belong to tabs that are not the active one — as it should 
 
 ## 7. Next steps (recommended order)
 
-The drawing layer has been complete since 2026-07-29, the preview in the app since
-2026-07-30. From here on the app gets built; `Core` stays free of UI (§3).
+The drawing layer has been complete since 2026-07-29, the preview and the property
+editor since 2026-07-30. From here on the app gets built; `Core` stays free of
+UI (§3) — the editing rules live in `Core/Editing/` for exactly that reason.
 
-1. **Property editor**: a tree view plus field editing, with changes going onto
-   the XML tree. `RenderedElement.Def` is the node that was clicked.
-2. **Saving and export**: individual XML or a ZIP.
-3. **Inspection report**: `RenderedWindow.Failures`, `MissingTemplateCount`,
+1. **Saving and export**: individual XML or a ZIP. `WindowDef.Dirty` is set by the
+   editor and shown in the list.
+2. **Inspection report**: `RenderedWindow.Failures`, `MissingTemplateCount`,
    `Clipped` as well as `Package.MissingTemplates`/`MissingTextures`. Filter out
    `none` and undeclared names — faithful to the original, but noise.
-4. **Localisation**: English is the primary language, German a selectable second
+3. **Localisation**: English is the primary language, German a selectable second
    one. Collect user-visible strings while doing so instead of scattering them
-   further.
-5. **New functions**: `ClientLoadAction` (load from the game folder),
+   further. Note that this needs `InvariantGlobalization` off, which arms the
+   decimal-separator trap — see §5.
+4. **New functions**: `ClientLoadAction` (load from the game folder),
    `CreateFontAction` (create a TTF).
 
 After every rendering change, run the ported checks (see

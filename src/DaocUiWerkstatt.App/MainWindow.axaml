@@ -102,16 +102,22 @@
         </ScrollViewer>
       </DockPanel>
 
-      <!-- Right: what is selected. The property editor goes here next. -->
+      <!-- Right: the property editor, or the window's elements as a list.
+           Same switch as in the original (#piProp / #piTree). -->
       <DockPanel Grid.Column="2" Margin="4">
-        <TextBlock DockPanel.Dock="Top" Margin="2,2,2,6"
-                   FontSize="10.5" Foreground="#8a6d2f" Text="SELECTED ELEMENT" />
-        <ScrollViewer>
-          <SelectableTextBlock Name="ElementInfo" TextWrapping="Wrap"
-                               FontFamily="monospace" FontSize="11.5"
-                               Foreground="#c8bfa8"
-                               Text="Pick a window on the left, then click an element in the preview." />
-        </ScrollViewer>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2"
+                    Margin="0,0,0,6">
+          <ToggleButton Name="PropertiesTab" Classes="tab" Content="Properties"
+                        IsChecked="True" />
+          <ToggleButton Name="TreeTab" Classes="tab" Content="Elements" />
+          <TextBlock Name="ElementCount" Classes="hint" Margin="8,0,0,0" Text="" />
+        </StackPanel>
+
+        <!-- Both panes fill the same space; only one is visible at a time. -->
+        <Grid>
+          <app:PropertyEditor Name="Properties" />
+          <app:ElementTreeView Name="ElementTree" IsVisible="False" />
+        </Grid>
       </DockPanel>
 
     </Grid>

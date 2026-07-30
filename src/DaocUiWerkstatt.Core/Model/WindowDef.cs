@@ -8,8 +8,11 @@ namespace DaocUiWerkstatt.Core.Model;
 /// </summary>
 public sealed class WindowDef
 {
-    public required string Id { get; init; }        // unique id (<n>/<Name>)
-    public required string Name { get; init; }      // display name
+    // Id and Name are settable: renaming a window in the editor writes the
+    // tag AND has to keep the in-memory model in step, otherwise the list and
+    // the file disagree until the next reload (see XmlEdit.WindowIdKey).
+    public required string Id { get; set; }         // unique id (<n>/<Name>)
+    public required string Name { get; set; }       // display name
     public string? WindowId { get; init; }          // NOT unique, see §3.2
     public required string File { get; init; }       // source file in the package
     public required XDocument Doc { get; init; }      // the tree that gets edited

@@ -195,6 +195,8 @@ public static class WindowRenderer
             DefCount = kids.Count,
             Tabs = ctx.Tabs.ToList(),
             ActiveTab = ctx.ActiveTab,
+            TabMembers = tabMap.ToDictionary(
+                kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal),
             Chrome = ReadChrome(node),
             HasEffects = HasEffects(kids),
         };
@@ -432,6 +434,18 @@ public sealed class RenderedWindow : IDisposable
 
     /// <summary>The tab whose elements were drawn.</summary>
     public string? ActiveTab { get; init; }
+
+    /// <summary>
+    /// Which tabs an element appears on: &lt;ControlId&gt; → tab ids. Built
+    /// from the &lt;TabControl&gt; blocks, and the same table the drawing pass
+    /// decides visibility with — the original keeps it in the global
+    /// <c>tabMap</c> and its element tree reads it from there.
+    ///
+    /// <para>An element whose ControlId is absent from this belongs to no tab
+    /// and is therefore always visible.</para>
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> TabMembers { get; init; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
 
     /// <summary>Corner buttons and drag zones of the frame.</summary>
     public required WindowChrome Chrome { get; init; }

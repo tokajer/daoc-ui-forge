@@ -11,16 +11,18 @@
 ## Where things stand
 
 **Last updated:** 2026-07-30
-**Current phase:** **The drawing layer and the preview are done.** The app loads a
-package, lists its windows, draws the selected one, offers the tab row and the view
-switches, and reports the element that was clicked. Next: the **property editor**.
+**Current phase:** **The property editor works.** The app loads a package, lists its
+windows, draws the selected one, offers the tab row and the view switches, and lets
+the selected element be edited — fields, drawing order, clipboard, visibility, raw
+XML — with the preview redrawn after every change. Next: **saving and export**.
 **Language:** the project switched to **English** on 2026-07-30 — code, comments,
 documentation and the interface. German is planned as a selectable second language.
 **Branch:** main. Three commits (`523ba09 init`, `2e63bc1 renderEl portiert`,
-`87b2327 WindowRenderer.cs`). The work of 2026-07-30 — the preview control and the
-switch to English — is **not committed**; the user commits themselves.
+`87b2327 WindowRenderer.cs`). The work of 2026-07-30 — the preview control, the
+switch to English and the property editor — is **not committed**; the user commits
+themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 66/66, .NET 10 on Linux. That includes an integration test against
+`dotnet test` 149/149, .NET 10 on Linux. That includes an integration test against
 the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
 
@@ -100,6 +102,17 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
       status line of the original (`#dims`), and a read-only pane for the element
       that was clicked
 - [x] Open a package (and optionally one window) straight from the command line
+- [x] **`PropertyEditor.cs`** — `renderInspector` in full: the toolbar (clipboard,
+      drawing order, duplicate, delete, visibility, position 0), position and size
+      with nudge buttons, text/font/colour, template, ControlId, adapter, action
+      plus the run-time fields, the raw-XML box and the window group
+- [x] **`ElementTreeView.cs`** — `drawElTree`: the window's elements in drawing
+      order, with tab membership and a "not drawn" mark. Reaches what the preview
+      cannot (hidden elements, other tabs, elements without a size)
+- [x] **`PickerDialog.cs`** — `pickFrom`: the filterable list behind the "…"
+      buttons (a thousand templates do not fit in a drop-down)
+- [x] Selection round-trips between preview, tree and editor; the dirty mark of a
+      window shows in the list
 
 ## Tools and inspection
 
@@ -108,12 +121,25 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 - [x] `RealPackageTests.cs` — the `check.js` idea as a test. Path from `DAOC_PKG`,
       falling back to `ui-files/custom`; silently skipped without a package
 
+## Editing (`Core/Editing/`, headless and tested)
+
+- [x] `XmlEdit.cs` — `ensure`/`setSub`, plus which tag a value belongs in
+      (`TextKey`, `AdapterKey`, `EventKey`, `WindowIdKey`). Numbers are written
+      with the invariant culture
+- [x] `ElementEditor.cs` — clipboard, drawing order, nudge, visibility, delete,
+      replace from raw XML, and which elements get the text fields
+- [x] `PackageEditor.cs` — renaming and removing whole windows
+- [x] `ChoiceList.cs` — the pick lists (templates, fonts, adapters, events)
+- [x] Tests: `XmlEditTests` (21), `ElementEditorTests` (24), `PackageEditorTests`
+      (7), `ChoiceListTests` (11). Counter-checked by breaking three rules on
+      purpose — each fired
+
 ## Open (in the recommended order)
 
-- [ ] **Property editor** — a tree view plus field editing, with changes going onto
-      the XML tree. `RenderedElement.Def` is the node that was clicked; the
-      read-only pane on the right already shows the fields it should make editable
-- [ ] Saving and export (individual XML + ZIP)
+- [ ] **Saving and export** (individual XML + ZIP). `WindowDef.Dirty` is set and
+      shown in the list; `PackageEditor.DeleteWindow` already marks the siblings
+      of a shared file. Open question: `XDocument` serialisation versus clean
+      diffs (see below)
 - [ ] Inspection report (missing templates/textures)
 - [ ] Localisation: English primary, German as a selectable second language.
       Collect the user-visible strings while doing it
@@ -158,6 +184,15 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
   measured text width (`ContentW`). For multi-line or subsequently changed text it
   could be off — worth watching now that the preview control makes selection
   visible.
+- **The property editor has no undo.** Every change goes straight onto the XML
+  tree, as in the original. Delete and "apply XML" ask first; everything else is
+  final until the package is loaded again. An undo stack over `XElement` snapshots
+  is cheap to add and belongs with saving at the latest.
+- **The panel is rebuilt on structural changes, not while typing.** Rebuilding on
+  every keystroke would take the focus out of the field. The consequence is that
+  after nudging, the X/Y fields refresh, but after typing in one field the others
+  are not re-read — which is right, and worth remembering before "just refresh
+  everything" looks tempting.
 - **48 of the 107 windows reach beyond their declared size**, and the image is
   larger than `<Width>`/`<Height>` there. The preview control therefore works with
   `RenderedWindow.Origin` (where the window's point (0,0) sits in the image). With
@@ -286,12 +321,109 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
   reference, but is **gitignored** (856 MB, someone else's copyright). The
   interesting parts are `daoced/data/` (adapter, event and buffer lists,
   `uimain.xml`) and `daoced/help/`.
+- **The editing rules live in `Core/Editing/`, not in the app.** Clipboard, drawing
+  order, visibility and the pick lists are XML and data, not interface — and the
+  question "does moving forward really draw the element later" deserves a test
+  rather than a click. The app holds only the controls.
+- **A value is written into the tag the file already uses.** The original picks the
+  write target with `tx(def,'AdapterName')!=='' ? … : 'Adapter'` — but its `tx` is
+  case-insensitive, so the branches distinguishing `AdapterName` from `Adaptername`
+  can never come apart. `XmlEdit.AdapterKey`/`EventKey`/`TextKey` do what that was
+  reaching for. **And a deliberate deviation on the fallback:** the original
+  defaults adapters to `<Adapter>` and events to `<ActionCode>`, while its reading
+  side consults `<Adapter>` first — writing to a tag the reader does not look at
+  first means the edit silently does nothing. The defaults here are the names real
+  packages use (`AdapterName` 1653 against 644; `OnClickEvent` 1041, `ActionCode`
+  and `Command` not once).
+- **The window id is written back into the tag it came from** (`XmlEdit.WindowIdKey`).
+  The original always writes `<WindowId>` (line 2571) while its loader takes the id
+  from `<Name>`/`<n>` and falls back to `<WindowId>` only without one (line 1094).
+  For every window that has a name — nearly all of them — the rename therefore does
+  not survive a reload. And `<WindowId>` is not unique (SKILL §4).
+- **Numbers are written with the invariant culture.** `5.5.ToString()` gives "5,5"
+  wherever the decimal separator is a comma, and `RenderMath.Num` reads that back as
+  5 — a value altered by the machine's locale alone. The solution currently sets
+  `InvariantGlobalization`, which hides the trap; that switch has to come off for
+  the planned German interface, so the formatting must not depend on it.
+- **A field reports only real changes.** Attaching the handler after the initial
+  value is not enough: an Avalonia `TextBox` raises `TextChanged` once more while
+  its template is applied, with the value that was already there. Acting on it wrote
+  every field back on the first build — which marked windows dirty untouched and
+  created `<Width>` and `<Name>` elements in files that had none. `PropertyEditor.Field`
+  compares before it reports.
+- **`RenderedWindow.TabMembers`** carries the `ControlId → tab ids` table out of the
+  renderer, because the element tree labels its rows from it. The original keeps the
+  same table in the global `tabMap` and its tree reads it from there — recomputing it
+  in the view would let the tree and the picture disagree.
+- **A `ListBox` subclass needs `StyleKeyOverride`.** Avalonia looks the control
+  template up by the exact type, so `ElementTreeView : ListBox` found no theme and
+  drew nothing — an empty pane with the items present and invisible.
+- **The "Text & font" group is shown a little more widely than in the original.**
+  Its fixed type list misses elements that carry a `<Label>` or `<FontName>` anyway
+  (`EditBoxDef`, `ComboBoxDef`, and `InvisibleButtonDef` in the real package), which
+  made an existing value un-editable and therefore invisible. The extra clause can
+  only add fields, never remove them.
+- **No colour dialog.** `Avalonia.Controls.ColorPicker` is not among the referenced
+  packages and is not in the local cache at the version in use. A swatch, a hex field
+  and an alpha field do the same work with what is already there — and the original's
+  `colorRow` is that plus a native `<input type=color>`.
 
 ---
 
 ## Session log (newest first)
 
-### 2026-07-30 — preview control, and the project switched to English
+### 2026-07-30 (2) — the property editor
+
+`renderInspector`, `buildWindowGroup`, `drawElTree` and `pickFrom` ported. The rules
+went into **`Core/Editing/`** and the controls into the app, because clipboard,
+drawing order and the pick lists are XML and data rather than interface:
+`XmlEdit` (the writing counterpart of `Xml`), `ElementEditor` (clipboard, order,
+nudge, visibility, delete, replace from raw XML), `PackageEditor` (rename and remove
+whole windows) and `ChoiceList` (templates, fonts, adapters, events). **63 new
+tests**, 149/149 green. Counter-checked by breaking three rules on purpose — the
+locale-independent number, the adapter fallback and the direction of "forward" —
+and each one fired.
+
+In the app: `PropertyEditor` (toolbar, position and size with nudge buttons,
+text/font/colour, template with a warning when it is not in the package, ControlId,
+adapter with its sample value, action with its description, the run-time fields, the
+raw-XML box and the window group), `ElementTreeView` (the elements in drawing order,
+with tab membership and a "not drawn" mark) and `PickerDialog` (the filterable list
+behind the "…" buttons — a thousand templates do not fit in a drop-down). The right
+column switches between the two panes as in the original, and the selection
+round-trips between preview, tree and editor.
+
+**Three faults in the original found and not repeated**, each recorded under
+"decisions": its adapter and event write keys can never distinguish the spellings
+they branch on (`tx` is case-insensitive) *and* default to a tag its own reader does
+not consult first; its window rename writes `<WindowId>` while its loader reads
+`<Name>` and therefore does not survive a reload; and its fixed "has text" type list
+misses elements that carry a `<Label>` anyway.
+
+**Two faults of my own, found by driving the real app** (screenshots against
+`ui-files/custom`). An Avalonia `TextBox` raises `TextChanged` once more while its
+template is applied, with the value that was already there — the first build of the
+panel therefore wrote every field back, marked windows dirty untouched and created
+`<Width>` and `<Name>` elements in files that had none; `Field` now compares before
+it reports. And `ElementTreeView : ListBox` drew nothing at all, because Avalonia
+looks the control template up by the exact type — `StyleKeyOverride` fixes it.
+
+Verified in the running app: the tree of `community` shows all 69 elements with
+their tab (News/Guild/…) and marks the 56 that are not drawn; picking a row selects
+the element in the preview and fills the editor; "Hide" removes the element from the
+picture (13 → 12 drawn), flips the button to "Show" and puts the dirty dot on the
+window in the list; the nudge buttons move the element and refresh X/Y.
+
+`RenderedWindow` gained **`TabMembers`** (`ControlId` → tab ids) so the tree labels
+its rows from the very table the drawing decides visibility with. Smoke test
+unchanged: 107 windows, 3114 elements, 0 exceptions.
+
+**Next step:** saving and export. `WindowDef.Dirty` is set and shown,
+`PackageEditor.DeleteWindow` already marks the siblings of a shared file. The open
+question from ARCHITEKTUR §6 — re-serialise the whole `XDocument`, or replace only
+the changed nodes textually for clean diffs — falls due with it.
+
+### 2026-07-30 (1) — preview control, and the project switched to English
 
 **Preview.** `PreviewControl` plus a rebuilt `MainWindow`: the window image from
 `RenderedWindow` on a stage with a grid and an optional game backdrop, zoom from

@@ -1,0 +1,224 @@
+using System.Xml.Linq;
+using DaocUiWerkstatt.Core.Model;
+using DaocUiWerkstatt.Core.Render;
+
+namespace DaocUiWerkstatt.Core.Editing;
+
+/// <summary>
+/// The structural operations of the property editor: clipboard, drawing order,
+/// duplicating, deleting, visibility. Ported from the toolbar of
+/// <c>renderInspector</c> in the HTML original (lines 2329–2392), which in turn
+/// follows DAoCEd.
+///
+/// <para>All of it is plain XML surgery on <see cref="WindowDef.Doc"/> and
+/// carries no UI — which is what lets these rules be tested headless. The app
+/// only redraws afterwards.</para>
+///
+/// <para><b>Drawing order is document order.</b> An element drawn later covers
+/// the ones before it, so "forward" means "further towards the end of the
+/// parent". That is also the order <see cref="WindowRenderer"/> walks in and
+/// the order the picking searches in reverse.</para>
+/// </summary>
+public static class ElementEditor
+{
+    /// <summary>
+    /// Is this node an element definition? The original tests
+    /// <c>/Def$/.test(tagName)</c> — everything ending in "Def" counts, which
+    /// is what keeps &lt;Width&gt; and its like out of the reordering.
+    /// </summary>
+    public static bool IsElement(XElement node) =>
+        node.Name.LocalName.EndsWith("Def", StringComparison.Ordinal);
+
+    /// <summary>The element definitions among a window's children, in drawing order.</summary>
+    public static IEnumerable<XElement> ElementsOf(XElement parent) =>
+        parent.Elements().Where(IsElement);
+
+    /// <summary>
+    /// Element types that carry text and a font, and therefore get the
+    /// "Text &amp; font" group in the editor. The list is the original's
+    /// (line 2421).
+    /// </summary>
+    private static readonly HashSet<string> TextTypes = new(StringComparer.Ordinal)
+    {
+        "LabelDef", "ScalarLabelDef", "ButtonDef", "HorizontalResizeButtonDef",
+        "HorizontalResizeImageButtonDef", "CheckBoxDef", "TextAreaDef",
+    };
+
+    /// <summary>
+    /// Does this element get the text and font fields?
+    ///
+    /// <para>Widened against the original by the second condition: an element
+    /// that already carries a text or font tag gets the group whatever its
+    /// type. The original's fixed list would otherwise make an existing value
+    /// un-editable and therefore invisible — and the format is looser than
+    /// that list (<c>EditBoxDef</c> and <c>ComboBoxDef</c> take a font too).
+    /// The clause can only ever add fields, never remove them.</para>
+    /// </summary>
+    public static bool HasText(XElement def) =>
+        TextTypes.Contains(def.Name.LocalName)
+        || Xml.Sub(def, "Data") is not null
+        || Xml.Sub(def, "Label") is not null
+        || Xml.Sub(def, "Text") is not null
+        || Xml.Sub(def, "FontName") is not null;
+
+    // -----------------------------------------------------------------
+    // Clipboard
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// A detached deep copy, for the clipboard. Detached on purpose: the
+    /// original clones as well (<c>cloneNode(true)</c>) rather than holding on
+    /// to the live node, so cutting and then pasting still works.
+    /// </summary>
+    public static XElement Copy(XElement def) => new(def);
+
+    /// <summary>Copy to the clipboard and remove. Returns the copy.</summary>
+    public static XElement Cut(XElement def)
+    {
+        var clone = Copy(def);
+        def.Remove();
+        return clone;
+    }
+
+    /// <summary>
+    /// Insert a clipboard element after <paramref name="target"/>, shifted so
+    /// it does not hide under the element it came from. Returns the inserted
+    /// node — a copy, so the same clipboard entry can be pasted again.
+    /// </summary>
+    public static XElement Paste(XElement target, XElement clipboard, double offset = 8)
+    {
+        var n = new XElement(clipboard);
+        Nudge(n, offset, offset);
+        target.AddAfterSelf(n);
+        return n;
+    }
+
+    /// <summary>A copy right next to the original. Returns the new node.</summary>
+    public static XElement Duplicate(XElement def, double offset = 10)
+    {
+        var n = new XElement(def);
+        Nudge(n, offset, offset);
+        def.AddAfterSelf(n);
+        return n;
+    }
+
+    // -----------------------------------------------------------------
+    // Position
+    // -----------------------------------------------------------------
+
+    /// <summary>Move by a delta. A missing &lt;Position&gt; counts as (0,0).</summary>
+    public static void Nudge(XElement def, double dx, double dy)
+    {
+        var p = Xml.Sub(def, "Position");
+        double x = RenderMath.Num(Xml.Tx(p, "X"));
+        double y = RenderMath.Num(Xml.Tx(p, "Y"));
+        XmlEdit.SetSub(def, x + dx, "Position", "X");
+        XmlEdit.SetSub(def, y + dy, "Position", "Y");
+    }
+
+    /// <summary>Put the element back at the window's origin.</summary>
+    public static void ResetPosition(XElement def)
+    {
+        XmlEdit.SetSub(def, 0d, "Position", "X");
+        XmlEdit.SetSub(def, 0d, "Position", "Y");
+    }
+
+    // -----------------------------------------------------------------
+    // Drawing order
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// One place later, so it is drawn over its neighbour. False when it is
+    /// already last, or when the next sibling is not an element definition.
+    /// </summary>
+    public static bool MoveForward(XElement def)
+    {
+        var next = def.ElementsAfterSelf().FirstOrDefault();
+        if (next is null || !IsElement(next)) return false;
+        next.Remove();
+        def.AddBeforeSelf(next);
+        return true;
+    }
+
+    /// <summary>One place earlier, so its neighbour is drawn over it.</summary>
+    public static bool MoveBackward(XElement def)
+    {
+        var prev = def.ElementsBeforeSelf().LastOrDefault();
+        if (prev is null || !IsElement(prev)) return false;
+        def.Remove();
+        prev.AddBeforeSelf(def);
+        return true;
+    }
+
+    /// <summary>Drawn last of all — on top of everything.</summary>
+    public static bool MoveToFront(XElement def)
+    {
+        var parent = def.Parent;
+        if (parent is null) return false;
+        if (ReferenceEquals(parent.Elements().LastOrDefault(), def)) return false;
+        def.Remove();
+        parent.Add(def);
+        return true;
+    }
+
+    /// <summary>Drawn first of all — underneath everything.</summary>
+    public static bool MoveToBack(XElement def)
+    {
+        var parent = def.Parent;
+        if (parent is null) return false;
+
+        var first = ElementsOf(parent).FirstOrDefault();
+        if (first is null || ReferenceEquals(first, def)) return false;
+
+        def.Remove();
+        first.AddBeforeSelf(def);
+        return true;
+    }
+
+    // -----------------------------------------------------------------
+    // Visibility and removal
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Is the element drawn? Only the literal <c>false</c> hides it — the same
+    /// test <see cref="WindowRenderer"/> makes, so the editor and the drawing
+    /// cannot disagree.
+    /// </summary>
+    public static bool IsVisible(XElement def) => Xml.Tx(def, "Visible") != "false";
+
+    /// <summary>Flip &lt;Visible&gt; and return the new state.</summary>
+    public static bool ToggleVisible(XElement def)
+    {
+        bool now = !IsVisible(def);
+        XmlEdit.SetSub(def, now ? "true" : "false", "Visible");
+        return now;
+    }
+
+    /// <summary>Remove the element from its window.</summary>
+    public static void Delete(XElement def) => def.Remove();
+
+    // -----------------------------------------------------------------
+    // Raw XML
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Replace an element with XML typed by hand. Returns the new node.
+    /// Throws <see cref="System.Xml.XmlException"/> when the text does not
+    /// parse — the caller reports that rather than losing the old element.
+    /// </summary>
+    public static XElement ReplaceFromXml(XElement def, string xml)
+    {
+        // Parsed first, replaced second: a failure must leave the tree alone.
+        var parsed = XElement.Parse(xml, LoadOptions.PreserveWhitespace);
+        def.ReplaceWith(parsed);
+        return parsed;
+    }
+
+    /// <summary>
+    /// One element as readable XML, for the raw-XML box. The original inserts
+    /// the breaks itself (<c>replace(/&gt;&lt;/g,'&gt;\n&lt;')</c>);
+    /// <see cref="XElement.ToString()"/> indents properly, which is the same
+    /// idea done better.
+    /// </summary>
+    public static string ToXml(XElement def) => def.ToString();
+}

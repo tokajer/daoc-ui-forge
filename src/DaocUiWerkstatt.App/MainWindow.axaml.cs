@@ -1,8 +1,12 @@
 using System.Text;
 using System.Xml.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using DaocUiWerkstatt.Core.Ingest;
 using DaocUiWerkstatt.Core.Model;
@@ -12,12 +16,13 @@ namespace DaocUiWerkstatt.App;
 
 /// <summary>
 /// The single window of the application: package list on the left, preview in
-/// the middle, selection on the right. Corresponds to the three columns of the
-/// HTML original (<c>aside.left</c>, <c>.stage-wrap</c>, <c>aside.right</c>).
+/// the middle, property editor on the right. Corresponds to the three columns
+/// of the HTML original (<c>aside.left</c>, <c>.stage-wrap</c>,
+/// <c>aside.right</c>).
 ///
-/// <para>Still plain code-behind, no view models. There is one screen and no
-/// shared state worth abstracting yet; the split becomes worthwhile with the
-/// property editor, when edits have to travel back into the XML tree.</para>
+/// <para>Still plain code-behind, no view models. There is one screen, and the
+/// state worth sharing is the package and the render context — both of which
+/// are passed straight to the two controls that need them.</para>
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -39,7 +44,9 @@ public partial class MainWindow : Window
     /// </summary>
     private RenderContext? _context;
 
-    private readonly RenderOptions _options = new();
+    // Qualified: Avalonia.Media has a RenderOptions of its own, and the
+    // preview control uses that one.
+    private readonly Core.Render.RenderOptions _options = new();
 
     private WindowDef? _current;
     private RenderedWindow? _rendered;
@@ -69,6 +76,10 @@ public partial class MainWindow : Window
 
         StateBox.ItemsSource = States.Select(s => s.Label).ToList();
 
+        // The dirty mark of the original (.winitem.dirty .dot): a window with
+        // unsaved changes is worth seeing without opening it.
+        WindowList.ItemTemplate = new FuncDataTemplate<WindowDef>((w, _) => WindowRow(w), true);
+
         OpenFolderButton.Click += OnOpenFolder;
         OpenZipButton.Click += OnOpenZip;
 
@@ -87,29 +98,42 @@ public partial class MainWindow : Window
             Preview.ShowGameBackground = BackgroundCheck.IsChecked == true;
 
         // These three change the image itself, so the window is drawn again.
+        // The selection survives it — losing it on a view switch would mean
+        // finding the element again by hand.
         SampleDataCheck.IsCheckedChanged += (_, _) =>
         {
             _options.ShowSampleData = SampleDataCheck.IsChecked == true;
-            RenderCurrent();
+            RenderCurrent(Preview.Selected?.Def);
         };
         MissingCheck.IsCheckedChanged += (_, _) =>
         {
             _options.MarkMissing = MissingCheck.IsChecked == true;
-            RenderCurrent();
+            RenderCurrent(Preview.Selected?.Def);
         };
         ZonesCheck.IsCheckedChanged += (_, _) =>
         {
             _options.ShowZones = ZonesCheck.IsChecked == true;
-            RenderCurrent();
+            RenderCurrent(Preview.Selected?.Def);
         };
         StateBox.SelectionChanged += (_, _) =>
         {
             int i = Math.Max(0, StateBox.SelectedIndex);
             _options.SimulatedState = States[i].Value;
-            RenderCurrent();
+            RenderCurrent(Preview.Selected?.Def);
         };
 
-        Preview.SelectionChanged += (_, el) => ShowElement(el);
+        Preview.SelectionChanged += (_, el) => SelectElement(el?.Def, fromPreview: true);
+
+        PropertiesTab.Click += (_, _) => ShowPane(properties: true);
+        TreeTab.Click += (_, _) => ShowPane(properties: false);
+        ElementTree.ElementPicked += (_, def) =>
+        {
+            SelectElement(def, fromPreview: false);
+            ShowPane(properties: true);
+        };
+
+        Properties.Confirm = AskAsync;
+        Properties.Changed += OnEdited;
 
         // Opening from the constructor would be too early: setting
         // ListBox.SelectedIndex before the control is attached to the visual
@@ -178,7 +202,8 @@ public partial class MainWindow : Window
             _lastFilter = null;          // a new package always rebuilds the list
             WindowList.ItemsSource = null;
             Preview.Show(null);
-            ShowElement(null);
+            ElementTree.Fill(null, null);
+            Properties.Show(null, null, null);
 
             FillWindowList();
 
@@ -200,38 +225,72 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>One row of the window list: the name, its file, a dot when it is dirty.</summary>
+    private static Control WindowRow(WindowDef w)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = w.Dirty ? "•" : "",
+            Foreground = Brush.Parse("#c8a04a"),
+            Width = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = w.Id,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = System.IO.Path.GetFileName(w.File),
+            Foreground = Brush.Parse("#6d6355"),
+            FontSize = 10.5,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        return panel;
+    }
+
     /// <summary>
     /// Fill the window list, honouring the filter.
     ///
     /// <para>Two things matter here. Replacing <c>ItemsSource</c> loses the
-    /// selection, so the selected window is remembered and restored by name.
-    /// And the filter text is compared against the last one, because
+    /// selection, so the selected window is remembered and restored. And the
+    /// filter text is compared against the last one, because
     /// <c>TextChanged</c> also fires while the TextBox template is being
     /// applied — refilling then threw the initial selection away and whichever
     /// window the list happened to settle on came up instead of the one that
     /// was asked for.</para>
     /// </summary>
-    private void FillWindowList()
+    /// <param name="force">
+    /// Rebuild even when the filter has not changed. Needed after an edit: the
+    /// dirty mark and the name live in the rows.
+    /// </param>
+    private void FillWindowList(bool force = false)
     {
         if (_package is null) return;
 
         string filter = FilterBox.Text ?? "";
-        if (WindowList.ItemsSource is not null && filter == _lastFilter) return;
+        if (!force && WindowList.ItemsSource is not null && filter == _lastFilter) return;
         _lastFilter = filter;
 
-        string? keep = WindowList.SelectedItem as string ?? _current?.Id;
+        var keep = WindowList.SelectedItem as WindowDef ?? _current;
 
-        var ids = _package.Windows
-            .Select(w => w.Id)
-            .Where(id => filter.Length == 0
-                         || id.Contains(filter, StringComparison.OrdinalIgnoreCase))
+        // Filtering on the file name too, as the original does — with a
+        // hundred windows "which ones are in this file" is a real question.
+        var rows = _package.Windows
+            .Where(w => filter.Length == 0
+                        || w.Id.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                        || w.File.Contains(filter, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        WindowList.ItemsSource = ids;
+        WindowList.ItemsSource = rows;
 
         if (keep is not null)
         {
-            int back = IndexOfWindow(keep);
+            int back = rows.FindIndex(w => ReferenceEquals(w, keep));
             if (back >= 0) WindowList.SelectedIndex = back;
         }
     }
@@ -239,11 +298,11 @@ public partial class MainWindow : Window
     /// <summary>Position of a window in the list, or -1.</summary>
     private int IndexOfWindow(string id)
     {
-        if (WindowList.ItemsSource is not IEnumerable<string> ids) return -1;
+        if (WindowList.ItemsSource is not IEnumerable<WindowDef> rows) return -1;
         int i = 0;
-        foreach (string candidate in ids)
+        foreach (var w in rows)
         {
-            if (string.Equals(candidate, id, StringComparison.OrdinalIgnoreCase)) return i;
+            if (string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase)) return i;
             i++;
         }
         return -1;
@@ -255,18 +314,32 @@ public partial class MainWindow : Window
 
     private void OnWindowSelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (_package is null || WindowList.SelectedItem is not string id) return;
+        if (_package is null || WindowList.SelectedItem is not WindowDef win) return;
 
-        _current = _package.Windows.FirstOrDefault(w => w.Id == id);
+        // Refilling the list re-selects the same window. Without this the
+        // active tab would be reset on every edit that touches the list.
+        if (ReferenceEquals(win, _current)) return;
+
+        _current = win;
 
         // A new window means the stored tab no longer applies — the original
         // resets activeTab on every window switch for the same reason.
         _options.ActiveTab = null;
 
         RenderCurrent();
+        Properties.Show(_context, _current, null);
     }
 
-    private void RenderCurrent()
+    /// <summary>
+    /// Draw the current window again.
+    /// </summary>
+    /// <param name="keep">
+    /// The element to select afterwards. A drawing pass builds fresh
+    /// <see cref="RenderedElement"/> objects around the very same XML nodes, so
+    /// the selection is carried across by its <see cref="XElement"/> — which is
+    /// what the original does through <c>_def</c> on the DOM node.
+    /// </param>
+    private void RenderCurrent(XElement? keep = null)
     {
         if (_context is null || _current is null) return;
 
@@ -277,8 +350,15 @@ public partial class MainWindow : Window
         // The preview copied the pixels, so the old image can go.
         previous?.Dispose();
 
-        ShowElement(null);
+        Preview.Select(keep is null
+            ? null
+            : _rendered.Elements.FirstOrDefault(el => ReferenceEquals(el.Def, keep)));
+
         BuildTabStrip(_rendered);
+        ElementTree.Fill(_current, _rendered);
+        ElementTree.SelectNode(keep);
+        ElementCount.Text = $"{_rendered.DefCount} elements";
+
         StatePanel.IsVisible = _rendered.HasEffects;
         DimsText.Text = Describe(_current, _rendered);
     }
@@ -328,73 +408,113 @@ public partial class MainWindow : Window
             button.Click += (_, _) =>
             {
                 _options.ActiveTab = tab.Id;
-                RenderCurrent();
+                RenderCurrent(Preview.Selected?.Def);
             };
             TabStrip.Children.Add(button);
         }
     }
 
     // -----------------------------------------------------------------
-    // Selection
+    // Selection and editing
     // -----------------------------------------------------------------
 
-    /// <summary>
-    /// Report what was clicked. This is the stand-in for the inspector: the
-    /// same fields the property editor will make editable, read-only for now.
-    /// </summary>
-    private void ShowElement(RenderedElement? el)
+    private void ShowPane(bool properties)
     {
-        if (el is null)
+        PropertiesTab.IsChecked = properties;
+        TreeTab.IsChecked = !properties;
+        Properties.IsVisible = properties;
+        ElementTree.IsVisible = !properties;
+    }
+
+    /// <summary>
+    /// Put the selection on one element, wherever it came from. The preview,
+    /// the tree and the editor always show the same node — the original does
+    /// the same when a tree row is clicked.
+    /// </summary>
+    private void SelectElement(XElement? def, bool fromPreview)
+    {
+        if (!fromPreview)
         {
-            ElementInfo.Text = _rendered is null
-                ? "Pick a window on the left, then click an element in the preview."
-                : "Click an element in the preview.";
+            Preview.Select(def is null || _rendered is null
+                ? null
+                : _rendered.Elements.FirstOrDefault(el => ReferenceEquals(el.Def, def)));
+        }
+        else
+        {
+            ElementTree.SelectNode(def);
+        }
+
+        Properties.Show(_context, _current, def);
+    }
+
+    /// <summary>Something in the property editor changed.</summary>
+    private void OnEdited(object? sender, EditEventArgs e)
+    {
+        if (e.WindowDeleted)
+        {
+            _rendered?.Dispose();
+            _rendered = null;
+            _current = null;
+            Preview.Show(null);
+            ElementTree.Fill(null, null);
+            Properties.Show(_context, null, null);
+
+            FillWindowList(force: true);
+            if (WindowList.ItemCount > 0) WindowList.SelectedIndex = 0;
+            else DimsText.Text = "";
             return;
         }
 
-        var d = el.Def;
-        var sb = new StringBuilder();
-        sb.AppendLine(el.Tag);
+        RenderCurrent(e.Select);
 
-        void Line(string label, string value)
-        {
-            if (value.Length > 0) sb.AppendLine($"{label,-14}{value}");
-        }
+        // Only the structural actions rebuild the panel. Doing it on every
+        // keystroke would take the focus out of the field mid-word.
+        if (e.Structure) Properties.Show(_context, _current, e.Select);
 
-        Line("Name", Xml.NameOf(d));
-        Line("Template", Xml.Tx(d, "TemplateName"));
-        Line("Position", Describe(Xml.Sub(d, "Position")));
-        Line("Size", $"{Xml.Tx(d, "Width")} × {Xml.Tx(d, "Height")}".Trim(' ', '×'));
-        Line("Text", Xml.TxDisplay(d, "Data") + Xml.TxDisplay(d, "Label")
-                                              + Xml.TxDisplay(d, "Text"));
-        Line("Font", Xml.Tx(d, "FontName"));
-        Line("Adapter", Xml.Tx(d, "ScalarAdapter") + Xml.Tx(d, "TextAdapter"));
-        Line("ColorAdapter", Xml.Tx(d, "ColorAdapter"));
-        Line("ControlId", Xml.Tx(d, "ControlId"));
-
-        var alignment = Xml.Sub(d, "Alignment");
-        if (alignment is not null)
-        {
-            var flags = alignment.Elements()
-                .Where(a => (a.Value ?? "").Trim() == "true")
-                .Select(a => a.Name.LocalName);
-            Line("Alignment", string.Join(", ", flags));
-        }
-
-        sb.AppendLine();
-        Line("In image", $"x {el.Bounds.Left:0}, y {el.Bounds.Top:0}, " +
-                         $"{el.Bounds.Width:0} × {el.Bounds.Height:0} px");
-
-        if (el.MissingTemplate is not null)
-            Line("Missing", $"template “{el.MissingTemplate}” is not in the package");
-
-        if (el.MissingTextures.Count > 0)
-            Line("Outside", string.Join(", ", el.MissingTextures) +
-                            " — declared, but not in the package (game folder?)");
-
-        ElementInfo.Text = sb.ToString();
+        if (e.WindowList) FillWindowList(force: true);
     }
 
-    private static string Describe(XElement? point) =>
-        point is null ? "" : $"x {Xml.Tx(point, "X")}, y {Xml.Tx(point, "Y")}";
+    /// <summary>
+    /// A yes/no question, for the steps that throw work away. Avalonia brings
+    /// no message box of its own, so this is a small modal window.
+    /// </summary>
+    private async Task<bool> AskAsync(string question)
+    {
+        bool answer = false;
+
+        var yes = new Button { Content = "Yes", Margin = new Thickness(0, 0, 6, 0) };
+        var no = new Button { Content = "Cancel" };
+
+        var dialog = new Window
+        {
+            Title = "DAoC UI Forge",
+            Width = 380,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = Brush.Parse("#1b1713"),
+        };
+
+        yes.Click += (_, _) => { answer = true; dialog.Close(); };
+        no.Click += (_, _) => dialog.Close();
+
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 14,
+            Children =
+            {
+                new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap },
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Children = { yes, no },
+                },
+            },
+        };
+
+        await dialog.ShowDialog(this);
+        return answer;
+    }
 }

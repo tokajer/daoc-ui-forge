@@ -30,7 +30,7 @@ Update FORTSCHRITT.md at the end of our session (items done, a new log entry, th
 next step) and do not commit the changes.
 
 Tell me briefly at the start where we stand according to FORTSCHRITT.md and what
-the next sensible step is. Then we begin with it.
+the next sensible step is. Then we begin with it. Do no use Credits only only free token!
 ```
 
 ---

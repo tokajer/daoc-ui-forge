@@ -148,6 +148,37 @@ public class WindowRendererTests
         Assert.Equal("1", res.ActiveTab);
     }
 
+    /// <summary>
+    /// The table the element tree labels its rows from. It has to be the very
+    /// one the drawing decides visibility with, otherwise the tree claims a tab
+    /// the picture does not agree with.
+    /// </summary>
+    [Fact]
+    public void TabMembers_ReportWhichTabsAnElementBelongsTo()
+    {
+        var pkg = Pkg(TabWindow);
+        using var res = Render(pkg, "w");
+
+        Assert.Equal(new[] { "1" }, res.TabMembers["10"]);
+        Assert.Equal(new[] { "2" }, res.TabMembers["20"]);
+        // The element without a ControlId belongs to no tab and is always visible.
+        Assert.Equal(2, res.TabMembers.Count);
+    }
+
+    [Fact]
+    public void WithoutTabs_TabMembersIsEmpty()
+    {
+        var pkg = Pkg("""
+            <Interface><WindowTemplate><Name>w</Name>
+              <Width>50</Width><Height>50</Height>
+              <LabelDef><Name>a</Name><ControlId>10</ControlId><Label>a</Label></LabelDef>
+            </WindowTemplate></Interface>
+            """);
+        using var res = Render(pkg, "w");
+
+        Assert.Empty(res.TabMembers);
+    }
+
     [Fact]
     public void ElementsOfOtherTabs_AreNotDrawn()
     {
