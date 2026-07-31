@@ -221,18 +221,36 @@ public static class XmlEdit
     public static void MoveBefore(XElement el, XElement anchor) => PlaceBefore(anchor, Detach(el));
 
     /// <summary>
-    /// Insert a new element behind <paramref name="anchor"/>, on a line of its
-    /// own with the anchor's indentation.
+    /// Insert a new node behind <paramref name="anchor"/>, on a line of its own
+    /// with the anchor's indentation. Takes nodes rather than elements because a
+    /// comment is inserted the same way (see <see cref="ElementEditor.NodesOf"/>).
     /// </summary>
-    public static void InsertAfter(XElement anchor, XElement fresh)
+    public static void InsertAfter(XNode anchor, XNode fresh)
     {
         var indent = IndentOf(anchor);
         if (indent is not null) anchor.AddAfterSelf(new XText(indent.Value), fresh);
         else anchor.AddAfterSelf(fresh);
     }
 
-    /// <summary>Remove an element and the indentation that belonged to it.</summary>
-    public static void RemoveWithIndent(XElement el)
+    /// <summary>
+    /// Insert a <i>freshly built</i> element behind <paramref name="anchor"/>,
+    /// laid out with the indentation of the file it is joining.
+    ///
+    /// <para>The difference from <see cref="InsertAfter(XNode, XNode)"/> is the
+    /// layout: a subtree built in code carries no whitespace at all, so
+    /// inserting it as it stands puts the whole element on one line while every
+    /// neighbour is broken across several. Nothing of that shows in the editor —
+    /// only in the file, and then over the whole element (see SKILL §5b).</para>
+    /// </summary>
+    public static XElement InsertFreshAfter(XNode anchor, XElement fresh)
+    {
+        Lay(fresh, IndentOf(anchor)?.Value ?? "", IndentUnitOf(anchor.Document));
+        InsertAfter(anchor, fresh);
+        return fresh;
+    }
+
+    /// <summary>Remove a node and the indentation that belonged to it.</summary>
+    public static void RemoveWithIndent(XNode el)
     {
         IndentOf(el)?.Remove();
         el.Remove();

@@ -95,6 +95,22 @@ public static class ChoiceList
     }
 
     /// <summary>
+    /// Textures the package declares, with the file behind them as the hint —
+    /// for the elements that name one directly (<c>DynamicImageDef</c>) rather
+    /// than through a template.
+    /// </summary>
+    public static List<Choice> Textures(Package pkg)
+    {
+        var list = pkg.Textures
+            .Select(t => new Choice(t.Key, t.Key, t.Value))
+            .OrderBy(c => c.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        list.Insert(0, None);
+        return list;
+    }
+
+    /// <summary>
     /// Adapters from the DAoCEd reference data. Text adapters show their
     /// sample text, scalar ones their value — and their maximum where there is
     /// one, because "20/100" is what says the bar will be a fifth full.

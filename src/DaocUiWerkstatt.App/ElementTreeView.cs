@@ -25,23 +25,40 @@ namespace DaocUiWerkstatt.App;
 /// </summary>
 public sealed class ElementTreeView : ListBox
 {
-    /// <summary>One row of the list.</summary>
-    /// <param name="Index">Place in drawing order, counted from 1 as in the original.</param>
-    /// <param name="Def">The XML node — what the property editor works on.</param>
+    /// <summary>One row of the list — an element definition, or a comment between two.</summary>
+    /// <param name="Index">Place in drawing order, counted from 1 as in the original. 0 for a comment.</param>
+    /// <param name="Node">The XML node — what the property editor works on.</param>
     /// <param name="Type">Element type without the "Def" suffix.</param>
     /// <param name="Label">Text, adapter or template — whatever identifies it.</param>
     /// <param name="Tab">Name of the tab it belongs to, empty when it belongs to none.</param>
     /// <param name="Hidden">Carries &lt;Visible&gt;false&lt;/Visible&gt;.</param>
     /// <param name="Drawn">Was on screen in the last pass.</param>
     public sealed record Entry(
-        int Index, XElement Def, string Type, string Label, string Tab, bool Hidden, bool Drawn);
+        int Index, XNode Node, string Type, string Label, string Tab, bool Hidden, bool Drawn)
+    {
+        /// <summary>The element, or null when this row is a comment.</summary>
+        public XElement? Def => Node as XElement;
+
+        /// <summary>The comment, or null when this row is an element.</summary>
+        public XComment? Comment => Node as XComment;
+    }
 
     private static readonly IBrush Dim = Brush.Parse("#8a8070");
     private static readonly IBrush Faint = Brush.Parse("#6d6355");
     private static readonly IBrush Accent = Brush.Parse("#c8a04a");
+    private static readonly IBrush CommentBrush = Brush.Parse("#7f9a7f");
 
-    /// <summary>Raised when a row is picked, with its XML node.</summary>
+    /// <summary>Raised when an element row is picked, with its XML node.</summary>
     public event EventHandler<XElement>? ElementPicked;
+
+    /// <summary>
+    /// Raised for every pick, comments included — what the Controls toolbar
+    /// needs to know which of its buttons apply.
+    /// </summary>
+    public event EventHandler<XNode?>? NodePicked;
+
+    /// <summary>The node of the selected row, element or comment.</summary>
+    public XNode? SelectedNode => (SelectedItem as Entry)?.Node;
 
     private bool _quiet;
 
@@ -58,12 +75,17 @@ public sealed class ElementTreeView : ListBox
         SelectionChanged += (_, _) =>
         {
             if (_quiet) return;
-            if (SelectedItem is Entry entry) ElementPicked?.Invoke(this, entry.Def);
+
+            var entry = SelectedItem as Entry;
+            NodePicked?.Invoke(this, entry?.Node);
+            if (entry?.Def is XElement def) ElementPicked?.Invoke(this, def);
         };
     }
 
     private static Control Row(Entry e)
     {
+        if (e.Comment is XComment comment) return CommentRow(comment);
+
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
 
         panel.Children.Add(new TextBlock
@@ -115,6 +137,22 @@ public sealed class ElementTreeView : ListBox
     }
 
     /// <summary>
+    /// A comment between the controls. It draws nothing in the game and takes
+    /// no place in the drawing order, so it carries no number — it is a heading
+    /// the file's author wrote, and it reads as one.
+    /// </summary>
+    private static Control CommentRow(XComment comment) => new TextBlock
+    {
+        Text = "❮!❯  " + ElementEditor.CommentText(comment),
+        Foreground = CommentBrush,
+        FontSize = 11,
+        FontStyle = FontStyle.Italic,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(4, 0, 0, 0),
+    };
+
+    /// <summary>
     /// Rebuild the list for a window. <paramref name="rendered"/> supplies
     /// which elements actually made it onto the image; null means none did.
     /// </summary>
@@ -135,8 +173,16 @@ public sealed class ElementTreeView : ListBox
         var entries = new List<Entry>();
         int i = 1;
 
-        foreach (var def in ElementEditor.ElementsOf(win.Node))
+        foreach (var node in ElementEditor.NodesOf(win.Node))
         {
+            if (node is not XElement def)
+            {
+                // A comment keeps its place in the list but not a number: it is
+                // not part of the drawing order.
+                entries.Add(new Entry(0, node, "", "", "", false, false));
+                continue;
+            }
+
             string label = Xml.TxDisplay(def, "Data");
             if (label.Length == 0) label = Xml.TxDisplay(def, "Label");
             if (label.Length == 0) label = SampleData.AdapterOf(def);

@@ -103,8 +103,31 @@ public sealed class PropertyEditor : UserControl
             stack.Children.Add(TypeTag(def));
             stack.Children.Add(Toolbar(def));
             stack.Children.Add(GeometryGroup(def));
-            if (ElementEditor.HasText(def)) stack.Children.Add(TextGroup(def));
-            stack.Children.Add(TemplateGroup(def));
+            stack.Children.Add(AlignGroup(def, "Alignment", "Alignment"));
+
+            if (ControlSchema.Knows(def))
+            {
+                // The type's own properties, in DAoCEd's order. Alignment
+                // blocks come out as groups of their own — seven checkboxes do
+                // not fit on a row.
+                stack.Children.Add(SchemaGroup(def));
+
+                foreach (var field in ControlSchema.Fields(def))
+                    if (field.Kind == FieldKind.Alignment)
+                        stack.Children.Add(AlignGroup(def, field.Tag, field.Label));
+
+                stack.Children.Add(IdentityGroup(def));
+            }
+            else
+            {
+                // A type the table does not know — a package may hold one, and
+                // it still has to be editable. These are the generic fields
+                // every element shares.
+                if (ElementEditor.HasText(def)) stack.Children.Add(TextGroup(def));
+                stack.Children.Add(TemplateGroup(def));
+            }
+
+            if (ExtraGroup(def) is Control extras) stack.Children.Add(extras);
             stack.Children.Add(XmlGroup(def));
         }
 
@@ -190,17 +213,17 @@ public sealed class PropertyEditor : UserControl
     }
 
     /// <summary>
-    /// The colour of an element: the four values under &lt;Color&gt;, shown as
-    /// one swatch (see <see cref="FieldControls.ColorRow"/>).
+    /// A colour of an element: the four values under one tag, shown as one
+    /// swatch (see <see cref="FieldControls.ColorRow"/>).
     /// </summary>
-    private Control ElementColorRow(XElement def) => FieldControls.ColorRow(
-        () => RenderMath.ColorOf(def, "Color", SKColors.White),
+    private Control ElementColorRow(XElement def, string tag = "Color") => FieldControls.ColorRow(
+        () => RenderMath.ColorOf(def, tag, SKColors.White),
         c =>
         {
-            XmlEdit.SetSub(def, c.Red.ToString(CultureInfo.InvariantCulture), "Color", "R");
-            XmlEdit.SetSub(def, c.Green.ToString(CultureInfo.InvariantCulture), "Color", "G");
-            XmlEdit.SetSub(def, c.Blue.ToString(CultureInfo.InvariantCulture), "Color", "B");
-            XmlEdit.SetSub(def, c.Alpha.ToString(CultureInfo.InvariantCulture), "Color", "A");
+            XmlEdit.SetSub(def, c.Red.ToString(CultureInfo.InvariantCulture), tag, "R");
+            XmlEdit.SetSub(def, c.Green.ToString(CultureInfo.InvariantCulture), tag, "G");
+            XmlEdit.SetSub(def, c.Blue.ToString(CultureInfo.InvariantCulture), tag, "B");
+            XmlEdit.SetSub(def, c.Alpha.ToString(CultureInfo.InvariantCulture), tag, "A");
             Edited();
         });
 
@@ -306,6 +329,261 @@ public sealed class PropertyEditor : UserControl
         Row(g, "Nudge", nudge);
 
         return Group("Position & size", g);
+    }
+
+    /// <summary>
+    /// The properties this control type has, in DAoCEd's order — the group that
+    /// makes a list box's sorting or a tree's column widths reachable at all.
+    /// The table behind it is <see cref="ControlSchema"/>.
+    ///
+    /// <para>Width and height are left out: the geometry group above already
+    /// carries them, and a size that can be typed in two places is a size that
+    /// disagrees with itself while one of the fields is stale.</para>
+    /// </summary>
+    private Control SchemaGroup(XElement def)
+    {
+        var g = NewRows();
+
+        foreach (var field in ControlSchema.Fields(def))
+        {
+            if (field.Kind == FieldKind.Alignment) continue;   // a group of its own
+            if (field.Tag is "Width" or "Height") continue;    // in "Position & size"
+
+            SchemaField(g, def, field);
+        }
+
+        return Group($"{ControlSchema.NameOf(def.Name.LocalName)} properties", g);
+    }
+
+    /// <summary>One row of the schema group, with the field its kind calls for.</summary>
+    private void SchemaField(Grid g, XElement def, ControlField field)
+    {
+        string tag = field.Tag;
+
+        // Written with SetSub rather than SetOrRemove: the tag belongs to the
+        // type, the packages carry it even when it is empty, and removing it
+        // would make the element read differently from its neighbours.
+        void Write(string v)
+        {
+            XmlEdit.SetSub(def, v, tag);
+            Edited();
+        }
+
+        switch (field.Kind)
+        {
+            case FieldKind.Text:
+            {
+                // Display text keeps its leading spaces — DAoC aligns with them
+                // (see Xml.TxDisplay).
+                var box = Field(Xml.TxDisplay(def, tag), Write);
+                box.AcceptsReturn = true;
+                box.TextWrapping = TextWrapping.Wrap;
+                box.MinHeight = 44;
+                Row(g, field.Label, box);
+                break;
+            }
+
+            case FieldKind.Int:
+                Row(g, field.Label, NumField(Xml.Tx(def, tag),
+                    v => { XmlEdit.SetSub(def, v, tag); Edited(); }));
+                break;
+
+            case FieldKind.Bool:
+            {
+                var check = new CheckBox { IsChecked = Xml.Tx(def, tag) == "true" };
+                check.IsCheckedChanged += (_, _) =>
+                    Write(check.IsChecked == true ? "true" : "false");
+                Row(g, field.Label, check);
+                break;
+            }
+
+            case FieldKind.Color:
+                Row(g, field.Label, ElementColorRow(def, tag));
+                break;
+
+            case FieldKind.Point:
+                Row(g, field.Label + " X", NumField(Xml.Tx(Xml.Sub(def, tag), "X"),
+                    v => { XmlEdit.SetSub(def, v, tag, "X"); Edited(); }));
+                Row(g, field.Label + " Y", NumField(Xml.Tx(Xml.Sub(def, tag), "Y"),
+                    v => { XmlEdit.SetSub(def, v, tag, "Y"); Edited(); }));
+                break;
+
+            case FieldKind.Template:
+            {
+                string value = Xml.Tx(def, tag);
+                Row(g, field.Label, Combo(value,
+                    () => ChoiceList.Templates(_ctx!.Package), "Choose a template", Write));
+
+                // The same warning the generic group gives: a name nothing
+                // defines leaves the element empty in the game too.
+                if (value.Length > 0 && value != "none"
+                    && _ctx is not null && !_ctx.Package.ByNameLc.ContainsKey(value))
+                {
+                    Note(g, $"The template “{value}” is not defined in this package.", Warn);
+                }
+                break;
+            }
+
+            case FieldKind.Adapter:
+            {
+                string value = Xml.Tx(def, tag);
+                Row(g, field.Label, Combo(value,
+                    () => ChoiceList.Adapters(_ctx!.Reference), "Choose an adapter", Write));
+
+                if (value.Length > 0 && _ctx is not null)
+                {
+                    string? sample = SampleData.For(
+                        value, (int)RenderMath.Num(Xml.Tx(def, "MaxCharacters")), _ctx.Reference);
+                    if (sample is not null) Note(g, $"Sample value: “{sample}”", Faint);
+                }
+                break;
+            }
+
+            case FieldKind.Event:
+            {
+                string value = Xml.Tx(def, tag);
+                Row(g, field.Label, Combo(value,
+                    () => ChoiceList.Events(_ctx!.Reference), "Choose an event", Write));
+
+                if (value.Length > 0 && _ctx is not null
+                    && _ctx.Reference.Events.TryGetValue(value, out string? description))
+                {
+                    Note(g, ChoiceList.Plain(description), Good);
+                }
+                break;
+            }
+
+            case FieldKind.Font:
+                Row(g, field.Label, Combo(Xml.Tx(def, tag),
+                    () => ChoiceList.Fonts(_ctx!.Package), "Choose a font", Write));
+                break;
+
+            case FieldKind.Texture:
+            {
+                string value = Xml.Tx(def, tag);
+                Row(g, field.Label, Combo(value,
+                    () => ChoiceList.Textures(_ctx!.Package), "Choose a texture", Write));
+
+                if (value.Length > 0 && _ctx is not null
+                    && !_ctx.Package.Textures.ContainsKey(value))
+                {
+                    Note(g, $"No texture “{value}” is declared in this package.", Warn);
+                }
+                break;
+            }
+
+            default:
+                Row(g, field.Label, Field(Xml.Tx(def, tag), Write));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// An alignment block as its seven flags — DAoCEd's <c>AlignEditor</c>.
+    ///
+    /// <para>These decide where an element ends up far more than its position
+    /// does, and up to here there was no way to reach them short of the raw-XML
+    /// box. Note that <c>OffsetRight</c>/<c>OffsetBottom</c> are anchors rather
+    /// than mirrored positions (SKILL §4) — the tooltips say so, because the
+    /// names do not.</para>
+    /// </summary>
+    private Control AlignGroup(XElement def, string tag, string title)
+    {
+        var panel = new WrapPanel { Orientation = Orientation.Horizontal };
+
+        foreach (var (flag, label) in ControlSchema.AlignmentFlags)
+        {
+            string f = flag;
+            var check = new CheckBox
+            {
+                Content = label,
+                IsChecked = ControlSchema.Flag(def, tag, f),
+                Margin = new Thickness(0, 0, 10, 0),
+                MinWidth = 118,
+            };
+            ToolTip.SetTip(check, Hints.TryGetValue(f, out string? hint) ? hint : $"<{f}>");
+
+            check.IsCheckedChanged += (_, _) =>
+            {
+                ControlSchema.SetFlag(def, tag, f, check.IsChecked == true);
+                // Structural: alignment moves the element, and the geometry
+                // fields above describe something else afterwards.
+                Edited(structure: true);
+            };
+            panel.Children.Add(check);
+        }
+
+        var g = NewRows();
+        Wide(g, panel);
+        return Group(title, g);
+    }
+
+    /// <summary>What the alignment flags actually do — the names do not say.</summary>
+    private static readonly Dictionary<string, string> Hints = new(StringComparer.Ordinal)
+    {
+        ["TopLeft"] = "Anchor at the window's top left corner",
+        ["OffsetRight"] = "Measure the position from the right edge, not the left",
+        ["OffsetBottom"] = "Measure the position from the bottom edge, not the top",
+        ["GrowWidth"] = "Fill the window's width",
+        ["GrowHeight"] = "Fill the window's height",
+        ["CenterHorizontally"] = "Centre between the left and right edges",
+        ["CenterVertically"] = "Centre between the top and bottom edges",
+    };
+
+    /// <summary>
+    /// What names the control: its id, and the tooltip the game looks up by id.
+    /// Both belong to every control type (DAoCEd's <c>ControlNode</c>).
+    /// </summary>
+    private Control IdentityGroup(XElement def)
+    {
+        var g = NewRows();
+
+        Row(g, "Control id", Field(Xml.Tx(def, "ControlId"),
+            v => { XmlEdit.SetSub(def, v, "ControlId"); Edited(); }));
+        Note(g, "Names the control for tabs and for the game's own lookups.", Faint);
+
+        Row(g, "Tooltip id", Field(Xml.Tx(def, "ToolTipID"),
+            v => { XmlEdit.SetOrRemove(def, v, "ToolTipID"); Edited(); }));
+
+        return Group("Identification", g);
+    }
+
+    /// <summary>
+    /// Tags the element carries that its type is not supposed to have — a
+    /// hand-edited file, a newer client, a tag DAoCEd never knew.
+    ///
+    /// <para>Shown rather than swallowed: the raw-XML box would cover them, but
+    /// only for somebody who thought to look. Nested blocks stay out — those
+    /// have a structure a row cannot show, and the XML box is the right place
+    /// for them.</para>
+    /// </summary>
+    private Control? ExtraGroup(XElement def)
+    {
+        if (!ControlSchema.Knows(def)) return null;
+
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ControlId", "Position", "Alignment", "ToolTipID", "Width", "Height", "Visible",
+        };
+        foreach (var field in ControlSchema.Fields(def)) known.Add(field.Tag);
+
+        var extras = def.Elements()
+            .Where(e => !e.HasElements && !known.Contains(e.Name.LocalName))
+            .ToList();
+        if (extras.Count == 0) return null;
+
+        var g = NewRows();
+        foreach (var extra in extras)
+        {
+            string tag = extra.Name.LocalName;
+            Row(g, tag, Field(Xml.Tx(def, tag),
+                v => { XmlEdit.SetSub(def, v, tag); Edited(); }));
+        }
+
+        Note(g, $"Not part of a {ControlSchema.NameOf(def.Name.LocalName)} as the editor knows it — " +
+                "left alone, and editable here.", Faint);
+
+        return Group("Further tags", g);
     }
 
     private Control TextGroup(XElement def)
