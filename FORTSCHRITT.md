@@ -10,20 +10,21 @@
 
 ## Where things stand
 
-**Last updated:** 2026-07-30
-**Current phase:** **The property editor works.** The app loads a package, lists its
-windows, draws the selected one, offers the tab row and the view switches, and lets
-the selected element be edited — fields, drawing order, clipboard, visibility, raw
-XML — with the preview redrawn after every change. Next: **saving and export**.
+**Last updated:** 2026-07-31
+**Current phase:** **Every pane of the original is ported.** A package can be
+loaded, drawn, edited, inspected and written back out — and since today the three
+lists of the original are all there: windows, **templates** and **textures**, with
+a template editor and a texture viewer behind them. What is left of the original
+is only what it could **create** (`#bNewTpl`, `#mAsset`). Next: localisation, or
+the two functions the desktop makes newly possible.
 **Language:** the project switched to **English** on 2026-07-30 — code, comments,
 documentation and the interface. German is planned as a selectable second language.
-**Branch:** main. Three commits (`523ba09 init`, `2e63bc1 renderEl portiert`,
-`87b2327 WindowRenderer.cs`). The work of 2026-07-30 — the preview control, the
-switch to English and the property editor — is **not committed**; the user commits
-themselves.
+**Branch:** main. Five commits, the last `fde384d update lic`; everything through
+2026-07-30 is committed. The work of 2026-07-31 — saving, export, the report and
+the two new panes — is **not committed**; the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 149/149, .NET 10 on Linux. That includes an integration test against
-the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
+`dotnet test` 207/207, .NET 10 on Linux. That includes three integration tests
+against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
 
 > The 3114 are not a loss against the 3331 of the earlier session: the package has
@@ -134,13 +135,75 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
       (7), `ChoiceListTests` (11). Counter-checked by breaking three rules on
       purpose — each fired
 
+## Saving and export (`Core/Editing/PackageWriter.cs`)
+
+- [x] **`PackageWriter.cs`** — `serializeFile`, `#bSave` and `#bZip` in full:
+      one file, every changed file into a folder, the whole package (or only what
+      changed) as a ZIP. An untouched file keeps its **bytes**, its line ending
+      and its trailing newline
+- [x] The encoding comes from the **bytes**, not from the declaration
+      (`PackageLoader.XmlEncodingOf`) — see "decisions"
+- [x] `Package.Docs` (every parsed document), `Package.OriginalPaths` (the
+      spelling a file arrived under) and `Package.DirtyFiles` (a file changed
+      without a dirty window)
+- [x] `XmlEdit.MoveAfter`/`MoveBefore`/`InsertAfter`/`RemoveWithIndent` — an
+      element travels with its indentation; `ElementEditor` and `PackageEditor`
+      go through them
+- [x] App: "Save window…", "Save changes…", "Export ZIP…", plus the guard
+      against losing changes when another package is opened
+- [x] Tests: `PackageWriterTests` (18) and two real-package cases in
+      `RealPackageTests` — all 105 XML files byte-exact, and the whole package
+      through a ZIP and back. Counter-checked by breaking three rules on purpose
+
+## Inspection report (`Core/Inspection/InspectionReport.cs`)
+
+- [x] **`InspectionReport.cs`** — `#bReport` in full: missing templates grouped by
+      template and sorted by how often they are missed, undeclared textures and
+      textures from the game folder kept apart, plus three sections the original
+      has no counterpart for — elements that **threw**, **clipped** windows, and
+      the files whose declared encoding contradicts their bytes
+- [x] It **draws the whole package first**. The original reads a set that drawing
+      fills, so its report only knows the windows somebody opened
+- [x] `none` is filtered out; undeclared names are not (see "decisions")
+- [x] **`App/ReportDialog.cs`** — the text on screen, selectable, with "Save as
+      text…". The report runs off the UI thread with a context of its own
+- [x] Tests: `InspectionReportTests` (9). Against the real package: the two known
+      package faults, 2 undeclared textures, 1 from the game folder, 97 encoding
+      mismatches
+
+## Template and texture panes (`Core/Editing/*Catalog.cs`, `App/`)
+
+- [x] **`TemplateCatalog.cs`** — `drawTplList` plus the rules of
+      `renderTplInspector`: the list sorted by type and name, the filter over
+      name *and* type, which shape a field has (value, colour, coordinate pair,
+      nested block), the flattening of a block into dotted rows, where a
+      template is used, delete and replace-from-XML
+- [x] **`TextureCatalog.cs`** — `drawTexList` plus `renderTexInspector`: the
+      declared textures with their use counts, and the rectangle each template
+      cuts out of one (`TextureStart`/`TopLeft`, `Width`/`Height`/`Size`)
+- [x] **`App/TemplateEditor.cs`** — every field of a template editable, nested
+      blocks folding open, the raw XML, "used in N windows" as buttons, delete
+- [x] **`App/TextureView.cs`** — the file, the use count, the texture at its own
+      size over a checkerboard, and a frame around every slice; clicking a frame
+      goes to that template
+- [x] `App/FieldControls.cs` — the building blocks both panels share (group,
+      row, the field that reports only real changes, the colour row)
+- [x] `App/SkiaImage.cs` — `SKBitmap` → `WriteableBitmap`, shared by the preview
+      and the texture view
+- [x] The three-way list switch on the left (`switchPanel`), one filter box for
+      all three, and the "shown / all" count of the original (`#wcount`)
+- [x] `PackageEditor.FileOf`/`MarkFileDirty` — a change that belongs to no
+      window still has to reach the disk
+- [x] Command line `--template=name` / `--texture=name`, so a pane can be reached
+      without a click (see "open questions")
+- [x] Tests: `TemplateCatalogTests` (18) and `TextureCatalogTests` (8).
+      Counter-checked by breaking three rules on purpose
+
 ## Open (in the recommended order)
 
-- [ ] **Saving and export** (individual XML + ZIP). `WindowDef.Dirty` is set and
-      shown in the list; `PackageEditor.DeleteWindow` already marks the siblings
-      of a shared file. Open question: `XDocument` serialisation versus clean
-      diffs (see below)
-- [ ] Inspection report (missing templates/textures)
+- [ ] **Creating a template or binding a texture** (`#bNewTpl`, `#mAsset`) — the
+      last two things the original can do that this cannot. `TemplateCatalog`
+      already has the lookup bookkeeping they need
 - [ ] Localisation: English primary, German as a selectable second language.
       Collect the user-visible strings while doing it
 - [ ] `ClientLoadAction` (load from the game folder)
@@ -160,8 +223,10 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 - ~~raise package versions~~ — **done:** .NET 10, Avalonia 11.3.18,
   SkiaSharp 2.88.8. `System.Text.Encoding.CodePages` fell away (in the framework
   as of .NET 10).
-- `XDocument` serialisation versus clean diffs on save (ARCHITEKTUR §6). The
-  decision falls due with the export feature. **Still open.**
+- ~~`XDocument` serialisation versus clean diffs on save (ARCHITEKTUR §6)~~ —
+  **settled 2026-07-31:** neither route is needed. The whitespace is preserved on
+  load, so all 105 XML files of the reference package come back out byte for
+  byte and a change touches only its own lines.
 - ~~the drawing layer is untested~~ — **done for `ElementRenderer` and
   `WindowRenderer`** (46 cases). `NineSlice` and `TextureCache` are covered only
   indirectly through the pixel tests; cases of their own are still missing (they
@@ -176,10 +241,9 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
   `atlantis/emoticons.tga` and therefore counts as unloadable — correct per
   SKILL §4, but the folder is right there. This is exactly the case for
   `ClientLoadAction`.
-- **Cosmetics in the future report:** `none` and undeclared names
-  (`g_bghighlight`, `no_map`) end up in `MissingTextures`. That is faithful to the
-  original (`slice` does not filter "none", line 924), but noise in a report.
-  Filter them out when building the report.
+- ~~**Cosmetics in the future report:** `none` and undeclared names end up in
+  `MissingTextures`~~ — **settled 2026-07-31.** `none` is filtered; the undeclared
+  names stay, because they are a real finding (see "decisions").
 - In the `ElementRenderer` the hit area of elements **without** `<Width>` is the
   measured text width (`ContentW`). For multi-line or subsequently changed text it
   could be off — worth watching now that the preview control makes selection
@@ -187,7 +251,41 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 - **The property editor has no undo.** Every change goes straight onto the XML
   tree, as in the original. Delete and "apply XML" ask first; everything else is
   final until the package is loaded again. An undo stack over `XElement` snapshots
-  is cheap to add and belongs with saving at the latest.
+  is cheap to add. Saving now makes it *less* pressing (a change can be written
+  out) and *more* (a wrong change can be written out too) — worth doing before the
+  next feature.
+- **Two paths through the new panes are unproven by click.** Everything else was
+  driven and looked at (see the log of 2026-07-31 (3)), but a **frame on the
+  texture preview** and a **window button in "used in N windows"** cannot be
+  clicked on this machine. The first calls `GoToTemplate`, which the command line
+  exercises; the second calls `GoToWindow`, which nothing else does. Also
+  unproven: an edit in the template editor really lighting up "Save changes…"
+  (the `Core` half of it is tested).
+- **The template editor has no undo either**, and it now reaches further than the
+  property editor does: deleting a template makes every element that used it draw
+  nothing, across the whole package. It asks first, and the file is only changed
+  on disk when something is saved — but the note under "no undo" applies twice
+  over here.
+- **The new buttons were not clicked.** The app was started against
+  `ui-files/custom` and the toolbar checked by screenshot: all four buttons are
+  there and in the right state ("Save changes…" disabled with nothing dirty,
+  "Report…" enabled). **No dialog was opened**, because this machine offers no way
+  to click: KDE on Wayland, no `xdotool`/`ydotool`/`wtype`, and XTEST through
+  `python-xlib` is ignored — the pointer does not move, the compositor owns it.
+  Everything behind the buttons is covered by tests, including an edit-and-save
+  and a full report against the real package, but the **file pickers and the two
+  dialogs are unproven**. To do by hand: save a window and diff the file; open the
+  report and check that the text box scrolls.
+
+  > **Taking a screenshot on this machine.** `spectacle` returns a blank white
+  > image when called non-interactively. The X11 route through XWayland works:
+  > `wmctrl -l` for the window id, `wmctrl -a` to raise it, then
+  > `import -window <id> shot.png` — that gives the client area, so its (0,0) is
+  > the app's (0,0).
+- **The declared encoding of 97 files is a lie** (UTF-8 under `ISO-8859-1`). Saving
+  preserves it deliberately, see "decisions". In the game those umlauts show up
+  mangled — which is a fault of the package, not of the editor, and exactly the
+  kind of thing the inspection report should list.
 - **The panel is rebuilt on structural changes, not while typing.** Rebuilding on
   every keystroke would take the focus out of the field. The consequence is that
   after nudging, the X/Y fields refresh, but after typing in one field the others
@@ -197,10 +295,10 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
   larger than `<Width>`/`<Height>` there. The preview control therefore works with
   `RenderedWindow.Origin` (where the window's point (0,0) sits in the image). With
   the compass the difference is large: 14 × 14 declared, 66 × 66 drawn.
-- **The report can evaluate `RenderedWindow` directly**: `Failures` (exceptions per
-  element), `MissingTemplateCount`, `Clipped`. With the real package those are
-  exactly the two already known cases (`nonefloating_healthbar_13`,
-  `group_member_graphic`).
+- ~~**The report can evaluate `RenderedWindow` directly**~~ — **done
+  2026-07-31.** With the real package it finds exactly the two known cases
+  (`nonefloating_healthbar_13`, `group_member_graphic`), 2 undeclared textures,
+  1 from the game folder and 97 encoding mismatches; no failures, nothing clipped.
 - **Element picking has not been verified by an automated click.** The geometry it
   relies on (`Bounds`, `Origin`) is covered by tests, and the app was checked by
   screenshot, but no test drives a real click. Worth doing when the property editor
@@ -367,10 +465,268 @@ the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
   packages and is not in the local cache at the version in use. A swatch, a hex field
   and an alpha field do the same work with what is already there — and the original's
   `colorRow` is that plus a native `<input type=color>`.
+- **Saving preserves the file, it does not reformat it.** The loader already parsed
+  with `LoadOptions.PreserveWhitespace`, so every indent is a text node; writing
+  them back reproduces the file exactly. Measured: all 105 XML files of
+  `ui-files/custom` come out byte for byte. Do **not** switch the serialisation to
+  an indenting writer "to tidy it up" — that would rewrite a hundred files nobody
+  touched and bury the real change in the diff.
+- **The encoding is taken from the bytes, not from the declaration.** 97 of the 105
+  files of the reference package hold UTF-8 under `encoding="ISO-8859-1"`: a
+  browser `Blob` writes UTF-8 whatever the header says, and that is what the
+  original leaves behind. Writing them "as declared" would rewrite every umlaut in
+  files this session never opened, and after one edit the file would be in two
+  encodings at once. `PackageLoader.XmlEncodingOf` decides for both reading and
+  writing, so they cannot come apart. The contradiction is preserved, not repaired
+  — it belongs in the report instead. Only a character the encoding genuinely
+  cannot hold forces UTF-8, and then the declaration is corrected with it.
+- **An element travels with the whitespace in front of it.** The consequence of
+  preserving it: `def.Remove()` plus `other.AddBeforeSelf(def)` moves the element
+  but leaves its indent behind — two elements on one line, and a diff across half
+  the file. Invisible in the editor, visible in every file from then on. The
+  structural operations go through `XmlEdit.MoveAfter`/`MoveBefore`/`InsertAfter`/
+  `RemoveWithIndent`; `Ensure` puts a new element behind the last child rather than
+  behind the closing tag's indent.
+- **`Package.Docs` keeps every parsed document.** A window was not the only way to
+  reach a tree: a file may hold nothing but templates, and the last window of a
+  file can be deleted. Both were unreachable for saving before — the second is a
+  fault of the original (see `PackageWriter.ChangedFiles`).
+- **`Package.OriginalPaths` keeps the spelling a file arrived under.** `Files` is
+  keyed lower-case so that references resolve case-insensitively; exporting from
+  those keys alone would rename all 10,439 files (`Assets/` → `assets/`), which
+  bites on a case-sensitive file system and is a change nobody asked for.
+- **"Export ZIP" writes the whole package, "Save changes" only what changed.** The
+  original has one button and it downloads the changed files one at a time, because
+  a browser without a ZIP library cannot do better. On the desktop the two cases
+  are worth separating: a player installs the complete archive, an author writes
+  the edits back into the package folder. `PackageWriter` can do changed-only ZIPs
+  too; there is simply no button for it yet.
+- **Opening another package asks first when something is unsaved.** The guard the
+  original puts in front of reloading and of a new project (lines 3264, 3283).
+  There is still no undo, so a discarded change is gone.
+- **The report draws the whole package before it says anything.** The missing
+  textures are only known once something has tried to load them — which is why the
+  original's report is worth so little: its `missingTex` is filled by drawing, so
+  it only ever knows the windows somebody happened to open. Costs a few seconds on
+  a real package, runs off the UI thread, and uses a `RenderContext` of its own so
+  it cannot disturb the preview's caches.
+- **`none` is filtered out of the report, undeclared texture names are not.** The
+  earlier note called both noise, but they are different things: `none` is the
+  format's way of saying "no texture here", while an undeclared name means the
+  element stays empty **in the game** — which is the whole point of that section,
+  and the original reports it deliberately (`g_bghighlight`, `no_map`).
+- **What a template field looks like is decided in Core, drawn in the app.**
+  There are around 40 template types and no list of their fields anywhere, so the
+  panel has to be generic: three or four children called R, G, B and A are a
+  colour, one or two called X and Y are a point, anything deeper is a block that
+  folds open. That is a rule about the format, not about controls —
+  `TemplateCatalog.Fields`/`Flatten` decide it and are tested; `TemplateEditor`
+  only turns the answer into boxes.
+- **The channel test is case-insensitive**, unlike the original's `/^[RGBA]$/`.
+  Everything else on the reading side of this port is (`Xml.Sub`,
+  `RenderMath.ColorOf`), so a file spelling its channels in lower case would be
+  read as a colour and then shown as a nested block. The looser test can only
+  classify more fields correctly, never fewer.
+- **The template list carries its type on the row, not in a heading.** The
+  original puts a sticky heading in front of each type. A type on the row
+  survives a filter that mixes types — which is exactly when knowing the type
+  matters — and keeps a row a single item, so a `ListBox` can virtualise a
+  thousand of them.
+- **A template edit marks the file, not the windows in it.** `Package.DirtyFiles`
+  plus `PackageWriter.ChangedFiles` already carry a change that belongs to no
+  window (`PackageEditor.MarkFileDirty`). The original has to mark some window
+  dirty instead, because its save list knows only windows — and then a dot
+  appears beside a window nothing happened to. The signal here is the "Save
+  changes…" button going live.
+- **The count on the left counts rows, the count in the header counts names.**
+  The list says 1089 templates where the header says 1086: three names exist
+  under two types each. Both numbers are right for what they count —
+  `ByNameLc` is keyed by name, the list by name *and* type.
+- **The app takes `--template=` and `--texture=` too.** The same reasoning as the
+  window argument, and on this machine the only way to see those panes at all:
+  there is no input automation, so a pane behind a tab cannot be reached (see
+  "open questions"). It is also the honest answer to "open the editor on the
+  template the report complained about".
+- **The report shows the text instead of downloading it.** The original writes
+  `pruefbericht.txt` and puts a summary in a toast, because a browser had nowhere
+  else to put a long text. Having to open a download to learn what is wrong with
+  the package in front of you is a detour; the text is on screen, selectable, and
+  can still be saved.
 
 ---
 
 ## Session log (newest first)
+
+### 2026-07-31 (3) — the template and texture panes
+
+The two lists of the original ported, and with them the last two panes it had
+that this did not. The rules went into **`Core/Editing/TemplateCatalog.cs`** and
+**`TextureCatalog.cs`**, the controls into **`App/TemplateEditor.cs`** and
+**`App/TextureView.cs`**, and the left-hand column grew the three-way switch of
+the original (`switchPanel`) with one filter box and the "shown / all" count.
+
+The template editor has to be **generic**: around 40 template types, no list of
+their fields anywhere. What a field looks like therefore comes from its shape —
+three or four children called R, G, B and A are a colour, one or two called X and
+Y are a point, anything deeper folds open — and that decision lives in Core where
+it can be tested (`TemplateCatalog.Fields`/`Flatten`). The texture view shows the
+atlas at its own size over a checkerboard with a frame around every slice a
+template cuts out of it; clicking a frame goes to that template.
+
+**Four faults of the original found and not repeated**, all recorded under
+"decisions" and in SKILL §5:
+
+1. Its "apply XML" writes the parsed node back under the **old key**, so renaming
+   a template in that box loses it under both names.
+2. Its delete does `delete byName[t.nm]` outright — with duplicate names, where
+   the last one loaded wins, that throws away the entry of a template still in
+   the package.
+3. Its "used in" list asks four tags, two of which are the same question (`tx` is
+   case-insensitive), while its own renderer honours **six**.
+4. Its texture use count only walks the templates, so an element naming a texture
+   directly reads as unused — 18 of 878 references in the reference package.
+
+**A refactor came with it, deliberately:** `App/FieldControls.cs` now holds the
+building blocks both panels are made of (group, row, the field that reports only
+real changes, the colour row) and `App/SkiaImage.cs` the `SKBitmap` →
+`WriteableBitmap` step. Otherwise the template editor would have carried a second
+copy of the `TextChanged` guard — the very thing that cost a session once.
+
+**26 new tests** (`TemplateCatalogTests` 18, `TextureCatalogTests` 8),
+**207/207 green**, smoke test unchanged at 107 windows / 3114 elements /
+0 exceptions. Counter-checked by breaking three rules on purpose — the surviving
+namesake on delete, the case-insensitive channel test, and the whole-document
+use count — each fired. The third was **instructive by first not firing**:
+`WindowTemplate` ends in "Template" too, so a counter-check phrased as "below
+something whose tag ends in Template" quietly included the windows it was meant
+to exclude. That is now a trap in SKILL §5b.
+
+**Driven and looked at** against `ui-files/custom`, all three panes: the template
+list (1089 rows, type beside each name) with `button_bag` open — Size as a pair,
+Font and Texture as blocks that fold open, the XML box below; the texture list
+(101 rows with their use counts) with `g_uielements` open — 256 × 256, "23
+templates cut pieces out of it", and the frames sitting **exactly** on the sprite
+cells. One thing worth having checked: the red rectangles on that atlas are in
+the TGA itself (1747 pure-red pixels in the file), not the overlay — the overlay
+is the gold. The windows pane is unchanged, `community` still 605 × 410 with its
+five tabs.
+
+Reaching those panes at all needed the command line to grow
+**`--template=name`** and **`--texture=name`**, because there is still no way to
+click on this machine. Same reasoning as the window argument, and useful beyond
+the screenshot: it is how you open the editor on the template the report just
+complained about.
+
+**Next step:** creating a template and binding a texture (`#bNewTpl`, `#mAsset`)
+are the last two things the original does that this does not — small, and
+`TemplateCatalog` already holds the lookup bookkeeping. After that the choice is
+localisation or `ClientLoadAction`.
+
+### 2026-07-31 (2) — the inspection report
+
+`#bReport` ported into **`Core/Inspection/InspectionReport.cs`** with
+**`App/ReportDialog.cs`** in front of it. The four sections of the original —
+missing templates grouped by template and sorted by how often they are missed,
+undeclared textures, textures from the game folder — plus three the original has no
+counterpart for: elements that **threw** while drawing (it has
+`catch(e){el=null}`), **clipped** windows, and the files whose declared encoding
+contradicts their bytes.
+
+**A fault of the original found on the way:** its `missingTex` is filled by
+`slice` **while drawing**, and `#bReport` reads that set. A package that was loaded
+and never clicked through therefore reports "no missing textures" no matter how
+many are missing. `InspectionReport.Build` draws every window first — which is what
+makes the numbers mean anything, costs a few seconds, and is why it runs off the UI
+thread with a `RenderContext` of its own.
+
+The earlier note about filtering "noise" turned out to be half wrong and is
+corrected under "decisions": `none` is filtered, undeclared names are **not** —
+"the element stays empty in the game" is the whole point of that section.
+
+Against the real package: the two known package faults
+(`group_member_graphic`, `nonefloating_healthbar_13`, both in `stats_group`),
+2 undeclared textures (`g_bghighlight`, `no_map`), 1 from the game folder
+(`emoticons -> atlantis/emoticons.tga`), **97 encoding mismatches**, no failures,
+nothing clipped. 9 new tests, **181/181 green**.
+
+**Verified by eye, not by click:** the toolbar now has four buttons in the right
+state. No dialog was opened — there is no way to click on this machine (see "open
+questions"), and I stopped trying rather than send blind clicks at screen
+coordinates. One layout risk was removed by construction instead: the report's
+`TextBox` brings its own `ScrollViewer`, so nesting it in another one would have
+given the inner one infinite height and no scrolling; the scrollbars are set
+through the attached properties.
+
+**Next step:** the template and texture lists — the two panes of the original that
+are still missing. `ChoiceList` already builds the template list for the picker,
+and the report knows which textures are unloadable.
+
+### 2026-07-31 (1) — saving and export, and §6 settled
+
+`serializeFile`, `#bSave` and `#bZip` ported into **`Core/Editing/PackageWriter.cs`**:
+one file, every changed file into a folder, the whole package as a ZIP. Plus the
+three buttons in the toolbar and the guard that asks before another package is
+opened over unsaved changes.
+
+**The open question from ARCHITEKTUR §6 is settled — and neither of its two routes
+was needed.** The loader has parsed with `LoadOptions.PreserveWhitespace` since the
+beginning, so every indent of the file is a text node; writing them back reproduces
+the file exactly. Measured against the real package: **all 105 XML files come back
+out byte for byte** (`RealPackageTests.UntouchedFilesAreWrittenBackUnchanged`). Re-
+indenting would have rewritten every file, textual node replacement would have been
+much more work — preserved whitespace gives the better result for less.
+
+Getting there turned up **three things the port had to decide differently**, each
+recorded under "decisions":
+
+1. **The encoding comes from the bytes, not from the declaration.** 97 of the 105
+   files hold UTF-8 under `encoding="ISO-8859-1"` — a browser `Blob` writes UTF-8
+   whatever the header says, which is what the original leaves behind. Writing
+   them "as declared" would have rewritten every umlaut in files nobody opened, and
+   after one edit the file would have been in two encodings at once.
+   `PackageLoader.XmlEncodingOf` now answers that question for reading and writing
+   alike.
+2. **An element has to travel with the whitespace in front of it.** The flip side
+   of preserving it: `def.Remove()` + `other.AddBeforeSelf(def)` moves the element
+   and leaves its indent behind — two elements on one line, a diff across half the
+   file, and nothing to see in the editor. `XmlEdit` gained `MoveAfter`,
+   `MoveBefore`, `InsertAfter` and `RemoveWithIndent`; the five reorder operations,
+   paste, duplicate and both deletes go through them, and `Ensure` puts a new
+   element behind the last child instead of behind the closing tag's indent.
+3. **Deleting the only window of a file lost the deletion.** The original's save
+   list is `windows.filter(w=>w.dirty)`, and after removing a file's last window
+   nothing dirty names that file any more. `Package.DirtyFiles` and `Package.Docs`
+   close it — the latter also makes files reachable that hold nothing but
+   templates, which were simply thrown away after ingest before.
+
+`Package` also gained **`OriginalPaths`**: the file keys are lower-cased so
+references resolve case-insensitively, and exporting from those alone would have
+renamed all 10,439 files (`Assets/` → `assets/`).
+
+**18 new tests** (`PackageWriterTests`) plus two real-package cases: the byte-exact
+round trip, and the whole package through a ZIP export and back with every file
+unchanged. **172/172 green**, smoke test unchanged at 107 windows / 3114 elements /
+0 exceptions. Counter-checked by breaking three rules on purpose — the loader's
+`PreserveWhitespace` (12 tests fired), the encoding rule (3) and the indentation
+carrying (1). A fourth counter-check was **instructive by failing**: swapping
+`SaveOptions.DisableFormatting` for `SaveOptions.None` changes nothing, because
+XLinq does not re-indent an element that already has text children. The flag that
+carries the whole promise is the **loader's**, not the writer's.
+
+Verified against the real package end to end: `chat_window.xml` nudged, given a
+`<Data>`, and one element moved forward, then saved — the diff is exactly the moved
+block, the two changed positions and one added line, in a 500-line file.
+
+**Not verified:** the buttons themselves. The app was started and the toolbar
+checked by screenshot (three buttons, "Save changes…" correctly disabled), but there
+is no input automation on this machine, so the dialogs could not be clicked through.
+See "open questions" — including how to get a screenshot here at all, which took a
+couple of attempts.
+
+**Next step:** the inspection report (`#bReport`). Every source is in place —
+`RenderedWindow.Failures`, `MissingTemplateCount`, `Clipped`,
+`Package.MissingTemplates`/`MissingTextures` — and it now has one more thing worth
+reporting: the files whose declared encoding does not match their bytes.
 
 ### 2026-07-30 (2) — the property editor
 

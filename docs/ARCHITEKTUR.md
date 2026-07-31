@@ -108,7 +108,7 @@ important ones, because the rendering port needs them immediately:
 | `Canvas 2D` (`slice`, `draw*`) | `SKCanvas` | done (`TextureCache`, `NineSlice`) |
 | DOM nodes for elements | `SKPicture` + `RenderedElement` | done |
 | DOM + CSS (interface) | Avalonia (XAML) | preview done, editor open |
-| `Blob` + `<a download>` | `File.WriteAllBytes` / save dialog | open (export) |
+| `Blob` + `<a download>` | `File.WriteAllBytes` / save dialog | done (`PackageWriter`) |
 | `File`/`webkitdirectory` | `StorageProvider` / file system | done (loading) |
 
 Two functions the browser fundamentally could not do and that now become
@@ -117,17 +117,31 @@ possible: `ClientLoadAction` (loading from the game folder) and
 
 ---
 
-## 6. Saving and diffs
+## 6. Saving and diffs — **settled 2026-07-31**
 
-`System.Xml.Linq` normalises the formatting when it serialises. Since packages
-are edited by people, clean diffs are desirable. Two routes:
+Neither of the two routes sketched here is needed. The loader parses with
+`LoadOptions.PreserveWhitespace`, so every line break and indent of the file is
+in the tree as a text node; serialising them back out reproduces the file
+exactly. An untouched file comes out **byte for byte** as it went in — measured
+against all 105 XML files of the reference package — and a changed one differs
+only where it was changed.
 
-1. `XmlWriterSettings` with matching indentation — simple, but may change the
-   whole file.
-2. Replace only changed nodes textually in the original text — the best diffs,
-   more work.
+Two things that had to follow from it, both in `Core/Editing/PackageWriter.cs`:
 
-Recommendation: start with (1), move to (2) should the diffs get in the way.
+- **The encoding is taken from the bytes, not from the declaration.** 97 of the
+  105 files hold UTF-8 under `encoding="ISO-8859-1"`, because a browser `Blob`
+  writes UTF-8 whatever the header says — that is what the original leaves
+  behind. Writing them "as declared" would rewrite every umlaut in files nobody
+  opened.
+- **Structural edits carry their indentation** (`XmlEdit.MoveAfter`,
+  `InsertAfter`, `RemoveWithIndent`). With the whitespace preserved, an element
+  moved on its own leaves its indent behind and two elements end up on one line.
+  None of that is visible in the editor; it shows up in the file.
+
+The old routes for the record: (1) `XmlWriterSettings` with matching
+indentation — simple, but rewrites the whole file. (2) Replacing changed nodes
+textually — the best diffs, much more work. Preserved whitespace gives (2)'s
+result for less than (1)'s effort.
 
 ---
 

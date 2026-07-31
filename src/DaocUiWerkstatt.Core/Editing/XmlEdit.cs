@@ -32,8 +32,95 @@ public static class XmlEdit
         // The namespace of the parent, so a namespaced document stays
         // consistent. DAoC files carry none, and then this is simply "".
         var created = new XElement(node.Name.Namespace + tag);
-        node.Add(created);
+
+        // Behind the last child element, on a line of its own. Appending to the
+        // node instead would put the new element after the whitespace that
+        // indents the closing tag — the tag would then sit on the same line and
+        // a one-value change would show up as two changed lines in the diff.
+        var last = node.Elements().LastOrDefault();
+        var indent = last is null ? null : IndentOf(last);
+        if (last is not null && indent is not null) last.AddAfterSelf(indent.Value, created);
+        else node.Add(created);
+
         return created;
+    }
+
+    // -----------------------------------------------------------------
+    // Indentation
+    // -----------------------------------------------------------------
+    //
+    // The loader parses with LoadOptions.PreserveWhitespace, so every line
+    // break and indent of the file is in the tree as a text node. That is what
+    // lets PackageWriter write an untouched file back byte for byte — and it
+    // means an element moved on its own leaves its indentation behind. Two
+    // elements end up on one line, the diff covers half the file, and none of
+    // it is visible in the editor.
+    //
+    // The rule that holds it together: an element travels with the whitespace
+    // in front of it, and lands in front of the whitespace of the element it
+    // displaces.
+
+    /// <summary>
+    /// The whitespace directly in front of a node — its indentation — or null
+    /// when the document carries none (parsed without
+    /// <see cref="LoadOptions.PreserveWhitespace"/>, or all on one line).
+    /// </summary>
+    public static XText? IndentOf(XNode node) =>
+        node.PreviousNode is XText t && t.Value.Trim().Length == 0 ? t : null;
+
+    /// <summary>
+    /// Take the node out of the tree together with its indentation, and return
+    /// both so they can be put back somewhere else.
+    /// </summary>
+    private static (XText? Indent, XElement Element) Detach(XElement el)
+    {
+        var indent = IndentOf(el);
+        indent?.Remove();
+        el.Remove();
+        return (indent, el);
+    }
+
+    /// <summary>Put a detached element back behind <paramref name="anchor"/>.</summary>
+    private static void PlaceAfter(XElement anchor, (XText? Indent, XElement Element) it)
+    {
+        if (it.Indent is not null) anchor.AddAfterSelf(it.Indent, it.Element);
+        else anchor.AddAfterSelf(it.Element);
+    }
+
+    /// <summary>
+    /// Put a detached element back in front of <paramref name="anchor"/> — in
+    /// front of the anchor's own indentation, so that the anchor keeps it and
+    /// the newcomer starts the line.
+    /// </summary>
+    private static void PlaceBefore(XElement anchor, (XText? Indent, XElement Element) it)
+    {
+        XNode at = IndentOf(anchor) ?? (XNode)anchor;
+        if (it.Indent is not null) at.AddBeforeSelf(it.Indent, it.Element);
+        else at.AddBeforeSelf(it.Element);
+    }
+
+    /// <summary>Move an element behind <paramref name="anchor"/>, indentation and all.</summary>
+    public static void MoveAfter(XElement el, XElement anchor) => PlaceAfter(anchor, Detach(el));
+
+    /// <summary>Move an element in front of <paramref name="anchor"/>, indentation and all.</summary>
+    public static void MoveBefore(XElement el, XElement anchor) => PlaceBefore(anchor, Detach(el));
+
+    /// <summary>
+    /// Insert a new element behind <paramref name="anchor"/>, on a line of its
+    /// own with the anchor's indentation.
+    /// </summary>
+    public static void InsertAfter(XElement anchor, XElement fresh)
+    {
+        var indent = IndentOf(anchor);
+        if (indent is not null) anchor.AddAfterSelf(new XText(indent.Value), fresh);
+        else anchor.AddAfterSelf(fresh);
+    }
+
+    /// <summary>Remove an element and the indentation that belonged to it.</summary>
+    public static void RemoveWithIndent(XElement el)
+    {
+        IndentOf(el)?.Remove();
+        el.Remove();
     }
 
     /// <summary>

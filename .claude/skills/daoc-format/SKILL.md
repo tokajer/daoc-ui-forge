@@ -67,7 +67,13 @@ The ported counterparts in the current repository:
 | `renderInspector`, `field`, `colorRow` | `App/PropertyEditor.cs`                      | done |
 | `drawElTree`                        | `App/ElementTreeView.cs`                        | done |
 | `pickFrom`                          | `App/PickerDialog.cs`                           | done |
-| saving, export, template and texture lists | `App/` — **open, next up**               | **open** |
+| `serializeFile`, `#bSave`, `#bZip`  | `Core/Editing/PackageWriter.cs`                 | done, tested |
+| save/export buttons, dirty guard    | `App/MainWindow.axaml{,.cs}`                    | done |
+| `#bReport` (inspection report)      | `Core/Inspection/InspectionReport.cs`, `App/ReportDialog.cs` | done, tested |
+| `drawTplList`, `renderTplInspector` | `Core/Editing/TemplateCatalog.cs`, `App/TemplateEditor.cs` | done, tested |
+| `drawTexList`, `renderTexInspector` | `Core/Editing/TextureCatalog.cs`, `App/TextureView.cs` | done, tested |
+| `switchPanel` (the three lists)     | `App/MainWindow.axaml{,.cs}`                    | done |
+| `#bNewTpl`, `#mAsset` (create)      | —                                               | **open** |
 | `ClientLoadAction` (game folder)    | newly possible on the desktop                   | **open** |
 | `CreateFontAction` (create a TTF)   | newly possible on the desktop                   | **open** |
 
@@ -214,6 +220,46 @@ checklist.
   has a name — nearly all of them — the file still carries the old one afterwards.
   And `<WindowId>` is not unique. `XmlEdit.WindowIdKey` writes the tag the id came
   from.
+- **The original writes UTF-8 under an ISO-8859-1 header.** Its `serializeFile`
+  hands a JavaScript string to a `Blob`, and the browser encodes that as UTF-8 —
+  while the declaration it keeps (or prepends) says `ISO-8859-1`. Every umlaut in
+  a saved file therefore contradicts its own header, and 97 of the 105 files of
+  the reference package are already in that state. `PackageWriter` takes the
+  encoding **from the bytes** (`PackageLoader.XmlEncodingOf`), not from the
+  declaration: repairing it would rewrite files nobody touched, and mixing the
+  two would give one file in two encodings. Before porting anything that writes
+  text, ask what encoding the bytes actually have.
+- **The original's inspection report only knows the windows you opened.** Its
+  `missingTex` is a set that `slice` fills **while drawing** (line 924), and
+  `#bReport` reads it. A package that was loaded and never clicked through
+  therefore reports "no missing textures" no matter how many are missing.
+  `InspectionReport.Build` draws every window first, which is what makes the
+  numbers mean anything — and is why it takes a few seconds and returns a value
+  instead of writing into the interface.
+- **Deleting the only window of a file loses the deletion.** The original builds
+  its save list from `windows.filter(w=>w.dirty)`. Remove the last window of a
+  file and no dirty window names that file any more, so it is never written.
+  `PackageEditor.DeleteWindow` therefore notes the file itself in
+  `Package.DirtyFiles`, and `PackageWriter.ChangedFiles` reads both. The same
+  hole swallows files that hold nothing but templates — which is why
+  `Package.Docs` keeps every parsed document, not only those a window points at.
+- **The template pane of the original loses templates in three ways.** Its
+  "apply XML" writes the parsed node back under the *old* key
+  (`templates[t.type][t.nm]=nn`), so renaming a template in that box leaves the
+  package pointing at the new node under the old name and nothing finds it under
+  the new one. Its delete does `delete byName[t.nm]` outright, which — with
+  duplicate names, where the last one loaded wins (§4) — throws away the entry of
+  a template that is still there. And its "used in" list asks four tags, two of
+  which are the same question (`tx` is case-insensitive), while its own renderer
+  honours six: `TemplateName`, `HRButtonTemplateName`, `ImageAreaTemplateName`,
+  `BackgroundTemplateName`, `ForegroundTemplateName`, `IconTemplateName`.
+  `TemplateCatalog` re-reads name and type from the new XML, hands the lookup to
+  a surviving namesake, and asks all six tags.
+- **Its texture use count only sees what sits below a template.** `drawTexList`
+  walks `templates` and counts the `<TextureName>` under each — so an element
+  naming its texture directly counts as zero and the list says "unused". In the
+  reference package that is 18 of 878 references. `TextureCatalog.UseCounts`
+  counts across the whole document.
 - **The box of an element is not always as large as `<Width>`.** `renderEl` sets
   `el.style.width` only under `if(w)`. Without `<Width>` the box was content-wide
   (CSS shrink-to-fit) — `overflow:hidden` clips nothing there, and horizontal
@@ -237,6 +283,20 @@ checklist.
   The template is looked up by the exact type, so `ElementTreeView : ListBox` found
   no theme and drew nothing at all — an empty pane with the items present and
   invisible. `protected override Type StyleKeyOverride => typeof(ListBox);`
+- **Preserved whitespace makes structural edits leave their indentation
+  behind.** Because the loader parses with `LoadOptions.PreserveWhitespace` (the
+  thing that makes byte-exact saving possible at all), the indent in front of an
+  element is a text node of its own. `def.Remove()` followed by
+  `other.AddBeforeSelf(def)` moves the element but not its indent — two elements
+  end up on one line and the diff covers half the file. Nothing of it is visible
+  in the editor. The rule: an element travels with the whitespace in front of it
+  and lands in front of the whitespace of the element it displaces
+  (`XmlEdit.MoveAfter`/`MoveBefore`/`InsertAfter`/`RemoveWithIndent`).
+- **`WindowTemplate` ends in "Template" too.** The generic collection rule (§4)
+  spells the exclusion out for a reason, and any filter phrased as "below
+  something whose tag ends in Template" silently takes every window with it.
+  Found while writing a counter-check that then passed when it should have
+  failed — which is the counter-check earning its keep in the other direction.
 - **Drive the real app before calling app work done.** Both faults above pass every
   unit test and every build: they only show up on screen. The two that were caught
   this way had been invisible for a full feature.
@@ -244,7 +304,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 149/149.
+.NET 10 under Linux. Current state: 207/207.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:
@@ -265,12 +325,13 @@ Checkpoints settled that way (do not reopen them):
    The tests need `SkiaSharp.NativeAssets.Linux`, otherwise `libSkiaSharp.so` is
    missing and the headless test run fails.
 
+4. ~~**`XDocument.Parse` with `PreserveWhitespace`**~~ — **settled 2026-07-31:**
+   the formatting survives in full. All 105 XML files of the reference package
+   come back out of `PackageWriter` byte for byte, so no textual node
+   replacement is needed (`docs/ARCHITEKTUR.md` §6).
+
 Still open:
 
-4. **`XDocument.Parse` with `PreserveWhitespace`**: check whether the formatting
-   survives a later save. For clean diffs, possibly replace only changed nodes
-   textually instead of re-serialising the whole tree (see
-   `docs/ARCHITEKTUR.md` §4).
 5. ~~**The drawing layer has not a single test.**~~ — `ElementRenderer` and
    `WindowRenderer` have 46 cases between them, and the geometry rules from §4 are
    pinned down. What stays open are tests of their own for `NineSlice`
@@ -309,20 +370,28 @@ because 217 of them belong to tabs that are not the active one — as it should 
 ## 7. Next steps (recommended order)
 
 The drawing layer has been complete since 2026-07-29, the preview and the property
-editor since 2026-07-30. From here on the app gets built; `Core` stays free of
-UI (§3) — the editing rules live in `Core/Editing/` for exactly that reason.
+editor since 2026-07-30, saving, export and the inspection report since 2026-07-31. From here on the app
+gets built; `Core` stays free of UI (§3) — the editing rules live in
+`Core/Editing/` for exactly that reason.
 
-1. **Saving and export**: individual XML or a ZIP. `WindowDef.Dirty` is set by the
-   editor and shown in the list.
-2. **Inspection report**: `RenderedWindow.Failures`, `MissingTemplateCount`,
-   `Clipped` as well as `Package.MissingTemplates`/`MissingTextures`. Filter out
-   `none` and undeclared names — faithful to the original, but noise.
-3. **Localisation**: English is the primary language, German a selectable second
+1. ~~**Saving and export**~~ — done: `Core/Editing/PackageWriter.cs` plus the
+   three buttons. An untouched file keeps its bytes (§6, checkpoint 4).
+2. ~~**Inspection report**~~ — done: `Core/Inspection/InspectionReport.cs` plus
+   `App/ReportDialog.cs`. Missing templates, undeclared textures, textures from
+   the game folder, failed elements, clipped windows, and the files whose
+   declared encoding contradicts their bytes. `none` is filtered; undeclared
+   names are **not**, because "stays empty in the game" is the point of that
+   section.
+3. ~~**Template and texture lists**~~ — done: `Core/Editing/TemplateCatalog.cs`
+   and `TextureCatalog.cs` plus `App/TemplateEditor.cs` and `App/TextureView.cs`,
+   with the three-way list switch on the left. What is still open is
+   **creating** one (`#bNewTpl`, `#mAsset`).
+4. **Localisation**: English is the primary language, German a selectable second
    one. Collect user-visible strings while doing so instead of scattering them
    further. Note that this needs `InvariantGlobalization` off, which arms the
    decimal-separator trap — see §5.
-4. **New functions**: `ClientLoadAction` (load from the game folder),
-   `CreateFontAction` (create a TTF).
+5. **New functions**: `ClientLoadAction` (load from the game folder),
+   `CreateFontAction` (create a TTF), creating templates and binding textures.
 
 After every rendering change, run the ported checks (see
 `.claude/skills/daoc-format/pruefung.md`).

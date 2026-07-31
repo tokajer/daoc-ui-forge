@@ -1,3 +1,4 @@
+using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Ingest;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
@@ -114,5 +115,87 @@ public class RealPackageTests
         // original.
         Assert.True(drawn > defs * 0.8,
             $"only {drawn} of {defs} element nodes drawn");
+    }
+
+    /// <summary>
+    /// The promise saving rests on (ARCHITEKTUR §6): a file nobody touched comes
+    /// out of <see cref="PackageWriter"/> byte for byte as it went in. Only then
+    /// does a change produce a diff of the changed lines instead of the whole
+    /// file — and only then is "export the package" harmless for the 100-odd
+    /// files the session never looked at.
+    ///
+    /// <para>Real XML, and plenty of it, is what makes this worth testing:
+    /// German umlauts in ISO-8859-1, tabs for indentation, comments before the
+    /// root element, one file with a declaration that names no encoding.</para>
+    /// </summary>
+    [Fact]
+    public void UntouchedFilesAreWrittenBackUnchanged()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        Assert.NotEmpty(pkg.Docs);
+
+        var differing = new List<string>();
+        foreach (var key in pkg.Docs.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            byte[] before = pkg.Files[key];
+            byte[] after = PackageWriter.SerializeFile(pkg, key);
+            if (!before.AsSpan().SequenceEqual(after))
+                differing.Add($"{key}: {Excerpt(before, after)}");
+        }
+
+        Assert.True(differing.Count == 0,
+            $"{differing.Count} of {pkg.Docs.Count} files changed:\n" +
+            string.Join("\n", differing.Take(5)));
+    }
+
+    /// <summary>
+    /// The export survives a real package: 10,000-odd files through the ZIP
+    /// and back in, with the windows, the templates and the textures still
+    /// there. The synthetic test cannot say that — it has three files.
+    /// </summary>
+    [Fact]
+    public void The_package_exports_as_a_zip_and_loads_back_complete()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+
+        using var ms = new MemoryStream();
+        PackageWriter.WriteZip(pkg, ms);
+        ms.Position = 0;
+
+        var again = PackageLoader.LoadFromZip(ms);
+
+        Assert.Equal(pkg.Files.Count, again.Files.Count);
+        Assert.Equal(pkg.Windows.Count, again.Windows.Count);
+        Assert.Equal(pkg.ByNameLc.Count, again.ByNameLc.Count);
+        Assert.Equal(pkg.Textures.Count, again.Textures.Count);
+        Assert.Equal(
+            pkg.Windows.Select(w => w.Id).OrderBy(x => x, StringComparer.Ordinal),
+            again.Windows.Select(w => w.Id).OrderBy(x => x, StringComparer.Ordinal));
+
+        // And the bytes of the files themselves, not just their number.
+        foreach (var kv in pkg.Files)
+            Assert.True(kv.Value.AsSpan().SequenceEqual(again.Files[kv.Key]),
+                $"{kv.Key}: bytes changed on the way through the ZIP");
+    }
+
+    /// <summary>Where two byte arrays first differ, with a little context around it.</summary>
+    private static string Excerpt(byte[] a, byte[] b)
+    {
+        int i = 0;
+        while (i < a.Length && i < b.Length && a[i] == b[i]) i++;
+
+        static string Show(byte[] x, int from, int len) =>
+            System.Text.Encoding.Latin1.GetString(
+                    x, Math.Max(0, from), Math.Clamp(len, 0, Math.Max(0, x.Length - Math.Max(0, from))))
+                .Replace("\n", "\\n").Replace("\t", "\\t");
+
+        return $"{a.Length} vs {b.Length} bytes, first difference at {i}: " +
+               $"…{Show(a, i - 30, 70)}… against …{Show(b, i - 30, 70)}…";
     }
 }

@@ -19,16 +19,32 @@ dotnet test
 The suite covers: TGA/DDS decoders, TTF metrics, ingest (root filter, the `<n>`
 short form, "the last template wins", `WindowId` not used as the id), reference
 data, `ElementRenderer` (geometry rules from §4, states, report, pixel tests),
-`WindowRenderer` (tabs, tab membership, content extent, title zone, overflow) and
+`WindowRenderer` (tabs, tab membership, content extent, title zone, overflow),
 `Core/Editing` (which tag a value is written into, drawing order, clipboard,
-visibility, renaming and removing windows, the pick lists). Let it grow along with
-every addition.
+visibility, renaming and removing windows, the pick lists) and `PackageWriter`
+(byte-exact round trip, the encoding of a file against the one it declares,
+indentation on structural edits, which files count as changed, ZIP export),
+`InspectionReport` (which of the four template and texture cases lands in which
+section) and the two catalogs (`TemplateCatalog`: the sorting, the filter, how a
+field is classified by its shape, where a template is used, delete and replace
+with the lookup tables kept straight; `TextureCatalog`: the use counts and the
+slice geometry). Let it grow along with every addition.
+
+Two of the checks run against the **real** package (`RealPackageTests`): every
+one of its XML files has to come back out of the writer unchanged, and the whole
+package has to survive a ZIP export and a reload. Both are silently skipped when
+no package is there.
 
 **Work in the app is not covered by this and must be driven by hand.** Two faults
 of the property editor passed every test and every build and only showed on screen:
 a `TextBox` that reports its initial value as a change, and a `ListBox` subclass
 that draws nothing without `StyleKeyOverride` (SKILL §5b). Take a screenshot of the
 running app against `ui-files/custom` and look at it.
+
+There is no way to click on this machine (see `FORTSCHRITT.md`, "open questions"),
+so a pane that needs a click to reach cannot be seen. The command line is the way
+in: `<package> [window] [--template=name] [--texture=name]` opens the app with
+that pane showing and that entry picked.
 
 ## What is still to be rebuilt as a test
 

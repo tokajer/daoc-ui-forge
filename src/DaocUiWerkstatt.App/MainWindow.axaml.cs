@@ -8,7 +8,9 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Ingest;
+using DaocUiWerkstatt.Core.Inspection;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
 
@@ -51,8 +53,39 @@ public partial class MainWindow : Window
     private WindowDef? _current;
     private RenderedWindow? _rendered;
 
+    /// <summary>Which of the three lists on the left is showing (<c>panelMode</c>).</summary>
+    private enum ListPane
+    {
+        Windows,
+        Templates,
+        Textures,
+    }
+
+    /// <summary>
+    /// Which panel takes the "Properties" side on the right. A template and a
+    /// texture are inspected in the same place an element is — the original
+    /// writes all three into <c>#insp</c>.
+    /// </summary>
+    private enum Inspector
+    {
+        Element,
+        Template,
+        Texture,
+    }
+
+    private ListPane _listPane = ListPane.Windows;
+    private Inspector _inspector = Inspector.Element;
+
+    /// <summary>The template the editor on the right is showing, if any.</summary>
+    private TemplateEntry? _currentTemplate;
+
     /// <summary>Which window to select once a package is loaded, if any.</summary>
     private string? _wantedWindow;
+
+    /// <summary>Which template or texture to show instead (command line).</summary>
+    private string? _wantedTemplate;
+
+    private string? _wantedTexture;
 
     /// <summary>The filter the list was last built with (see FillWindowList).</summary>
     private string? _lastFilter;
@@ -68,9 +101,17 @@ public partial class MainWindow : Window
     /// <param name="initialWindow">
     /// Window to select instead of the first one. Null selects the first.
     /// </param>
-    public MainWindow(string? initialPackage, string? initialWindow = null)
+    /// <param name="initialTemplate">
+    /// Template to show instead, on the template pane. The same idea as
+    /// <paramref name="initialWindow"/>, one list further along.
+    /// </param>
+    /// <param name="initialTexture">Texture to show, on the texture pane.</param>
+    public MainWindow(string? initialPackage, string? initialWindow = null,
+        string? initialTemplate = null, string? initialTexture = null)
     {
         _wantedWindow = initialWindow;
+        _wantedTemplate = initialTemplate;
+        _wantedTexture = initialTexture;
 
         InitializeComponent();
 
@@ -79,12 +120,25 @@ public partial class MainWindow : Window
         // The dirty mark of the original (.winitem.dirty .dot): a window with
         // unsaved changes is worth seeing without opening it.
         WindowList.ItemTemplate = new FuncDataTemplate<WindowDef>((w, _) => WindowRow(w), true);
+        TemplateList.ItemTemplate = new FuncDataTemplate<TemplateEntry>((t, _) => TemplateRow(t), true);
+        TextureList.ItemTemplate = new FuncDataTemplate<TextureEntry>((t, _) => TextureRow(t), true);
 
         OpenFolderButton.Click += OnOpenFolder;
         OpenZipButton.Click += OnOpenZip;
 
-        FilterBox.TextChanged += (_, _) => FillWindowList();
+        SaveWindowButton.Click += OnSaveWindow;
+        SaveChangedButton.Click += OnSaveChanged;
+        ExportZipButton.Click += OnExportZip;
+        ReportButton.Click += OnReport;
+
+        FilterBox.TextChanged += (_, _) => FillCurrentList();
         WindowList.SelectionChanged += OnWindowSelected;
+        TemplateList.SelectionChanged += OnTemplateSelected;
+        TextureList.SelectionChanged += OnTextureSelected;
+
+        WindowsTab.Click += (_, _) => ShowList(ListPane.Windows);
+        TemplatesTab.Click += (_, _) => ShowList(ListPane.Templates);
+        TexturesTab.Click += (_, _) => ShowList(ListPane.Textures);
 
         ZoomSlider.ValueChanged += (_, _) =>
         {
@@ -135,6 +189,11 @@ public partial class MainWindow : Window
         Properties.Confirm = AskAsync;
         Properties.Changed += OnEdited;
 
+        TemplateInspector.Confirm = AskAsync;
+        TemplateInspector.Changed += OnTemplateEdited;
+        TemplateInspector.WindowRequested += (_, win) => GoToWindow(win);
+        TextureInspector.TemplateRequested += (_, name) => GoToTemplate(name);
+
         // Opening from the constructor would be too early: setting
         // ListBox.SelectedIndex before the control is attached to the visual
         // tree does not survive the first layout pass, and the window that got
@@ -160,6 +219,8 @@ public partial class MainWindow : Window
 
     private async void OnOpenFolder(object? sender, RoutedEventArgs e)
     {
+        if (!await ConfirmDiscardAsync()) return;
+
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = "Choose a UI package folder",
@@ -172,6 +233,8 @@ public partial class MainWindow : Window
 
     private async void OnOpenZip(object? sender, RoutedEventArgs e)
     {
+        if (!await ConfirmDiscardAsync()) return;
+
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Choose a UI package (ZIP)",
@@ -199,13 +262,19 @@ public partial class MainWindow : Window
             _package = pkg;
             _context = new RenderContext(pkg, _options);
             _current = null;
+            _currentTemplate = null;
             _lastFilter = null;          // a new package always rebuilds the list
             WindowList.ItemsSource = null;
+            TemplateList.ItemsSource = null;
+            TextureList.ItemsSource = null;
             Preview.Show(null);
             ElementTree.Fill(null, null);
             Properties.Show(null, null, null);
+            TemplateInspector.Show(null, null);
+            TextureInspector.Show(null, null);
 
-            FillWindowList();
+            _inspector = Inspector.Element;
+            ShowList(ListPane.Windows);
 
             // Show something straight away — the original also jumps to
             // windows[0] once a package is in.
@@ -213,6 +282,11 @@ public partial class MainWindow : Window
             _wantedWindow = null;
             if (WindowList.ItemCount > 0)
                 WindowList.SelectedIndex = Math.Max(0, wanted);
+
+            // …unless the command line asked for one of the other two panes.
+            if (_wantedTemplate is not null) GoToTemplate(_wantedTemplate);
+            else if (_wantedTexture is not null) GoToTexture(_wantedTexture);
+            _wantedTemplate = _wantedTexture = null;
 
             StatusText.Text =
                 $"{pkg.Windows.Count} windows · {pkg.ByNameLc.Count} templates · " +
@@ -223,6 +297,204 @@ public partial class MainWindow : Window
         {
             StatusText.Text = "Could not load package: " + ex.Message;
         }
+
+        UpdateSaveButtons();
+    }
+
+    // -----------------------------------------------------------------
+    // Saving and export
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Which buttons make sense right now. The original disables <c>#bSave</c>
+    /// and <c>#bZip</c> until something is dirty; the export stays available,
+    /// because turning a folder package into a ZIP is worth doing without an
+    /// edit in it.
+    /// </summary>
+    private void UpdateSaveButtons()
+    {
+        bool loaded = _package is not null;
+        bool changed = loaded && PackageWriter.ChangedFiles(_package!).Count > 0;
+
+        SaveWindowButton.IsEnabled = loaded && _current is not null;
+        SaveChangedButton.IsEnabled = changed;
+        ExportZipButton.IsEnabled = loaded;
+        ReportButton.IsEnabled = loaded && !_reportRunning;
+    }
+
+    /// <summary>The report draws the whole package; a second run in parallel
+    /// would use the same caches from two threads.</summary>
+    private bool _reportRunning;
+
+    /// <summary>
+    /// The inspection report (<c>#bReport</c>). It draws every window, because
+    /// the missing textures are only known once something has tried to load
+    /// them — which is why the original's report knows only about the windows
+    /// somebody opened.
+    ///
+    /// <para>That takes a few seconds on a real package, so it runs off the UI
+    /// thread. It builds a render context of its own and touches nothing the
+    /// preview is using.</para>
+    /// </summary>
+    private async void OnReport(object? sender, RoutedEventArgs e)
+    {
+        if (_package is null || _reportRunning) return;
+
+        var pkg = _package;
+        _reportRunning = true;
+        UpdateSaveButtons();
+        StatusText.Text = "Inspecting the package…";
+
+        try
+        {
+            var report = await Task.Run(() => InspectionReport.Build(pkg));
+
+            // The package may have been swapped while it ran.
+            if (!ReferenceEquals(pkg, _package)) return;
+
+            StatusText.Text = report.Summary;
+            await ReportDialog.ShowAsync(this, report);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not build the report: " + ex.Message;
+        }
+        finally
+        {
+            _reportRunning = false;
+            UpdateSaveButtons();
+        }
+    }
+
+    /// <summary>
+    /// Ask before throwing unsaved changes away — the guard the original puts
+    /// in front of reloading and of a new project (lines 3264, 3283).
+    /// </summary>
+    /// <returns>Whether to carry on.</returns>
+    private async Task<bool> ConfirmDiscardAsync()
+    {
+        if (_package is null) return true;
+
+        int files = PackageWriter.ChangedFiles(_package).Count;
+        if (files == 0) return true;
+
+        return await AskAsync(
+            $"{files} changed {(files == 1 ? "file has" : "files have")} not been saved. " +
+            "Loading another package throws those changes away. Continue?");
+    }
+
+    /// <summary>
+    /// Write the file the selected window lives in. A file usually holds
+    /// several windows, so the message says how many went with it — the
+    /// original hands the file over silently and its name alone does not tell
+    /// you that the neighbours were written too.
+    /// </summary>
+    private async void OnSaveWindow(object? sender, RoutedEventArgs e)
+    {
+        if (_package is null || _current is null) return;
+
+        string suggested = System.IO.Path.GetFileName(_package.PathOf(_current.File));
+        var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save the file of this window",
+            SuggestedFileName = suggested,
+            DefaultExtension = "xml",
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("XML file") { Patterns = new[] { "*.xml" } },
+            },
+        });
+        if (target?.TryGetLocalPath() is not string path) return;
+
+        string file = _current.File;
+        int windows = _package.Windows.Count(w => w.File == file);
+
+        Save(() =>
+        {
+            PackageWriter.SaveFileAs(_package, file, path);
+            return $"Saved: {System.IO.Path.GetFileName(path)} " +
+                   $"({windows} {(windows == 1 ? "window" : "windows")})";
+        });
+    }
+
+    /// <summary>
+    /// Write every changed file into a folder, keeping the package's structure.
+    /// Choosing the package's own folder overwrites the originals, which is
+    /// what "save my edits" means.
+    /// </summary>
+    private async void OnSaveChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_package is null) return;
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Where should the changed files go?",
+            AllowMultiple = false,
+        });
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is not string dir) return;
+
+        Save(() =>
+        {
+            var written = PackageWriter.SaveChanged(_package, dir);
+            return written.Count switch
+            {
+                0 => "Nothing to save.",
+                1 => $"Saved: {written[0]}",
+                _ => $"Saved {written.Count} files into {System.IO.Path.GetFileName(dir)}",
+            };
+        });
+    }
+
+    /// <summary>
+    /// The whole package as a ZIP — what a player installs, and the one thing
+    /// the browser version could not do: without a ZIP library it downloads the
+    /// changed files one at a time (<c>#bZip</c>).
+    /// </summary>
+    private async void OnExportZip(object? sender, RoutedEventArgs e)
+    {
+        if (_package is null) return;
+
+        var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export the package",
+            SuggestedFileName = "ui-package.zip",
+            DefaultExtension = "zip",
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("ZIP archive") { Patterns = new[] { "*.zip" } },
+            },
+        });
+        if (target?.TryGetLocalPath() is not string path) return;
+
+        Save(() =>
+        {
+            PackageWriter.SaveZip(_package, path);
+            return $"Exported: {System.IO.Path.GetFileName(path)} " +
+                   $"({_package.Files.Count} files)";
+        });
+    }
+
+    /// <summary>
+    /// Run a save, report it, and put the window list and the buttons back in
+    /// step — the dirty dots are cleared by the writer, and nothing else
+    /// notices that on its own.
+    /// </summary>
+    private void Save(Func<string> action)
+    {
+        try
+        {
+            StatusText.Text = action();
+        }
+        catch (Exception ex)
+        {
+            // A full disk, a read-only folder, a path that vanished. Losing the
+            // dirty marks over it would be the worse outcome, and the writer
+            // only clears them once it is through.
+            StatusText.Text = "Could not save: " + ex.Message;
+        }
+
+        FillWindowList(force: true);
+        UpdateSaveButtons();
     }
 
     /// <summary>One row of the window list: the name, its file, a dot when it is dirty.</summary>
@@ -287,12 +559,239 @@ public partial class MainWindow : Window
             .ToList();
 
         WindowList.ItemsSource = rows;
+        SetCount(rows.Count, _package.Windows.Count, "windows");
 
         if (keep is not null)
         {
             int back = rows.FindIndex(w => ReferenceEquals(w, keep));
             if (back >= 0) WindowList.SelectedIndex = back;
         }
+    }
+
+    // -----------------------------------------------------------------
+    // The three lists on the left
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Switch the left-hand list (<c>switchPanel</c> in the original). The
+    /// filter box is shared by all three, which is why its watermark says which
+    /// list it is filtering.
+    /// </summary>
+    private void ShowList(ListPane pane)
+    {
+        _listPane = pane;
+
+        WindowsTab.IsChecked = pane == ListPane.Windows;
+        TemplatesTab.IsChecked = pane == ListPane.Templates;
+        TexturesTab.IsChecked = pane == ListPane.Textures;
+
+        WindowList.IsVisible = pane == ListPane.Windows;
+        TemplateList.IsVisible = pane == ListPane.Templates;
+        TextureList.IsVisible = pane == ListPane.Textures;
+
+        FilterBox.Watermark = pane switch
+        {
+            ListPane.Templates => "Filter templates…",
+            ListPane.Textures => "Filter textures…",
+            _ => "Filter windows…",
+        };
+
+        FillCurrentList();
+    }
+
+    private void FillCurrentList()
+    {
+        switch (_listPane)
+        {
+            case ListPane.Templates: FillTemplateList(); break;
+            case ListPane.Textures: FillTextureList(); break;
+            default: FillWindowList(); break;
+        }
+    }
+
+    /// <summary>"shown / all", the count of the original (<c>#wcount</c>).</summary>
+    private void SetCount(int shown, int all, string what) =>
+        ListCount.Text = shown == all ? $"{all} {what}" : $"{shown} / {all} {what}";
+
+    /// <summary>One row of the template list: the name, and its type beside it.</summary>
+    private static Control TemplateRow(TemplateEntry t) => Row(t.Name, t.ShortType);
+
+    /// <summary>
+    /// One row of the texture list: the name, and how often it is used. The
+    /// original writes a dash for "never" — worth keeping, because an unused
+    /// texture is usually a leftover.
+    /// </summary>
+    private static Control TextureRow(TextureEntry t) => Row(t.Name, t.Uses > 0 ? $"{t.Uses}×" : "—");
+
+    private static Control Row(string text, string note)
+    {
+        var panel = new DockPanel();
+
+        var hint = new TextBlock
+        {
+            Text = note,
+            Foreground = Brush.Parse("#6d6355"),
+            FontSize = 10.5,
+            Margin = new Thickness(8, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(hint, Dock.Right);
+
+        panel.Children.Add(hint);
+        panel.Children.Add(new TextBlock
+        {
+            Text = text,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return panel;
+    }
+
+    /// <summary>
+    /// The template list (<c>drawTplList</c>), sorted by type and then by name.
+    ///
+    /// <para>The original puts a sticky heading in front of each type; here the
+    /// type stands on the row itself. It survives a filter that mixes types —
+    /// which is exactly when knowing the type matters — and a row stays one
+    /// item, so the list can virtualise a thousand of them.</para>
+    /// </summary>
+    private void FillTemplateList()
+    {
+        if (_package is null) return;
+
+        var keep = TemplateList.SelectedItem as TemplateEntry;
+
+        var all = TemplateCatalog.All(_package);
+        var rows = TemplateCatalog.Filter(all, FilterBox.Text).ToList();
+
+        TemplateList.ItemsSource = rows;
+        SetCount(rows.Count, all.Count, "templates");
+
+        if (keep is null) return;
+        int back = rows.FindIndex(t => ReferenceEquals(t.Node, keep.Node));
+        if (back >= 0) TemplateList.SelectedIndex = back;
+    }
+
+    /// <summary>The texture list (<c>drawTexList</c>).</summary>
+    private void FillTextureList()
+    {
+        if (_package is null) return;
+
+        var keep = TextureList.SelectedItem as TextureEntry;
+
+        var all = TextureCatalog.All(_package);
+        var rows = TextureCatalog.Filter(all, FilterBox.Text).ToList();
+
+        TextureList.ItemsSource = rows;
+        SetCount(rows.Count, all.Count, "textures");
+
+        if (keep is null) return;
+        int back = rows.FindIndex(t => t.Name == keep.Name);
+        if (back >= 0) TextureList.SelectedIndex = back;
+    }
+
+    private void OnTemplateSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_package is null || TemplateList.SelectedItem is not TemplateEntry t) return;
+        if (ReferenceEquals(t, _currentTemplate)) return;
+
+        _currentTemplate = t;
+        _inspector = Inspector.Template;
+        TemplateInspector.Show(_package, t);
+        ShowPane(properties: true);
+    }
+
+    private void OnTextureSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_context is null || TextureList.SelectedItem is not TextureEntry t) return;
+
+        _inspector = Inspector.Texture;
+        TextureInspector.Show(_context, t);
+        ShowPane(properties: true);
+    }
+
+    /// <summary>
+    /// Go to a window from elsewhere — the "used in" buttons of the template
+    /// editor. The original does the same (line 3012).
+    /// </summary>
+    private void GoToWindow(WindowDef win)
+    {
+        ShowList(ListPane.Windows);
+
+        // The filter may be hiding it: it is shared with the list that was
+        // just showing, and a template query rarely matches a window name.
+        if (WindowList.ItemsSource is not IEnumerable<WindowDef> rows
+            || !rows.Contains(win))
+        {
+            FilterBox.Text = "";
+            FillWindowList(force: true);
+        }
+
+        WindowList.SelectedItem = win;
+        _inspector = Inspector.Element;
+        Properties.Show(_context, win, null);
+        ShowPane(properties: true);
+    }
+
+    /// <summary>
+    /// Go to a template by name — a frame on the texture preview was clicked.
+    /// </summary>
+    private void GoToTemplate(string name)
+    {
+        if (_package is null) return;
+
+        ShowList(ListPane.Templates);
+
+        if (TemplateList.ItemsSource is not IEnumerable<TemplateEntry> rows
+            || !rows.Any(t => t.Name == name))
+        {
+            FilterBox.Text = "";
+            FillTemplateList();
+            rows = TemplateList.ItemsSource as IEnumerable<TemplateEntry> ?? Array.Empty<TemplateEntry>();
+        }
+
+        var hit = rows.FirstOrDefault(t => t.Name == name);
+        if (hit is not null) TemplateList.SelectedItem = hit;
+    }
+
+    /// <summary>Go to a texture by name.</summary>
+    private void GoToTexture(string name)
+    {
+        if (_package is null) return;
+
+        ShowList(ListPane.Textures);
+
+        if (TextureList.ItemsSource is not IEnumerable<TextureEntry> rows
+            || !rows.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            FilterBox.Text = "";
+            FillTextureList();
+            rows = TextureList.ItemsSource as IEnumerable<TextureEntry> ?? Array.Empty<TextureEntry>();
+        }
+
+        var hit = rows.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (hit is not null) TextureList.SelectedItem = hit;
+    }
+
+    /// <summary>
+    /// A template was edited. The current window is drawn again — it may well
+    /// be using this very template — and the file is already marked, so the
+    /// save buttons have to be asked again.
+    /// </summary>
+    private void OnTemplateEdited(object? sender, TemplateEditEventArgs e)
+    {
+        _currentTemplate = e.Entry;
+
+        if (e.ListChanged)
+        {
+            FillTemplateList();
+            if (e.Entry is not null) TemplateList.SelectedItem =
+                (TemplateList.ItemsSource as IEnumerable<TemplateEntry>)
+                ?.FirstOrDefault(t => ReferenceEquals(t.Node, e.Entry.Node));
+        }
+
+        RenderCurrent(Preview.Selected?.Def);
+        UpdateSaveButtons();
     }
 
     /// <summary>Position of a window in the list, or -1.</summary>
@@ -328,6 +827,13 @@ public partial class MainWindow : Window
 
         RenderCurrent();
         Properties.Show(_context, _current, null);
+
+        // A template or a texture may have been under inspection; the window
+        // that was just picked is what the right-hand side is about now.
+        _inspector = Inspector.Element;
+        if (PropertiesTab.IsChecked == true) ShowPane(properties: true);
+
+        UpdateSaveButtons();
     }
 
     /// <summary>
@@ -418,12 +924,20 @@ public partial class MainWindow : Window
     // Selection and editing
     // -----------------------------------------------------------------
 
+    /// <summary>
+    /// Switch the right-hand side between the inspector and the element tree
+    /// (<c>switchInsp</c>). Which inspector that is depends on what was picked
+    /// last — an element, a template or a texture.
+    /// </summary>
     private void ShowPane(bool properties)
     {
         PropertiesTab.IsChecked = properties;
         TreeTab.IsChecked = !properties;
-        Properties.IsVisible = properties;
         ElementTree.IsVisible = !properties;
+
+        Properties.IsVisible = properties && _inspector == Inspector.Element;
+        TemplateInspector.IsVisible = properties && _inspector == Inspector.Template;
+        TextureInspector.IsVisible = properties && _inspector == Inspector.Texture;
     }
 
     /// <summary>
@@ -433,6 +947,13 @@ public partial class MainWindow : Window
     /// </summary>
     private void SelectElement(XElement? def, bool fromPreview)
     {
+        // Whatever inspector was showing, an element was just picked. The
+        // element tree stays if it was up: clicking in the preview does not
+        // switch panes in the original either — it only refills the inspector
+        // behind it.
+        _inspector = Inspector.Element;
+        if (PropertiesTab.IsChecked == true) ShowPane(properties: true);
+
         if (!fromPreview)
         {
             Preview.Select(def is null || _rendered is null
@@ -462,6 +983,7 @@ public partial class MainWindow : Window
             FillWindowList(force: true);
             if (WindowList.ItemCount > 0) WindowList.SelectedIndex = 0;
             else DimsText.Text = "";
+            UpdateSaveButtons();
             return;
         }
 
@@ -472,6 +994,10 @@ public partial class MainWindow : Window
         if (e.Structure) Properties.Show(_context, _current, e.Select);
 
         if (e.WindowList) FillWindowList(force: true);
+
+        // Every edit can be the first one — that is when "Save changes"
+        // becomes reachable.
+        UpdateSaveButtons();
     }
 
     /// <summary>

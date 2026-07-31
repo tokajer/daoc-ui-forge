@@ -32,12 +32,14 @@ public static class PackageLoader
     public static Package LoadFromDirectory(string dir)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var original = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var path in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
         {
-            string rel = Path.GetRelativePath(dir, path);
+            string rel = Path.GetRelativePath(dir, path).Replace('\\', '/');
             files[FileResolver.NormPath(rel)] = File.ReadAllBytes(path);
+            original[FileResolver.NormPath(rel)] = rel;
         }
-        return Load(files);
+        return Load(files, original);
     }
 
     /// <summary>Loads from a ZIP file.</summary>
@@ -51,6 +53,7 @@ public static class PackageLoader
     public static Package LoadFromZip(Stream zipStream)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var original = new Dictionary<string, string>(StringComparer.Ordinal);
         using var zip = new ZipArchive(zipStream, ZipArchiveMode.Read);
         foreach (var entry in zip.Entries)
         {
@@ -58,16 +61,27 @@ public static class PackageLoader
             using var es = entry.Open();
             using var ms = new MemoryStream();
             es.CopyTo(ms);
-            files[FileResolver.NormPath(entry.FullName)] = ms.ToArray();
+            string rel = entry.FullName.Replace('\\', '/');
+            files[FileResolver.NormPath(rel)] = ms.ToArray();
+            original[FileResolver.NormPath(rel)] = rel;
         }
-        return Load(files);
+        return Load(files, original);
     }
 
     /// <summary>The core: builds the package model out of raw files.</summary>
-    public static Package Load(Dictionary<string, byte[]> rawFiles)
+    /// <param name="rawFiles">Normalised path (see FileResolver.NormPath) → bytes.</param>
+    /// <param name="originalPaths">
+    /// The same keys → the spelling the file arrived under. Optional; without
+    /// it an export writes the lower-case keys (see Package.OriginalPaths).
+    /// </param>
+    public static Package Load(
+        Dictionary<string, byte[]> rawFiles,
+        IReadOnlyDictionary<string, string>? originalPaths = null)
     {
         var pkg = new Package();
         foreach (var kv in rawFiles) pkg.Files[kv.Key] = kv.Value;
+        if (originalPaths is not null)
+            foreach (var kv in originalPaths) pkg.OriginalPaths[kv.Key] = kv.Value;
 
         var xmlFiles = pkg.Files.Keys
             .Where(k => k.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
@@ -92,6 +106,10 @@ public static class PackageLoader
                 continue; // parse error → skip the file (as the original does)
             }
             if (doc.Root == null) continue;
+
+            // Kept so that saving reaches the tree even when the file holds no
+            // window at all (templates only), or when its last one is deleted.
+            pkg.Docs[key] = doc;
 
             IngestTextures(pkg, doc);
             IngestFonts(pkg, doc);
@@ -200,17 +218,32 @@ public static class PackageLoader
         return pkg.ByNameLc.TryGetValue(name, out var any) ? any : null;
     }
 
-    private static string DecodeXmlText(byte[] bytes)
+    /// <summary>
+    /// How the bytes of an XML file are really encoded: UTF-8 when they decode
+    /// as UTF-8 without a fault, ISO-8859-1 otherwise.
+    ///
+    /// <para>The declaration is deliberately not consulted, because in real
+    /// packages it lies: 97 of the 105 files of the reference package hold UTF-8
+    /// bytes under <c>encoding="ISO-8859-1"</c>. That is what the original
+    /// leaves behind \u2014 a browser <c>Blob</c> writes UTF-8 whatever the header
+    /// says. <see cref="Editing.PackageWriter"/> asks the same question when it
+    /// writes, so a file that was not touched keeps its bytes.</para>
+    /// </summary>
+    public static Encoding XmlEncodingOf(byte[] bytes)
     {
-        // UTF-8 first; on replacement characters (broken umlauts) try Latin-1.
-        string text = Encoding.UTF8.GetString(bytes);
-        if (text.Contains('\uFFFD'))
+        try
         {
-            try { text = Encoding.GetEncoding("iso-8859-1").GetString(bytes); }
-            catch { /* keep the fallback */ }
+            new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
+            return new UTF8Encoding(false);
         }
-        return text;
+        catch (DecoderFallbackException)
+        {
+            try { return Encoding.GetEncoding("iso-8859-1"); }
+            catch { return new UTF8Encoding(false); }
+        }
     }
+
+    private static string DecodeXmlText(byte[] bytes) => XmlEncodingOf(bytes).GetString(bytes);
 
     private static double ParseNum(string s, double def)
     {

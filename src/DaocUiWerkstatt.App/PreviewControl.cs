@@ -147,7 +147,7 @@ public sealed class PreviewControl : Control
         if (win is not null)
         {
             _imageSize = new PixelSize(win.Bitmap.Width, win.Bitmap.Height);
-            _image = ToAvalonia(win.Bitmap);
+            _image = SkiaImage.ToAvalonia(win.Bitmap);
         }
 
         InvalidateMeasure();
@@ -159,27 +159,6 @@ public sealed class PreviewControl : Control
     {
         Selected = el;
         InvalidateVisual();
-    }
-
-    /// <summary>
-    /// Copy the renderer's RGBA image into a BGRA surface for Avalonia.
-    /// <see cref="SKImage.ReadPixels(SKImageInfo, IntPtr, int)"/> swaps the
-    /// channels on the way — swapping bytes by hand would only add one more
-    /// place for a colour mix-up to hide.
-    /// </summary>
-    private static WriteableBitmap ToAvalonia(SKBitmap src)
-    {
-        var size = new PixelSize(src.Width, src.Height);
-        var bmp = new WriteableBitmap(size, new Vector(96, 96),
-            PixelFormat.Bgra8888, AlphaFormat.Premul);
-
-        using var fb = bmp.Lock();
-        using var img = SKImage.FromBitmap(src);
-        img.ReadPixels(
-            new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul),
-            fb.Address, fb.RowBytes);
-
-        return bmp;
     }
 
     protected override Size MeasureOverride(Size availableSize)

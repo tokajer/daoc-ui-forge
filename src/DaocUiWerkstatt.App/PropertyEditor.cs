@@ -9,6 +9,7 @@ using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
 using SkiaSharp;
+using static DaocUiWerkstatt.App.FieldControls;
 
 namespace DaocUiWerkstatt.App;
 
@@ -50,14 +51,6 @@ public sealed class EditEventArgs : EventArgs
 /// </summary>
 public sealed class PropertyEditor : UserControl
 {
-    private static readonly IBrush Dim = Brush.Parse("#8a8070");
-    private static readonly IBrush Faint = Brush.Parse("#6d6355");
-    private static readonly IBrush Warn = Brush.Parse("#e0a45a");
-    private static readonly IBrush Good = Brush.Parse("#8fa88f");
-    private static readonly IBrush HeadBrush = Brush.Parse("#8a6d2f");
-    private static readonly IBrush GroupBrush = Brush.Parse("#221e19");
-    private static readonly IBrush DangerBrush = Brush.Parse("#e08a6a");
-
     private RenderContext? _ctx;
     private WindowDef? _win;
     private XElement? _def;
@@ -169,121 +162,6 @@ public sealed class PropertyEditor : UserControl
         },
     };
 
-    private static Grid NewRows() => new()
-    {
-        ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-        Margin = new Thickness(0, 4, 0, 0),
-    };
-
-    private static Border Group(string title, Grid rows)
-    {
-        var stack = new StackPanel();
-        stack.Children.Add(new TextBlock
-        {
-            Text = title.ToUpperInvariant(),
-            Foreground = HeadBrush,
-            FontSize = 10.5,
-        });
-        stack.Children.Add(rows);
-
-        return new Border
-        {
-            Background = GroupBrush,
-            Padding = new Thickness(8, 6),
-            CornerRadius = new CornerRadius(3),
-            Child = stack,
-        };
-    }
-
-    private static void Row(Grid g, string label, Control control)
-    {
-        int r = g.RowDefinitions.Count;
-        g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-
-        var text = new TextBlock
-        {
-            Text = label,
-            Foreground = Dim,
-            FontSize = 11.5,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 2, 8, 2),
-        };
-        Grid.SetRow(text, r);
-        Grid.SetColumn(text, 0);
-
-        control.Margin = new Thickness(0, 2, 0, 2);
-        Grid.SetRow(control, r);
-        Grid.SetColumn(control, 1);
-
-        g.Children.Add(text);
-        g.Children.Add(control);
-    }
-
-    private static void Wide(Grid g, Control control)
-    {
-        int r = g.RowDefinitions.Count;
-        g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        Grid.SetRow(control, r);
-        Grid.SetColumn(control, 0);
-        Grid.SetColumnSpan(control, 2);
-        g.Children.Add(control);
-    }
-
-    /// <summary>A dim note under a field — a sample value, a warning, a description.</summary>
-    private static void Note(Grid g, string text, IBrush brush)
-    {
-        int r = g.RowDefinitions.Count;
-        g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-
-        var block = new TextBlock
-        {
-            Text = text,
-            Foreground = brush,
-            FontSize = 11,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 4),
-        };
-        Grid.SetRow(block, r);
-        Grid.SetColumn(block, 1);
-        g.Children.Add(block);
-    }
-
-    /// <summary>
-    /// A text field that reports only real changes.
-    ///
-    /// <para><b>Why the comparison.</b> Attaching the handler after the initial
-    /// value is not enough: a <see cref="TextBox"/> raises
-    /// <see cref="TextBox.TextChanged"/> once more while its template is being
-    /// applied, and the value that arrives is the one that was already there.
-    /// Acting on it wrote every field back on the first build — which marked
-    /// the window dirty without anyone touching it and, worse, created
-    /// &lt;Width&gt; and &lt;Name&gt; elements in files that had none.</para>
-    ///
-    /// <para>Writing back the same value is not an edit anyway, so the guard is
-    /// right on its own terms — this is only where it was noticed.</para>
-    /// </summary>
-    private static TextBox Field(string value, Action<string> onInput)
-    {
-        var box = new TextBox { Text = value, FontSize = 12, Padding = new Thickness(6, 3) };
-
-        string last = value;
-        box.TextChanged += (_, _) =>
-        {
-            string now = box.Text ?? "";
-            if (now == last) return;
-            last = now;
-            onInput(now);
-        };
-        return box;
-    }
-
-    /// <summary>
-    /// A numeric field. Mirrors the original's <c>num(v)</c>: whatever cannot
-    /// be read counts as 0, so a half-typed "-" does not throw.
-    /// </summary>
-    private static TextBox NumField(string value, Action<double> onInput) =>
-        Field(value, s => onInput(RenderMath.Num(s)));
-
     /// <summary>Text field plus a "…" button opening the filterable list.</summary>
     private Control Combo(string value, Func<List<Choice>> items, string title, Action<string> onInput)
     {
@@ -312,81 +190,19 @@ public sealed class PropertyEditor : UserControl
     }
 
     /// <summary>
-    /// Colour as a swatch, a hex value and an alpha value. DAoC stores colours
-    /// as four separate values &lt;R&gt;&lt;G&gt;&lt;B&gt;&lt;A&gt;; typing
-    /// those one by one is impractical, so they are bundled here — the XML
-    /// structure is untouched by that.
-    ///
-    /// <para>No native colour dialog: that would mean the
-    /// Avalonia.Controls.ColorPicker package, and a hex field plus a swatch
-    /// does the same job with what is already here.</para>
+    /// The colour of an element: the four values under &lt;Color&gt;, shown as
+    /// one swatch (see <see cref="FieldControls.ColorRow"/>).
     /// </summary>
-    private Control ColorRow(XElement def)
-    {
-        var swatch = new Border
+    private Control ElementColorRow(XElement def) => FieldControls.ColorRow(
+        () => RenderMath.ColorOf(def, "Color", SKColors.White),
+        c =>
         {
-            Width = 26,
-            BorderThickness = new Thickness(1),
-            BorderBrush = Brush.Parse("#000"),
-            CornerRadius = new CornerRadius(2),
-            Margin = new Thickness(0, 0, 6, 0),
-        };
-        SKColor Current() => RenderMath.ColorOf(def, "Color", SKColors.White);
-
-        void Paint(SKColor c) =>
-            swatch.Background = new SolidColorBrush(Color.FromArgb(c.Alpha, c.Red, c.Green, c.Blue));
-
-        void Push(byte r, byte g, byte b, byte a)
-        {
-            XmlEdit.SetSub(def, r.ToString(CultureInfo.InvariantCulture), "Color", "R");
-            XmlEdit.SetSub(def, g.ToString(CultureInfo.InvariantCulture), "Color", "G");
-            XmlEdit.SetSub(def, b.ToString(CultureInfo.InvariantCulture), "Color", "B");
-            XmlEdit.SetSub(def, a.ToString(CultureInfo.InvariantCulture), "Color", "A");
-            Paint(new SKColor(r, g, b, a));
+            XmlEdit.SetSub(def, c.Red.ToString(CultureInfo.InvariantCulture), "Color", "R");
+            XmlEdit.SetSub(def, c.Green.ToString(CultureInfo.InvariantCulture), "Color", "G");
+            XmlEdit.SetSub(def, c.Blue.ToString(CultureInfo.InvariantCulture), "Color", "B");
+            XmlEdit.SetSub(def, c.Alpha.ToString(CultureInfo.InvariantCulture), "Color", "A");
             Edited();
-        }
-
-        var start = Current();
-        Paint(start);
-
-        // Through Field, so a repeated value is not an edit — otherwise the
-        // first build would write a <Color> block into elements that had none.
-        var hex = Field($"#{start.Red:x2}{start.Green:x2}{start.Blue:x2}", text =>
-        {
-            string v = text.Trim().TrimStart('#');
-            // The short form #abc is expanded, as in the original.
-            if (v.Length == 3) v = string.Concat(v.Select(c => $"{c}{c}"));
-            if (v.Length != 6 || !v.All(Uri.IsHexDigit)) return;   // half-typed: wait
-
-            Push(Convert.ToByte(v[..2], 16), Convert.ToByte(v.Substring(2, 2), 16),
-                 Convert.ToByte(v.Substring(4, 2), 16), Current().Alpha);
         });
-        hex.Width = 92;
-        ToolTip.SetTip(hex, "Hex value, e.g. #c8a04a");
-
-        var alpha = Field(start.Alpha.ToString(CultureInfo.InvariantCulture), text =>
-        {
-            var c = Current();
-            Push(c.Red, c.Green, c.Blue, (byte)Math.Clamp((int)RenderMath.Num(text, 255), 0, 255));
-        });
-        alpha.Width = 56;
-        alpha.Margin = new Thickness(6, 0, 0, 0);
-        ToolTip.SetTip(alpha, "Opacity (0–255)");
-
-        var panel = new StackPanel { Orientation = Orientation.Horizontal };
-        panel.Children.Add(swatch);
-        panel.Children.Add(hex);
-        panel.Children.Add(alpha);
-        return panel;
-    }
-
-    private Button Action(string label, string tip, Action onClick)
-    {
-        var b = new Button { Content = label, FontSize = 11, Padding = new Thickness(7, 3) };
-        ToolTip.SetTip(b, tip);
-        b.Click += (_, _) => onClick();
-        return b;
-    }
 
     // -----------------------------------------------------------------
     // The groups
@@ -513,7 +329,7 @@ public sealed class PropertyEditor : UserControl
             () => ChoiceList.Fonts(_ctx!.Package), "Choose a font",
             v => { XmlEdit.SetOrRemove(def, v, "FontName"); Edited(); }));
 
-        Row(g, "Colour", ColorRow(def));
+        Row(g, "Colour", ElementColorRow(def));
 
         return Group("Text & font", g);
     }

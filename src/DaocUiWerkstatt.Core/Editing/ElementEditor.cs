@@ -76,7 +76,7 @@ public static class ElementEditor
     public static XElement Cut(XElement def)
     {
         var clone = Copy(def);
-        def.Remove();
+        XmlEdit.RemoveWithIndent(def);
         return clone;
     }
 
@@ -89,7 +89,7 @@ public static class ElementEditor
     {
         var n = new XElement(clipboard);
         Nudge(n, offset, offset);
-        target.AddAfterSelf(n);
+        XmlEdit.InsertAfter(target, n);
         return n;
     }
 
@@ -98,7 +98,7 @@ public static class ElementEditor
     {
         var n = new XElement(def);
         Nudge(n, offset, offset);
-        def.AddAfterSelf(n);
+        XmlEdit.InsertAfter(def, n);
         return n;
     }
 
@@ -135,8 +135,7 @@ public static class ElementEditor
     {
         var next = def.ElementsAfterSelf().FirstOrDefault();
         if (next is null || !IsElement(next)) return false;
-        next.Remove();
-        def.AddBeforeSelf(next);
+        XmlEdit.MoveAfter(def, next);
         return true;
     }
 
@@ -145,8 +144,7 @@ public static class ElementEditor
     {
         var prev = def.ElementsBeforeSelf().LastOrDefault();
         if (prev is null || !IsElement(prev)) return false;
-        def.Remove();
-        prev.AddBeforeSelf(def);
+        XmlEdit.MoveBefore(def, prev);
         return true;
     }
 
@@ -155,9 +153,11 @@ public static class ElementEditor
     {
         var parent = def.Parent;
         if (parent is null) return false;
-        if (ReferenceEquals(parent.Elements().LastOrDefault(), def)) return false;
-        def.Remove();
-        parent.Add(def);
+
+        var last = parent.Elements().LastOrDefault();
+        if (last is null || ReferenceEquals(last, def)) return false;
+
+        XmlEdit.MoveAfter(def, last);
         return true;
     }
 
@@ -170,8 +170,7 @@ public static class ElementEditor
         var first = ElementsOf(parent).FirstOrDefault();
         if (first is null || ReferenceEquals(first, def)) return false;
 
-        def.Remove();
-        first.AddBeforeSelf(def);
+        XmlEdit.MoveBefore(def, first);
         return true;
     }
 
@@ -194,8 +193,8 @@ public static class ElementEditor
         return now;
     }
 
-    /// <summary>Remove the element from its window.</summary>
-    public static void Delete(XElement def) => def.Remove();
+    /// <summary>Remove the element from its window, its indentation with it.</summary>
+    public static void Delete(XElement def) => XmlEdit.RemoveWithIndent(def);
 
     // -----------------------------------------------------------------
     // Raw XML
