@@ -184,6 +184,90 @@ public class RealPackageTests
                 $"{kv.Key}: bytes changed on the way through the ZIP");
     }
 
+    /// <summary>
+    /// Creating a template and binding a texture against the real thing: the
+    /// file gains exactly those lines and nothing else moves.
+    ///
+    /// <para>The synthetic tests say the node lands in the tree and the lookups
+    /// follow. What they cannot say is what the <i>file</i> looks like
+    /// afterwards — and that is the promise of this port: an edit touches its
+    /// own lines and leaves the other five hundred alone (see
+    /// <see cref="UntouchedFilesAreWrittenBackUnchanged"/>). A file written on
+    /// tabs must come back on tabs.</para>
+    /// </summary>
+    [Fact]
+    public void Creating_a_template_and_a_texture_adds_lines_and_moves_nothing()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        Assert.NotEmpty(pkg.Docs);
+
+        // The file the app would write into: the one the first window lives in.
+        string key = pkg.Windows.First().File;
+        var doc = pkg.Docs[key];
+
+        string[] before = Lines(pkg.Files[key]);
+
+        // A type the package really uses, so the create is the one the picker
+        // would offer.
+        string type = ChoiceList.TemplateTypes(pkg).First().Value;
+        TemplateCatalog.Create(pkg, doc, type, "forge_test_template");
+        TextureCatalog.Create(pkg, doc, "forge_test_texture", "custom/Assets/Textures/forge_test.tga");
+
+        string[] after = Lines(PackageWriter.SerializeFile(pkg, key));
+
+        // What the two edits did to the file, worked out rather than assumed:
+        // how far the lines still agree from the front, and how far from the
+        // back.
+        int head = 0;
+        while (head < before.Length && before[head] == after[head]) head++;
+
+        int tail = 0;
+        while (tail < before.Length - head && before[^(tail + 1)] == after[^(tail + 1)]) tail++;
+
+        // Every line of the old file is in one of the two, so the change is an
+        // insertion and nothing at all was rewritten. This is the check that
+        // catches a re-indenting writer; a plain "contains" would not.
+        Assert.Equal(before.Length, head + tail);
+
+        // Two blocks: <Type><Name><Size><X><Y></Size></Type> is 7 lines,
+        // <Texture><Name><File></Texture> is 4. And they carry the file's own
+        // indentation, not a default of ours.
+        //
+        // Blank lines are left out of the comparison on purpose: whether a file
+        // keeps empty lines between its top-level entries is its own style, the
+        // new entries inherit it through the placement, and how many there are
+        // is a fact about this package rather than a promise of the code.
+        string step = XmlEdit.IndentUnitOf(doc);
+        Assert.Equal(new[]
+        {
+            step + "<" + type + ">",
+            step + step + "<Name>forge_test_template</Name>",
+            step + step + "<Size>",
+            step + step + step + "<X>16</X>",
+            step + step + step + "<Y>16</Y>",
+            step + step + "</Size>",
+            step + "</" + type + ">",
+            step + "<Texture>",
+            step + step + "<Name>forge_test_texture</Name>",
+            step + step + "<File>custom/Assets/Textures/forge_test.tga</File>",
+            step + "</Texture>",
+        }, after[head..^tail].Where(l => l.Trim().Length > 0).ToArray());
+
+        // The loader takes both back.
+        var again = PackageLoader.Load(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            [key] = PackageWriter.SerializeFile(pkg, key),
+        });
+        Assert.NotNull(PackageLoader.FindTemplate(again, "forge_test_template"));
+        Assert.Equal("custom/Assets/Textures/forge_test.tga", again.Textures["forge_test_texture"]);
+    }
+
+    private static string[] Lines(byte[] bytes) =>
+        PackageLoader.XmlEncodingOf(bytes).GetString(bytes).Split('\n');
+
     /// <summary>Where two byte arrays first differ, with a little context around it.</summary>
     private static string Excerpt(byte[] a, byte[] b)
     {

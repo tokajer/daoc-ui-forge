@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Model;
@@ -15,6 +17,39 @@ public class XmlEditTests
 {
     private static XElement Def(string inner = "") =>
         XElement.Parse($"<LabelDef>{inner}</LabelDef>");
+
+    /// <summary>
+    /// A document parsed the way the loader parses one — every indent in the
+    /// tree as a text node of its own. Without that nothing below is testable:
+    /// the indentation simply would not be there.
+    /// </summary>
+    private static XDocument Doc(string xml) =>
+        XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
+
+    /// <summary>
+    /// The tree as text, with the line breaks it really holds.
+    ///
+    /// <para>Deliberately <b>not</b> <c>ToString(SaveOptions.DisableFormatting)</c>:
+    /// that leaves <c>NewLineHandling</c> at <c>Replace</c>, whose
+    /// <c>NewLineChars</c> default to <see cref="Environment.NewLine"/>, so it
+    /// rewrites every line break to the local one — which is exactly what these
+    /// tests are about, and what would make every one of them pass on Linux and
+    /// fail on Windows. <c>PackageWriter.Body</c> does the same thing for the
+    /// same reason.</para>
+    /// </summary>
+    private static string Flat(XDocument doc)
+    {
+        var settings = new XmlWriterSettings
+        {
+            OmitXmlDeclaration = true,
+            Indent = false,
+            NewLineHandling = NewLineHandling.None,
+        };
+
+        var sb = new StringBuilder();
+        using (var writer = XmlWriter.Create(sb, settings)) doc.Root!.WriteTo(writer);
+        return sb.ToString();
+    }
 
     // -----------------------------------------------------------------
     // Ensure / SetSub
@@ -233,5 +268,157 @@ public class XmlEditTests
 
         Assert.Equal("chat_wide", Xml.NameOf(win));
         Assert.Equal("17", Xml.Tx(win, "WindowId"));   // untouched — it is not the id
+    }
+
+    // -----------------------------------------------------------------
+    // Append and the indentation of a created element
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// A created element with children of its own arrives as one long line
+    /// unless somebody lays it out. Everything else in these files is indented,
+    /// so a template created in the editor would be the one unreadable block in
+    /// its file — and unreadable in the diff too.
+    /// </summary>
+    [Fact]
+    public void Append_lays_a_nested_element_out_the_way_the_file_is_laid_out()
+    {
+        var doc = Doc("<Root>\n    <A>\n        <X>1</X>\n    </A>\n</Root>");
+
+        XmlEdit.Append(doc.Root!, new XElement("B",
+            new XElement("Name", "silver"),
+            new XElement("Size", new XElement("X", "16"))));
+
+        Assert.Equal(
+            "<Root>\n    <A>\n        <X>1</X>\n    </A>\n"
+            + "    <B>\n        <Name>silver</Name>\n"
+            + "        <Size>\n            <X>16</X>\n        </Size>\n    </B>\n</Root>",
+            Flat(doc));
+    }
+
+    /// <summary>
+    /// The step comes from the file, not from a default. The reference package
+    /// has files on four spaces and files on tabs; guessing would put a style
+    /// change into the diff on top of the real one.
+    /// </summary>
+    [Fact]
+    public void Append_takes_the_indentation_step_from_the_file()
+    {
+        var doc = Doc("<Root>\n\t<A>\n\t\t<X>1</X>\n\t</A>\n</Root>");
+
+        XmlEdit.Append(doc.Root!, new XElement("B", new XElement("Name", "silver")));
+
+        Assert.Contains("\n\t<B>\n\t\t<Name>silver</Name>\n\t</B>", Flat(doc));
+    }
+
+    /// <summary>
+    /// Blank lines between elements are ordinary in these files (assets.xml of
+    /// the reference package has two before every entry). Comparing the whole
+    /// text node would let one of them defeat every match and fall back to the
+    /// default step.
+    /// </summary>
+    [Fact]
+    public void IndentUnitOf_looks_past_blank_lines_between_elements()
+    {
+        var doc = Doc("<Root>\n\n\n  <A>\n\n    <X>1</X>\n  </A>\n</Root>");
+
+        Assert.Equal("  ", XmlEdit.IndentUnitOf(doc));
+    }
+
+    /// <summary>
+    /// The blank lines a file keeps between its top-level entries separate one
+    /// entry from the next — they are not a level, and must not be carried
+    /// inwards. Found against the real package: <c>assets.xml</c> puts two
+    /// empty lines in front of every entry, and the first version of this put
+    /// two in front of every <i>field</i> of the created template as well.
+    /// </summary>
+    [Fact]
+    public void Append_does_not_carry_the_blank_lines_between_entries_inwards()
+    {
+        var doc = Doc("<Root>\n\n\n    <A>\n        <X>1</X>\n    </A>\n</Root>");
+
+        XmlEdit.Append(doc.Root!, new XElement("B", new XElement("Name", "silver")));
+
+        // The new entry keeps the file's spacing in front of it, and its own
+        // fields sit on plain lines one step further in.
+        Assert.Equal(
+            "<Root>\n\n\n    <A>\n        <X>1</X>\n    </A>\n\n\n"
+            + "    <B>\n        <Name>silver</Name>\n    </B>\n</Root>",
+            Flat(doc));
+    }
+
+    /// <summary>
+    /// The line break is taken from the document, not written as <c>"\n"</c>.
+    ///
+    /// <para><b>This cannot bite through the loader today</b> — the parser folds
+    /// CRLF to LF (XML §2.11), so a parsed tree only ever holds LF, and
+    /// <see cref="Core.Editing.PackageWriter"/> puts the file's own ending back
+    /// from the source bytes. The tree here is therefore built by hand. It is
+    /// pinned anyway because assuming a line break is exactly the shape of
+    /// mistake that just cost the writer ten tests on Windows, and taking the
+    /// one that is there costs nothing.</para>
+    /// </summary>
+    [Fact]
+    public void Append_takes_the_line_break_from_the_document_rather_than_assuming_one()
+    {
+        var doc = new XDocument(new XElement("Root",
+            new XText("\r\n    "), new XElement("A", new XText("\r\n        "),
+                new XElement("X", "1"), new XText("\r\n    ")),
+            new XText("\r\n")));
+
+        XmlEdit.Append(doc.Root!, new XElement("B", new XElement("Name", "silver")));
+
+        string flat = Flat(doc);
+        Assert.Contains("\r\n    <B>\r\n        <Name>silver</Name>\r\n    </B>", flat);
+
+        // Nothing left over: every break in the result is a CRLF.
+        Assert.DoesNotContain("\n", flat.Replace("\r\n", ""));
+    }
+
+    /// <summary>
+    /// A document that keeps everything on one line stays on one line: the
+    /// break would be the only change in the file.
+    /// </summary>
+    [Fact]
+    public void Append_does_not_break_a_document_that_has_no_line_breaks()
+    {
+        var doc = Doc("<Root><A><X>1</X></A></Root>");
+
+        XmlEdit.Append(doc.Root!, new XElement("B", new XElement("Name", "silver")));
+
+        Assert.Equal("<Root><A><X>1</X></A><B><Name>silver</Name></B></Root>", Flat(doc));
+    }
+
+    /// <summary>
+    /// A node that already carries whitespace — one copied out of the document,
+    /// say — is not ours to reformat.
+    /// </summary>
+    [Fact]
+    public void Append_leaves_a_node_that_is_already_laid_out_alone()
+    {
+        var doc = Doc("<Root>\n    <A>\n        <X>1</X>\n    </A>\n</Root>");
+
+        XmlEdit.Append(doc.Root!, new XElement(doc.Root!.Element("A")!));
+
+        Assert.Equal(
+            "<Root>\n    <A>\n        <X>1</X>\n    </A>\n    <A>\n        <X>1</X>\n    </A>\n</Root>",
+            Flat(doc));
+    }
+
+    /// <summary>
+    /// The promise <see cref="XmlEdit.Ensure"/> was built on has to survive the
+    /// move into <see cref="XmlEdit.Append"/>: the new element goes behind the
+    /// last child, not behind the whitespace that indents the closing tag —
+    /// otherwise the tag joins it on one line and one value costs two lines of
+    /// diff.
+    /// </summary>
+    [Fact]
+    public void Append_keeps_the_closing_tag_on_its_own_line()
+    {
+        var doc = Doc("<Root>\n    <A>1</A>\n</Root>");
+
+        XmlEdit.Append(doc.Root!, new XElement("B", "2"));
+
+        Assert.Equal("<Root>\n    <A>1</A>\n    <B>2</B>\n</Root>", Flat(doc));
     }
 }

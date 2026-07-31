@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using DaocUiWerkstatt.Core.Ingest;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
 
@@ -124,5 +125,74 @@ public static class TextureCatalog
 
         marks.Sort(static (a, b) => string.Compare(a.Template, b.Template, StringComparison.OrdinalIgnoreCase));
         return marks;
+    }
+
+    // -----------------------------------------------------------------
+    // Binding one
+    // -----------------------------------------------------------------
+
+    /// <summary>Whether the package already declares a texture of this name.</summary>
+    public static bool NameTaken(Package pkg, string? name) =>
+        !string.IsNullOrWhiteSpace(name) && pkg.Textures.ContainsKey(name.Trim());
+
+    /// <summary>
+    /// Whether the path really points at a file of the package, resolved the
+    /// same way the drawing layer resolves it.
+    ///
+    /// <para>Not a condition of <see cref="Create"/>: a texture may legitimately
+    /// point into the Atlantis game folder (SKILL §4), and a binding may be
+    /// written before the file is copied in. It is worth <i>saying</i>,
+    /// though — the original takes any string at all and the element stays
+    /// empty in the game.</para>
+    /// </summary>
+    public static bool FileInPackage(Package pkg, string? file) =>
+        !string.IsNullOrWhiteSpace(file) && FileResolver.Find(pkg.Files, file) is not null;
+
+    /// <summary>
+    /// Declare a texture: <c>&lt;Texture&gt;&lt;Name&gt;&lt;File&gt;</c> into
+    /// <paramref name="doc"/>. Ported from <c>#mAsset</c> (DAoCEd's
+    /// <c>AddAssetAction</c>, line 3225).
+    ///
+    /// <para><b>The name check is case-insensitive, unlike the original's.</b>
+    /// It asks <c>textures[nm]</c>, keyed exactly, and then writes
+    /// <c>texturesLc[nm.toLowerCase()]</c> as well — and resolution reads
+    /// <c>textures[n] || texturesLc[n.toLowerCase()]</c> (line 918). Declaring
+    /// "Emoticons" beside an existing "emoticons" therefore passes the check and
+    /// then answers for it wherever the spellings differ. Here
+    /// <see cref="Package.Textures"/> is one case-insensitive table, so the
+    /// question cannot come apart from the answer.</para>
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// The name is empty or taken, the path is empty, or the document has no
+    /// root. The message is meant to be shown as it stands.
+    /// </exception>
+    public static TextureEntry Create(Package pkg, XDocument doc, string name, string file)
+    {
+        name = (name ?? "").Trim();
+        file = (file ?? "").Trim();
+
+        if (name.Length == 0)
+            throw new ArgumentException("A texture needs a name.");
+        if (file.Length == 0)
+            throw new ArgumentException("A texture needs a file to point at.");
+        if (NameTaken(pkg, name))
+            throw new ArgumentException($"A texture called “{name}” is already declared.");
+        if (doc.Root is null)
+            throw new ArgumentException("That file has no root element to put it in.");
+
+        var ns = doc.Root.Name.Namespace;
+        var node = new XElement(ns + "Texture",
+            new XElement(ns + "Name", name),
+            new XElement(ns + "File", file));
+
+        XmlEdit.Append(doc.Root, node);
+        pkg.Textures[name] = file;
+
+        // After it is in the tree — a detached node has no document to find
+        // the file through.
+        PackageEditor.MarkFileDirty(pkg, node);
+
+        // Nothing refers to it yet; that is what the list's dash means.
+        return new TextureEntry(name, file, 0);
     }
 }

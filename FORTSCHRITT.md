@@ -11,21 +11,29 @@
 ## Where things stand
 
 **Last updated:** 2026-07-31
-**Current phase:** **Every pane of the original is ported.** A package can be
-loaded, drawn, edited, inspected and written back out — and since today the three
-lists of the original are all there: windows, **templates** and **textures**, with
-a template editor and a texture viewer behind them. What is left of the original
-is only what it could **create** (`#bNewTpl`, `#mAsset`). Next: localisation, or
-the two functions the desktop makes newly possible.
+**Current phase:** **The port is functionally complete.** Every function of the
+original has a counterpart here: a package can be loaded, drawn, edited,
+inspected, written back out, and since today templates and textures can also be
+**created** (`#bNewTpl`, `#mAsset`) — the last two things the original did that
+this did not. What follows is no longer porting: localisation, and the functions
+only the desktop makes possible.
 **Language:** the project switched to **English** on 2026-07-30 — code, comments,
 documentation and the interface. German is planned as a selectable second language.
-**Branch:** main. Five commits, the last `fde384d update lic`; everything through
-2026-07-30 is committed. The work of 2026-07-31 — saving, export, the report and
-the two new panes — is **not committed**; the user commits themselves.
+**Branch:** main. Six commits, the last `40849f9 WindowRenderer update` — which
+carries the earlier work of 2026-07-31 (saving, export, the report, the two
+panes). **Not committed:** the two create actions of session (4); the user
+commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 207/207, .NET 10 on Linux. That includes three integration tests
+`dotnet test` 239/239, .NET 10 on Linux. That includes four integration tests
 against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
+
+> **CI on Windows was red on commit `40849f9` and is fixed here.** Ten tests
+> failed there while all of them passed on Linux: `XNode.ToString()` rewrites
+> every preserved line break to `Environment.NewLine`, so a package stored with
+> LF came back out with CRLF in all 105 files when saved on Windows — the exact
+> opposite of what `PackageWriter` promises. `PackageWriter.Body` now writes
+> through an `XmlWriter` with `NewLineHandling.None`. See "decisions".
 
 > The 3114 are not a loss against the 3331 of the earlier session: the package has
 > 3331 element nodes, 217 of which belong to tabs other than the active one. The
@@ -199,15 +207,55 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 - [x] Tests: `TemplateCatalogTests` (18) and `TextureCatalogTests` (8).
       Counter-checked by breaking three rules on purpose
 
+## Creating (`#bNewTpl`, `#mAsset`) — the last two of the original
+
+- [x] **`TemplateCatalog.Create`** — pick a type, name it, `<Type><Name><Size>`
+      into the current file, both lookup tables updated, the file marked. The
+      name check is **case-insensitive** and the type is checked against the
+      loader's rule (§4) — see "decisions"
+- [x] **`TextureCatalog.Create`** — `<Texture><Name><File>` into the current
+      file, `Package.Textures` updated, the file marked. Same case fix
+- [x] `TextureCatalog.FileInPackage` — whether the path leads anywhere, said
+      but not enforced (a game-folder texture is legitimate)
+- [x] `ChoiceList.TemplateTypes` — the type picker, built from the package
+      rather than from a list of the forty-odd types
+- [x] **`XmlEdit.Append`** + `IndentUnitOf` — a created element arrives laid out
+      like the file it goes into, tabs or spaces, read off the document. This is
+      the first place the port builds a **nested** element from scratch
+- [x] **`App/PromptDialog.cs`** — the browser's `prompt()`, which Avalonia has
+      no equivalent of. With a live check, so a taken name is said while it is
+      typed instead of after the dialog closes
+- [x] App: "+ Template" and "+ Texture…" in the toolbar, both going to the new
+      entry on its pane afterwards
+- [x] Tests: 32 new (`XmlEditTests` +9, `TemplateCatalogTests` +10,
+      `TextureCatalogTests` +7, `ChoiceListTests` +3, `RealPackageTests` +1,
+      `PackageWriterTests` +1, minus one folded in). Counter-checked by breaking
+      three rules on purpose
+
+## Fixed along the way
+
+- [x] **`PackageWriter` rewrote every line ending on Windows.** `XNode.ToString`
+      leaves `NewLineHandling` at `Replace`, whose `NewLineChars` default to
+      `Environment.NewLine` — so the preserved breaks were rewritten to the
+      local ending and an LF package saved on Windows came back CRLF throughout.
+      Ten CI tests red on `40849f9`, all green on Linux. `PackageWriter.Body`
+      writes through an `XmlWriter` with `NewLineHandling.None` now
+- [x] The **test helper** `XmlEditTests.Flat` had the same fault, so the new
+      `Append` cases would have failed on Windows as well
+- [x] `XmlEdit.Lay` takes the line break from the document (`LastBreak`) instead
+      of writing `"\n"`. Defensive rather than a live fault — the parser folds
+      CRLF to LF (XML §2.11), so a parsed tree only ever holds LF
+
 ## Open (in the recommended order)
 
-- [ ] **Creating a template or binding a texture** (`#bNewTpl`, `#mAsset`) — the
-      last two things the original can do that this cannot. `TemplateCatalog`
-      already has the lookup bookkeeping they need
 - [ ] Localisation: English primary, German as a selectable second language.
       Collect the user-visible strings while doing it
 - [ ] `ClientLoadAction` (load from the game folder)
 - [ ] `CreateFontAction` (create a TTF)
+- [ ] **Copy a texture file into the package**, rather than only declaring a
+      path to one. `TextureCatalog.Create` binds the name; the file still has to
+      be put there by hand. `Package.Files` + `OriginalPaths` + `SaveZip` would
+      carry it already
 - [ ] Tests of their own for `NineSlice` (`drawHResize`/`drawVResize`) and
       `TextureCache` — so far covered only indirectly through the pixel tests
 
@@ -261,6 +309,16 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
   exercises; the second calls `GoToWindow`, which nothing else does. Also
   unproven: an edit in the template editor really lighting up "Save changes…"
   (the `Core` half of it is tested).
+- **The two create dialogs have not been clicked either.** `PromptDialog` is new
+  UI and nothing has ever opened it: there is still no way to click on this
+  machine, and this session confirmed that **keyboard** XTEST is ignored as well
+  (three `Tab` presses through `python-xlib` moved no focus ring). What is
+  proven: both buttons are in the toolbar and enabled with a package loaded
+  (screenshot), and everything behind them is tested down to the bytes of the
+  file — including against the real package. What is not: that the picker opens
+  the prompt, that the prompt's live check greys OK out, and that the pane
+  switch after a create lands on the new entry. To do by hand: create a
+  template, check that "Save changes…" comes alive, save, and diff the file.
 - **The template editor has no undo either**, and it now reaches further than the
   property editor does: deleting a template makes every element that used it draw
   nothing, across the whole package. It asks first, and the file is only changed
@@ -547,6 +605,69 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
   there is no input automation, so a pane behind a tab cannot be reached (see
   "open questions"). It is also the honest answer to "open the editor on the
   template the report complained about".
+- **The writer must not touch the file's line breaks** (`PackageWriter.Body`).
+  `XNode.ToString(SaveOptions.DisableFormatting)` looked like the right call and
+  was not: LINQ-to-XML builds its writer settings from the save options and
+  never touches `NewLineHandling`, which stays at `Replace` with `NewLineChars`
+  defaulted to `Environment.NewLine`. Since the loader keeps every line break of
+  the file as a text node, all of them were being rewritten to the local ending
+  — an LF package saved on Windows came back with CRLF in all 105 files, which
+  is precisely what this class exists to prevent. Serialisation goes through an
+  `XmlWriter` with `NewLineHandling.None` now, so the source bytes remain the
+  only thing that decides a line ending. **The same trap sits in test helpers**,
+  and it hides the same way: it passes on Linux for the reason it fails on
+  Windows, so ten red CI tests were the first anyone heard of it.
+- **A created element is laid out to match its file** (`XmlEdit.Append`). Until
+  now the port only ever created **leaves** (`Ensure` writes a value into one),
+  and a leaf has nothing to indent. A template brings `<Name>` and a `<Size>`
+  with an `<X>` and a `<Y>` inside it, and a freshly built `XElement` tree has
+  no whitespace at all — so without this it lands as one long line in a file
+  where everything else is indented. The step is **read off the document**
+  (`IndentUnitOf`), because the reference package has files on four spaces and
+  files on tabs, and a created element that indents differently puts a style
+  change into the diff on top of the real one. A node that already carries
+  whitespace — one copied out of the document — is left exactly as it is.
+- **Blank lines between entries are spacing, not a level.** The flip side of the
+  above, and it only showed against the real package: the text node in front of
+  a top-level element carries the empty lines a file keeps between its entries
+  (`"\n\n\n    "` in `assets.xml`). Laying children out from that whole string
+  put two empty lines in front of every field of the new template. The children
+  are laid out from what stands **behind the last line break**, while the
+  placement keeps the full text node — so the new entry inherits the file's
+  spacing and its fields do not.
+- **The name check for a create asks the table the answer comes out of.** The
+  original refuses a duplicate with `if(byName[nm])`, keyed exactly, and then
+  writes `byNameLc[nm.toLowerCase()]` as well — the table every lookup falls
+  back to. Creating "Button_Bag" beside an existing "button_bag" therefore
+  passes its check and takes the old template's place, and every element
+  referring to the name silently draws the new empty one. `#mAsset` has the
+  identical shape with `textures`/`texturesLc`. Both `NameTaken` here are
+  case-insensitive, which is what the lookups are.
+- **The type of a new template is checked, although the picker cannot produce a
+  bad one.** The loader collects everything ending in "Template" except
+  `<WindowTemplate>` (SKILL §4): a type outside that rule is written into the
+  file happily and is simply not there after the next load, and
+  `<WindowTemplate>` would come back as a phantom window. The original cannot
+  reach either case, because it only offers types the package already has —
+  `TemplateCatalog.Create` is callable, so it refuses them.
+- **A new texture is bound, not imported.** `Create` writes the
+  `<Texture><Name><File>` declaration, exactly as the original does; the file
+  itself still has to be in the package. Whether it is gets **said**
+  (`FileInPackage`) but not enforced — a texture may legitimately point into the
+  Atlantis game folder (SKILL §4), and a binding may be written before the file
+  is copied in. Importing the file is a desktop function of its own and is under
+  "open".
+- **The path suggested for a new texture comes from the package.** The original
+  offers a fixed `custom/Assets/Textures/`, which is right for the package it
+  was written against and wrong for the next one. The suggestion here is the
+  folder the package's other textures are in.
+- **`PromptDialog` checks while you type.** A browser `prompt()` can only take
+  the answer and complain afterwards, which is how the original finds out that a
+  name is taken — after the dialog has closed and the answer is gone. Saying it
+  under the field and holding OK back costs the same code and asks once.
+- **Both create buttons are in the toolbar, not behind a "More" menu.** The
+  original puts `#mAsset` in one because its toolbar was full. Two entries do
+  not earn a menu; it would be more clicks than it saves.
 - **The report shows the text instead of downloading it.** The original writes
   `pruefbericht.txt` and puts a summary in a toast, because a browser had nowhere
   else to put a long text. Having to open a download to learn what is wrong with
@@ -556,6 +677,93 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 ---
 
 ## Session log (newest first)
+
+### 2026-07-31 (4) — creating a template and binding a texture: the port is complete
+
+`#bNewTpl` and `#mAsset` ported — the last two things the original did that this
+did not. The rules went into **`TemplateCatalog.Create`** and
+**`TextureCatalog.Create`**, the type picker into `ChoiceList.TemplateTypes`, and
+the app grew two toolbar buttons plus **`App/PromptDialog.cs`**, because Avalonia
+has no equivalent of the browser's `prompt()` the original asks every name with.
+**With that every function of the original has a counterpart here.**
+
+**The same fault in both actions, and it is a nasty one.** Each refuses a
+duplicate name by asking an **exactly keyed** table (`byName`, `textures`) and
+then writes the **case-insensitive** one as well (`byNameLc`, `texturesLc`) —
+which is the table every lookup falls back to. Creating "Button_Bag" beside an
+existing "button_bag" therefore passes the check and quietly takes the old
+template's place: every element referring to the name draws the new empty one,
+and nothing says so. Both `NameTaken` here ask the table the answer comes out of.
+The type of a new template is checked too, although the picker cannot produce a
+bad one — `Create` is callable, and a type outside the loader's rule (§4) is
+written to the file happily and simply gone after the next load.
+
+**A piece of infrastructure came with it: `XmlEdit.Append`.** Until now the port
+only ever created *leaves* — `Ensure` writes a value into one, and a leaf has
+nothing to indent. A template brings a `<Name>` and a `<Size>` with an `<X>` and
+a `<Y>` inside it, and a freshly built `XElement` tree carries no whitespace at
+all, so without this it lands as one long line in a file where everything else is
+indented. The step is **read off the document** (`IndentUnitOf`): the reference
+package has files on four spaces and files on tabs.
+
+**And the real-package test earned its keep on the day it was written.** Every
+synthetic case indented with single line breaks and passed. The real file keeps
+**two blank lines between its top-level entries**, so the text node in front of
+one reads `"\n\n\n    "` — and taking that whole string as "the indent" put two
+empty lines in front of every field of the new template. Children are now laid
+out from what stands behind the last line break, while the placement keeps the
+full text node: the new entry inherits the file's spacing, its fields do not.
+Recorded in SKILL §5b, with the lesson under it — **a test against real files is
+worth writing even where a synthetic one already passes**.
+
+**A Windows CI failure came in while this was being written, and it is fixed
+here.** Ten tests were red on commit `40849f9` — all of them through
+`PackageWriter.SerializeFile` — while the same tests passed on Linux.
+`XNode.ToString()` leaves `NewLineHandling` at `Replace`, whose `NewLineChars`
+default to `Environment.NewLine`, so **every line break the loader preserved was
+being rewritten to the local one**: an LF package saved on Windows came back with
+CRLF in all 105 files. That is the exact opposite of the promise the class is
+built on, and it was invisible here because Linux's `Environment.NewLine` *is*
+LF. `PackageWriter.Body` now serialises through an `XmlWriter` with
+`NewLineHandling.None`, and the source bytes stay the only thing that decides a
+line ending. Verified by driving the writer with Windows' `NewLineChars`
+directly: `Replace` turns LF into CRLF, `None` leaves it alone. Two tests pin it
+— one on the writer, one on `XmlEdit.Append` — and the **test helper had the
+same fault**, which is why the new `Append` cases would have gone red on Windows
+too.
+
+**32 new tests**, **239/239 green**, smoke test unchanged at 107 windows / 3114
+elements / 0 exceptions / 2 missing templates (both real package faults).
+Counter-checked by breaking three rules on purpose — the case-sensitive name
+check, the `WindowTemplate` exclusion, and the layout step — each fired. The new
+`RealPackageTests` case is the strongest of them: it works out where the file
+changed by comparing from both ends, and asserts that **every** old line is in
+one half or the other, so the change is an insertion and nothing was rewritten.
+It deliberately ignores blank lines in that comparison — how many a package keeps
+between its entries is a fact about the package, not a promise of the code.
+
+**Driven and looked at** against `ui-files/custom`: both buttons in the toolbar
+and enabled, "Save changes…" correctly greyed with nothing dirty; the template
+pane via `--template=button_bag` unchanged (1089 rows, Size 15 × 14, Font and
+Texture folding open, the XML box). **The dialogs are unproven**, as the earlier
+ones are — and this session settled that for good: **keyboard** XTEST is ignored
+here too, not only the pointer. Three `Tab` presses through `python-xlib` moved
+no focus ring.
+
+**Two smaller deviations**, both under "decisions": the path suggested for a new
+texture comes from the folder the package's other textures are in, not from the
+original's fixed `custom/Assets/Textures/`; and `PromptDialog` runs its check
+while you type, so a taken name is said under the field instead of after the
+dialog has closed and the answer is gone.
+
+**Next step:** the porting is done, so the choice is now between **localisation**
+(English primary, German second — note that it needs `InvariantGlobalization`
+off, which arms the decimal-separator trap) and the functions only the desktop
+makes possible: `ClientLoadAction` (which would finally load
+`ui-files/atlantis`), `CreateFontAction`, and **copying a texture file into the
+package** rather than only declaring a path to one — the natural completion of
+what was built today, and `Package.Files`/`OriginalPaths`/`SaveZip` would carry
+it already.
 
 ### 2026-07-31 (3) — the template and texture panes
 

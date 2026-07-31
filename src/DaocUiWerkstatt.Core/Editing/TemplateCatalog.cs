@@ -255,6 +255,76 @@ public static class TemplateCatalog
     // -----------------------------------------------------------------
 
     /// <summary>
+    /// Whether the package already holds a template of this name.
+    ///
+    /// <para>Case-insensitive, because the lookup that matters is
+    /// (<see cref="Package.ByNameLc"/>) — see <see cref="Create"/>.</para>
+    /// </summary>
+    public static bool NameTaken(Package pkg, string? name) =>
+        !string.IsNullOrWhiteSpace(name) && pkg.ByNameLc.ContainsKey(name.Trim());
+
+    /// <summary>
+    /// Create a template and put it into <paramref name="doc"/>. Ported from
+    /// <c>#bNewTpl</c> (DAoCEd's <c>AddTemplateAction</c>, line 3188).
+    ///
+    /// <para>The new template gets a name and a 16 × 16 &lt;Size&gt;, as in the
+    /// original: with no size at all most types draw nothing, and an empty
+    /// template that cannot be seen is hard to go on editing.</para>
+    ///
+    /// <para><b>The name check is case-insensitive, unlike the original's.</b>
+    /// It asks <c>byName[nm]</c>, which is keyed exactly, and then writes
+    /// <c>byNameLc[nm.toLowerCase()]</c> — the table every lookup falls back to
+    /// (<c>findTpl</c>, line 1115). Creating "Button_Bag" beside an existing
+    /// "button_bag" therefore passes the check and takes the old template's
+    /// place: every element referring to it silently draws the new empty one
+    /// instead, and nothing says so.</para>
+    ///
+    /// <para><b>The type is checked as well.</b> The loader collects templates
+    /// generically — everything ending in "Template", except
+    /// &lt;WindowTemplate&gt; (SKILL §4). A type outside that rule is written
+    /// into the file happily and is simply not there after the next load, and
+    /// &lt;WindowTemplate&gt; would come back as a phantom window. The original
+    /// cannot hit either, because it only offers the types the package already
+    /// has — this is reachable, so it is refused.</para>
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// The name is empty or taken, the type is not a template type, or the
+    /// document has no root. The message is meant to be shown as it stands.
+    /// </exception>
+    public static TemplateEntry Create(Package pkg, XDocument doc, string type, string name)
+    {
+        type = (type ?? "").Trim();
+        name = (name ?? "").Trim();
+
+        if (name.Length == 0)
+            throw new ArgumentException("A template needs a name.");
+        if (!type.EndsWith("Template", StringComparison.Ordinal) || type == "WindowTemplate")
+            throw new ArgumentException($"“{type}” is not a template type.");
+        if (NameTaken(pkg, name))
+            throw new ArgumentException($"A template called “{name}” is already in the package.");
+        if (doc.Root is null)
+            throw new ArgumentException("That file has no root element to put it in.");
+
+        var ns = doc.Root.Name.Namespace;
+        var node = new XElement(ns + type,
+            new XElement(ns + "Name", name),
+            new XElement(ns + "Size",
+                new XElement(ns + "X", "16"),
+                new XElement(ns + "Y", "16")));
+
+        XmlEdit.Append(doc.Root, node);
+
+        var entry = new TemplateEntry(type, name, node);
+        Register(pkg, entry);
+
+        // After it is in the tree: MarkFileDirty finds the file through the
+        // node's document, and a detached node has none.
+        PackageEditor.MarkFileDirty(pkg, node);
+
+        return entry;
+    }
+
+    /// <summary>
     /// Remove a template from its file and from the package's lookup tables.
     ///
     /// <para><b>More careful than the original with duplicate names.</b> It does

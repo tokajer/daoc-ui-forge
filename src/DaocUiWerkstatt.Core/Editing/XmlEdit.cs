@@ -33,16 +33,37 @@ public static class XmlEdit
         // consistent. DAoC files carry none, and then this is simply "".
         var created = new XElement(node.Name.Namespace + tag);
 
-        // Behind the last child element, on a line of its own. Appending to the
-        // node instead would put the new element after the whitespace that
-        // indents the closing tag — the tag would then sit on the same line and
-        // a one-value change would show up as two changed lines in the diff.
-        var last = node.Elements().LastOrDefault();
-        var indent = last is null ? null : IndentOf(last);
-        if (last is not null && indent is not null) last.AddAfterSelf(indent.Value, created);
-        else node.Add(created);
+        return Append(node, created);
+    }
 
-        return created;
+    /// <summary>
+    /// Put a newly built element at the end of <paramref name="parent"/>, on a
+    /// line of its own with the indentation its siblings use — and, when it
+    /// brings children of its own, laid out to match the rest of the file.
+    ///
+    /// <para>Behind the last child element rather than at the end of the node:
+    /// appending to the node puts the newcomer after the whitespace that
+    /// indents the closing tag, so the tag ends up on the same line and a
+    /// one-value change shows as two changed lines in the diff.</para>
+    /// </summary>
+    public static XElement Append(XElement parent, XElement fresh)
+    {
+        string unit = IndentUnitOf(parent.Document);
+
+        var last = parent.Elements().LastOrDefault();
+        var indent = last is null ? null : IndentOf(last);
+
+        // Without a sibling to copy from, one step in from the parent's own
+        // line — which is where the first child of a container belongs.
+        string line = indent?.Value
+                      ?? (IndentOf(parent) is { } own ? own.Value + unit : "");
+
+        Lay(fresh, line, unit);
+
+        if (indent is not null) last!.AddAfterSelf(indent.Value, fresh);
+        else parent.Add(fresh);
+
+        return fresh;
     }
 
     // -----------------------------------------------------------------
@@ -67,6 +88,100 @@ public static class XmlEdit
     /// </summary>
     public static XText? IndentOf(XNode node) =>
         node.PreviousNode is XText t && t.Value.Trim().Length == 0 ? t : null;
+
+    /// <summary>The step to assume when the document shows none of its own.</summary>
+    private const string DefaultIndent = "    ";
+
+    /// <summary>
+    /// The indentation step this document uses — four spaces, a tab, whatever
+    /// it happens to be.
+    ///
+    /// <para>Read off the file rather than assumed. A created element that
+    /// indents differently from its neighbours puts a style change into the
+    /// diff on top of the real one, and the packages in the wild are not
+    /// consistent: the reference package has files on four spaces and files on
+    /// tabs.</para>
+    /// </summary>
+    public static string IndentUnitOf(XDocument? doc)
+    {
+        if (doc?.Root is null) return DefaultIndent;
+
+        foreach (var e in doc.Root.Descendants())
+        {
+            if (e.Parent is null) continue;
+            if (IndentOf(e) is not XText mine || IndentOf(e.Parent) is not XText outer) continue;
+
+            // Only what stands behind the last line break counts. Blank lines
+            // between elements are common in these files, and comparing the
+            // whole text node would let one of them defeat every match.
+            string inner = LastLine(mine.Value), around = LastLine(outer.Value);
+            if (inner.Length > around.Length && inner.StartsWith(around, StringComparison.Ordinal))
+                return inner[around.Length..];
+        }
+
+        return DefaultIndent;
+    }
+
+    /// <summary>What stands behind the last line break — the indent alone.</summary>
+    private static string LastLine(string s)
+    {
+        int nl = s.LastIndexOf('\n');
+        return nl < 0 ? s : s[(nl + 1)..];
+    }
+
+    /// <summary>
+    /// The last line break of the text together with the indent behind it —
+    /// <c>"\r\n\t\t"</c> out of <c>"\r\n\r\n\t\t"</c>.
+    ///
+    /// <para>The break is taken, not rebuilt: a file stored with CRLF has
+    /// <c>"\r\n"</c> in these nodes, and writing <c>"\n"</c> back would put one
+    /// LF line into a file where every other line ends CRLF.</para>
+    /// </summary>
+    private static string LastBreak(string s)
+    {
+        int nl = s.LastIndexOf('\n');
+        if (nl < 0) return s;
+        return s[(nl > 0 && s[nl - 1] == '\r' ? nl - 1 : nl)..];
+    }
+
+    /// <summary>
+    /// Give a freshly built subtree the whitespace of the file it is going
+    /// into, so a created element reads like the ones around it instead of
+    /// arriving as one long line.
+    ///
+    /// <para>Only newly built trees: a node that already carries whitespace
+    /// (one copied out of the document, say) is left exactly as it is.</para>
+    /// </summary>
+    /// <param name="el">The element, at the point where its own tag sits.</param>
+    /// <param name="line">The line break and indent in front of that tag.</param>
+    /// <param name="unit">One step further in.</param>
+    private static void Lay(XElement el, string line, string unit)
+    {
+        if (!el.HasElements) return;
+
+        // No line to hang it off — the document keeps everything on one, and
+        // breaking it here would be the only change in the file.
+        if (!line.Contains('\n')) return;
+
+        // Already laid out; not ours to reformat.
+        if (el.Nodes().OfType<XText>().Any(t => t.Value.Trim().Length == 0)) return;
+
+        // One line break and the indent behind it — not the blank lines a file
+        // may keep between its top-level entries. Those separate one entry from
+        // the next; they are not a level, and carrying them inwards would put
+        // two empty lines in front of every field of the new element. The break
+        // itself is taken from the file rather than written as "\n", so a CRLF
+        // file does not gain an LF line.
+        string at = LastBreak(line);
+        string inner = at + unit;
+
+        foreach (var child in el.Elements().ToList())
+        {
+            child.AddBeforeSelf(new XText(inner));
+            Lay(child, inner, unit);
+        }
+        el.Add(new XText(at));
+    }
 
     /// <summary>
     /// Take the node out of the tree together with its indentation, and return

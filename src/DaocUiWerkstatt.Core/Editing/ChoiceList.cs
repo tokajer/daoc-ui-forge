@@ -54,6 +54,34 @@ public static class ChoiceList
         return list;
     }
 
+    /// <summary>
+    /// The template types the package uses, with how many of each — the list
+    /// behind "+ Template" (<c>#bNewTpl</c>, line 3190).
+    ///
+    /// <para><b>Only types the package already has.</b> There are around forty
+    /// of them and no list of them anywhere, which is why the loader collects
+    /// templates generically in the first place (SKILL §4). Offering a fixed
+    /// list from memory would offer types this package has no use for and still
+    /// miss the ones it does; the package itself is the only authority on which
+    /// are in play.</para>
+    ///
+    /// <para>No <see cref="None"/> entry: a template without a type is not a
+    /// thing the format has.</para>
+    /// </summary>
+    public static List<Choice> TemplateTypes(Package pkg)
+    {
+        return pkg.Templates
+            .Where(t => t.Value.Count > 0)
+            .Select(t => new Choice(
+                t.Key.EndsWith("Template", StringComparison.Ordinal)
+                    ? t.Key[..^"Template".Length]
+                    : t.Key,
+                t.Key,
+                $"{t.Key} · {t.Value.Count}"))
+            .OrderBy(c => c.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     /// <summary>Fonts of the package, with their pixel size as the hint.</summary>
     public static List<Choice> Fonts(Package pkg)
     {

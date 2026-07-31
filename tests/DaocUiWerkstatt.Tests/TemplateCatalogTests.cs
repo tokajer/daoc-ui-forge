@@ -406,4 +406,149 @@ public class TemplateCatalogTests
         Assert.False(PackageEditor.MarkFileDirty(pkg, loose));
         Assert.Empty(pkg.DirtyFiles);
     }
+
+    // -----------------------------------------------------------------
+    // Creating one (#bNewTpl)
+    // -----------------------------------------------------------------
+
+    [Fact]
+    public void Create_puts_the_template_into_the_file_and_into_both_lookups()
+    {
+        var pkg = Sample();
+
+        var made = TemplateCatalog.Create(pkg, pkg.Docs["base.xml"], "ButtonTemplate", "silver_button");
+
+        Assert.Equal("ButtonTemplate", made.Type);
+        Assert.Equal("silver_button", made.Name);
+
+        Assert.Same(made.Node, pkg.Templates["ButtonTemplate"]["silver_button"]);
+        Assert.Same(made.Node, pkg.ByNameLc["silver_button"]);
+        Assert.Contains("silver_button", Text(pkg, "base.xml"));
+
+        // The 16 × 16 of the original: without a size most types draw nothing,
+        // and an empty template nobody can see is hard to go on editing.
+        var size = Xml.Sub(made.Node, "Size");
+        Assert.Equal("16", Xml.Tx(size, "X"));
+        Assert.Equal("16", Xml.Tx(size, "Y"));
+    }
+
+    /// <summary>
+    /// The fault of the original. It asks <c>byName[nm]</c>, keyed exactly, and
+    /// then writes <c>byNameLc[nm.toLowerCase()]</c> — the table every lookup
+    /// falls back to. Creating a namesake in another spelling therefore passes
+    /// its check and quietly takes the old template's place.
+    /// </summary>
+    [Fact]
+    public void Create_refuses_a_name_that_differs_from_an_existing_one_only_in_case()
+    {
+        var pkg = Sample();
+        var before = pkg.ByNameLc["gold_button"];
+
+        Assert.Throws<ArgumentException>(() =>
+            TemplateCatalog.Create(pkg, pkg.Docs["base.xml"], "ButtonTemplate", "Gold_Button"));
+
+        Assert.Same(before, pkg.ByNameLc["gold_button"]);
+        Assert.DoesNotContain("Gold_Button", Text(pkg, "base.xml"));
+    }
+
+    /// <summary>
+    /// The loader collects everything ending in "Template" except
+    /// &lt;WindowTemplate&gt; (SKILL §4). A type outside that rule is written
+    /// into the file happily and is simply not there after the next load;
+    /// &lt;WindowTemplate&gt; would come back as a phantom window.
+    /// </summary>
+    [Theory]
+    [InlineData("WindowTemplate")]
+    [InlineData("ButtonDef")]
+    [InlineData("")]
+    public void Create_refuses_a_type_the_loader_would_not_collect_as_a_template(string type)
+    {
+        var pkg = Sample();
+
+        Assert.Throws<ArgumentException>(() =>
+            TemplateCatalog.Create(pkg, pkg.Docs["base.xml"], type, "silver_button"));
+
+        Assert.False(pkg.ByNameLc.ContainsKey("silver_button"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Create_refuses_a_template_without_a_name(string name)
+    {
+        var pkg = Sample();
+
+        Assert.Throws<ArgumentException>(() =>
+            TemplateCatalog.Create(pkg, pkg.Docs["base.xml"], "ButtonTemplate", name));
+    }
+
+    /// <summary>
+    /// No window changed, so nothing else would notice — the file has to name
+    /// itself, or the new template never reaches the disk.
+    /// </summary>
+    [Fact]
+    public void Create_marks_the_file_so_the_new_template_can_be_saved()
+    {
+        var pkg = Sample();
+
+        TemplateCatalog.Create(pkg, pkg.Docs["base.xml"], "ButtonTemplate", "silver_button");
+
+        Assert.Contains("base.xml", pkg.DirtyFiles);
+        Assert.Contains("base.xml", PackageWriter.ChangedFiles(pkg));
+        Assert.DoesNotContain(pkg.Windows, w => w.Dirty);
+    }
+
+    /// <summary>
+    /// The promise that matters: a template created here is a template the
+    /// loader finds again. Everything else — the type rule, the name, the
+    /// element being in the tree at all — is only a means to this.
+    /// </summary>
+    [Fact]
+    public void A_created_template_survives_a_save_and_a_reload()
+    {
+        var pkg = Sample();
+        TemplateCatalog.Create(pkg, pkg.Docs["base.xml"], "ButtonTemplate", "silver_button");
+
+        var again = PackageLoader.Load(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["base.xml"] = PackageWriter.SerializeFile(pkg, "base.xml"),
+        });
+
+        var back = PackageLoader.FindTemplate(again, "silver_button");
+        Assert.NotNull(back);
+        Assert.Equal("ButtonTemplate", back!.Name.LocalName);
+        Assert.Equal("16", Xml.Tx(Xml.Sub(back, "Size"), "X"));
+    }
+
+    /// <summary>
+    /// The new template reads like the rest of its file. The sample is written
+    /// with tabs, as half the reference package is.
+    /// </summary>
+    [Fact]
+    public void A_created_template_is_indented_like_its_neighbours()
+    {
+        var pkg = Sample();
+        TemplateCatalog.Create(pkg, pkg.Docs["base.xml"], "ButtonTemplate", "silver_button");
+
+        Assert.Contains(
+            "\n\t<ButtonTemplate>\n\t\t<Name>silver_button</Name>\n"
+            + "\t\t<Size>\n\t\t\t<X>16</X>\n\t\t\t<Y>16</Y>\n\t\t</Size>\n\t</ButtonTemplate>",
+            Text(pkg, "base.xml"));
+    }
+
+    /// <summary>
+    /// Only the file that was written to changes. A create that reached into a
+    /// second document would be invisible until the next load.
+    /// </summary>
+    [Fact]
+    public void Create_touches_only_the_file_it_was_given()
+    {
+        var pkg = Sample();
+        string before = Text(pkg, "extra.xml");
+
+        TemplateCatalog.Create(pkg, pkg.Docs["base.xml"], "ButtonTemplate", "silver_button");
+
+        Assert.Equal(before, Text(pkg, "extra.xml"));
+        Assert.DoesNotContain("extra.xml", pkg.DirtyFiles);
+    }
 }

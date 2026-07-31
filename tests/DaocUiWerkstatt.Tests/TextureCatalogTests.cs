@@ -89,6 +89,9 @@ public class TextureCatalogTests
         return PackageLoader.Load(files, null);
     }
 
+    private static string Text(Package pkg, string file) =>
+        Encoding.UTF8.GetString(PackageWriter.SerializeFile(pkg, file));
+
     // -----------------------------------------------------------------
     // The list
     // -----------------------------------------------------------------
@@ -174,5 +177,116 @@ public class TextureCatalogTests
     {
         Assert.Empty(TextureCatalog.SlicesOf(Sample(), "unused_tex"));
         Assert.Empty(TextureCatalog.SlicesOf(Sample(), ""));
+    }
+
+    // -----------------------------------------------------------------
+    // Binding one (#mAsset)
+    // -----------------------------------------------------------------
+
+    [Fact]
+    public void Create_declares_the_texture_in_the_file_and_in_the_package()
+    {
+        var pkg = Sample();
+
+        var made = TextureCatalog.Create(pkg, pkg.Docs["base.xml"], "glow", "Assets/Textures/glow.tga");
+
+        Assert.Equal("glow", made.Name);
+        Assert.Equal("Assets/Textures/glow.tga", made.Path);
+        Assert.Equal(0, made.Uses);                       // nothing refers to it yet
+
+        Assert.Equal("Assets/Textures/glow.tga", pkg.Textures["glow"]);
+        Assert.Contains(
+            "<Texture>\n\t\t<Name>glow</Name>\n\t\t<File>Assets/Textures/glow.tga</File>\n\t</Texture>",
+            Text(pkg, "base.xml"));
+    }
+
+    /// <summary>
+    /// The fault of the original. It asks <c>textures[nm]</c>, keyed exactly,
+    /// then writes <c>texturesLc[nm.toLowerCase()]</c> as well — while
+    /// resolution reads <c>textures[n] || texturesLc[...]</c>. A namesake in
+    /// another spelling passes its check and then answers for the old one
+    /// wherever the spellings differ.
+    /// </summary>
+    [Fact]
+    public void Create_refuses_a_name_that_differs_from_a_declared_one_only_in_case()
+    {
+        var pkg = Sample();
+
+        Assert.Throws<ArgumentException>(() =>
+            TextureCatalog.Create(pkg, pkg.Docs["base.xml"], "UI_Main", "Assets/Textures/other.tga"));
+
+        Assert.Equal("Assets/Textures/ui_main.tga", pkg.Textures["ui_main"]);
+    }
+
+    [Theory]
+    [InlineData("", "Assets/Textures/glow.tga")]
+    [InlineData("   ", "Assets/Textures/glow.tga")]
+    [InlineData("glow", "")]
+    public void Create_refuses_a_binding_that_is_missing_half_of_itself(string name, string file)
+    {
+        var pkg = Sample();
+
+        Assert.Throws<ArgumentException>(() =>
+            TextureCatalog.Create(pkg, pkg.Docs["base.xml"], name, file));
+
+        Assert.False(pkg.Textures.ContainsKey("glow"));
+    }
+
+    [Fact]
+    public void Create_marks_the_file_so_the_binding_can_be_saved()
+    {
+        var pkg = Sample();
+
+        TextureCatalog.Create(pkg, pkg.Docs["base.xml"], "glow", "Assets/Textures/glow.tga");
+
+        Assert.Contains("base.xml", pkg.DirtyFiles);
+        Assert.Contains("base.xml", PackageWriter.ChangedFiles(pkg));
+    }
+
+    /// <summary>
+    /// The promise that matters: the loader reads the binding back.
+    /// </summary>
+    [Fact]
+    public void A_bound_texture_survives_a_save_and_a_reload()
+    {
+        var pkg = Sample();
+        TextureCatalog.Create(pkg, pkg.Docs["base.xml"], "glow", "Assets/Textures/glow.tga");
+
+        var again = PackageLoader.Load(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["base.xml"] = PackageWriter.SerializeFile(pkg, "base.xml"),
+        });
+
+        Assert.Equal("Assets/Textures/glow.tga", again.Textures["glow"]);
+    }
+
+    /// <summary>
+    /// The binding is a name and a path; whether the path leads anywhere is a
+    /// separate question. It has to stay separate — a texture may legitimately
+    /// point into the game folder (SKILL §4), and a binding may be written
+    /// before the file is copied in. But it is worth being able to ask: the
+    /// original takes any string at all and the element then stays empty in the
+    /// game.
+    /// </summary>
+    [Fact]
+    public void FileInPackage_answers_from_the_files_not_from_the_declaration()
+    {
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["base.xml"] = Encoding.UTF8.GetBytes(BaseXml),
+            ["assets/textures/glow.tga"] = new byte[] { 1, 2, 3 },
+        };
+        var pkg = PackageLoader.Load(files, null);
+
+        // Resolved as the drawing layer resolves it — case and separators alike.
+        Assert.True(TextureCatalog.FileInPackage(pkg, "Assets/Textures/glow.tga"));
+
+        // Declared in the file, but the texture itself is not in the package.
+        Assert.False(TextureCatalog.FileInPackage(pkg, "Assets/Textures/ui_main.tga"));
+        Assert.False(TextureCatalog.FileInPackage(pkg, ""));
+
+        // And the binding is created regardless — it is a hint, not a rule.
+        TextureCatalog.Create(pkg, pkg.Docs["base.xml"], "nowhere", "Assets/Textures/nowhere.tga");
+        Assert.True(pkg.Textures.ContainsKey("nowhere"));
     }
 }

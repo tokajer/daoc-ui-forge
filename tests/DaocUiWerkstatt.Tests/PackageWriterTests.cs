@@ -112,6 +112,33 @@ public class PackageWriterTests
             Text(PackageWriter.SerializeFile(pkg, "base.xml")));
     }
 
+    /// <summary>
+    /// The line ending of a saved file must not depend on the machine that
+    /// saves it.
+    ///
+    /// <para>Found by CI on Windows, where ten of these tests failed while all
+    /// of them passed on Linux. <c>XNode.ToString</c> builds its writer settings
+    /// from the save options and leaves <c>NewLineHandling</c> at
+    /// <c>Replace</c>, whose <c>NewLineChars</c> default to
+    /// <see cref="Environment.NewLine"/> — so every line break the loader
+    /// preserved was rewritten to the local one, and an LF package saved on
+    /// Windows came back with CRLF in all 105 files. The rule this pins down:
+    /// <b>the source bytes decide the line ending, and nothing else gets a
+    /// say.</b></para>
+    /// </summary>
+    [Fact]
+    public void The_line_ending_comes_from_the_file_not_from_the_machine()
+    {
+        var pkg = Sample();   // written with "\n" throughout
+
+        string text = Text(PackageWriter.SerializeFile(pkg, "base.xml"));
+        Assert.DoesNotContain("\r", text);
+
+        // And with a change in it, so the writing path is exercised too.
+        XmlEdit.SetSub(Pick(pkg, "chat").Node, 99.0, "Position", "X");
+        Assert.DoesNotContain("\r", Text(PackageWriter.SerializeFile(pkg, "base.xml")));
+    }
+
     [Fact]
     public void Windows_line_endings_survive()
     {

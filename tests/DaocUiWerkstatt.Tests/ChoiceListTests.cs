@@ -79,6 +79,44 @@ public class ChoiceListTests
         Assert.Equal(new[] { "alpha_button", "mid_frame", "zeta_button" }, names);
     }
 
+    /// <summary>
+    /// The list behind "+ Template": each type once, with the full tag as the
+    /// value, because that is what is written into the file.
+    /// </summary>
+    [Fact]
+    public void TemplateTypes_offers_each_type_of_the_package_once()
+    {
+        var list = ChoiceList.TemplateTypes(PackageWithTemplates());
+
+        Assert.Equal(new[] { "ButtonTemplate", "FullResizeImageTemplate" },
+            list.Select(c => c.Value).ToArray());
+        Assert.Equal(new[] { "Button", "FullResizeImage" },
+            list.Select(c => c.Label).ToArray());
+    }
+
+    /// <summary>
+    /// How many of each — the number is the difference between "this is the
+    /// type this package uses for its buttons" and a name out of a list.
+    /// </summary>
+    [Fact]
+    public void TemplateTypes_says_how_many_of_each_are_in_the_package()
+    {
+        var list = ChoiceList.TemplateTypes(PackageWithTemplates());
+
+        Assert.Equal("ButtonTemplate · 2", list.First(c => c.Value == "ButtonTemplate").Hint);
+    }
+
+    /// <summary>
+    /// No empty entry, unlike the other lists: a template without a type is not
+    /// a thing the format has, and picking one would create a node the loader
+    /// then drops (SKILL §4).
+    /// </summary>
+    [Fact]
+    public void TemplateTypes_offers_no_empty_entry()
+    {
+        Assert.DoesNotContain(ChoiceList.TemplateTypes(PackageWithTemplates()), c => c.Value.Length == 0);
+    }
+
     // -----------------------------------------------------------------
     // Fonts
     // -----------------------------------------------------------------

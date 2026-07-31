@@ -131,6 +131,9 @@ public partial class MainWindow : Window
         ExportZipButton.Click += OnExportZip;
         ReportButton.Click += OnReport;
 
+        NewTemplateButton.Click += OnNewTemplate;
+        NewTextureButton.Click += OnNewTexture;
+
         FilterBox.TextChanged += (_, _) => FillCurrentList();
         WindowList.SelectionChanged += OnWindowSelected;
         TemplateList.SelectionChanged += OnTemplateSelected;
@@ -320,6 +323,142 @@ public partial class MainWindow : Window
         SaveChangedButton.IsEnabled = changed;
         ExportZipButton.IsEnabled = loaded;
         ReportButton.IsEnabled = loaded && !_reportRunning;
+
+        // Creating needs a file to create in. The original asks whether any
+        // window is loaded, which is not the same question — a package whose
+        // XML failed to parse has no document to write into either.
+        bool writable = loaded && _package!.Docs.Count > 0;
+        NewTemplateButton.IsEnabled = writable;
+        NewTextureButton.IsEnabled = writable;
+    }
+
+    // -----------------------------------------------------------------
+    // Creating a template and binding a texture
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Which file a created template or texture goes into: the one the current
+    /// window lives in, else the first the package has. The original does the
+    /// same (<c>cur||windows[0]</c>) — and it is the right guess, because the
+    /// file you are looking at is the one you are working in.
+    /// </summary>
+    private XDocument? TargetDoc()
+    {
+        if (_package is null) return null;
+        if (_current is not null) return _current.Doc;
+        return _package.Docs.Values.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Create a template (<c>#bNewTpl</c>, DAoCEd's <c>AddTemplateAction</c>):
+    /// pick the type, name it, and go to it on the template pane.
+    ///
+    /// <para>The type comes from the package rather than from a list of the
+    /// forty-odd types — see <see cref="ChoiceList.TemplateTypes"/>.</para>
+    /// </summary>
+    private async void OnNewTemplate(object? sender, RoutedEventArgs e)
+    {
+        if (_package is null || TargetDoc() is not XDocument doc) return;
+        var pkg = _package;
+
+        string? type = await PickerDialog.PickAsync(
+            this, "What kind of template?", ChoiceList.TemplateTypes(pkg), null);
+        if (type is null) return;
+
+        string shortType = type.EndsWith("Template", StringComparison.Ordinal)
+            ? type[..^"Template".Length]
+            : type;
+
+        string? name = await PromptDialog.AskAsync(
+            this,
+            "New template",
+            $"Name for the new {shortType} template. It is what the XML will refer to it by.",
+            "my_" + shortType.ToLowerInvariant(),
+            v => TemplateCatalog.NameTaken(pkg, v)
+                ? "A template of that name is already in the package."
+                : null);
+        if (name is null) return;
+
+        try
+        {
+            var made = TemplateCatalog.Create(pkg, doc, type, name);
+
+            GoToTemplate(made.Name);
+            UpdateSaveButtons();
+            StatusText.Text =
+                $"Created “{made.Name}” ({made.ShortType}) in " +
+                $"{System.IO.Path.GetFileName(pkg.PathOf(PackageEditor.FileOf(pkg, made.Node) ?? ""))} " +
+                "— not saved yet.";
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Declare a texture (<c>#mAsset</c>, DAoCEd's <c>AddAssetAction</c>): a
+    /// name and the file it stands for, so the XML can refer to it.
+    ///
+    /// <para>Whether that file is really in the package is checked and said,
+    /// not enforced: a texture may point into the game folder (SKILL §4), and a
+    /// binding may be written before the file is copied in. The original takes
+    /// any string at all and says nothing, and the element then stays empty in
+    /// the game.</para>
+    /// </summary>
+    private async void OnNewTexture(object? sender, RoutedEventArgs e)
+    {
+        if (_package is null || TargetDoc() is not XDocument doc) return;
+        var pkg = _package;
+
+        string? name = await PromptDialog.AskAsync(
+            this,
+            "Bind a texture",
+            "Name of the texture, as the XML refers to it.",
+            "my_texture",
+            v => TextureCatalog.NameTaken(pkg, v)
+                ? "A texture of that name is already declared."
+                : null);
+        if (name is null) return;
+
+        string? file = await PromptDialog.AskAsync(
+            this,
+            "Bind a texture",
+            "Path to the file inside the package.",
+            SuggestedTexturePath(pkg, name.Trim()));
+        if (file is null) return;
+
+        try
+        {
+            var made = TextureCatalog.Create(pkg, doc, name, file);
+
+            GoToTexture(made.Name);
+            UpdateSaveButtons();
+            StatusText.Text = TextureCatalog.FileInPackage(pkg, made.Path)
+                ? $"Bound “{made.Name}” to {made.Path} — not saved yet."
+                : $"Bound “{made.Name}” to {made.Path}, but no such file is in the package — " +
+                  "the element will stay empty in the game unless it comes from the game folder.";
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Where a texture of this package is likely to live: the folder its other
+    /// textures are in. The original suggests a fixed
+    /// <c>custom/Assets/Textures/</c>, which is right for the package it was
+    /// written against and wrong for the next one.
+    /// </summary>
+    private static string SuggestedTexturePath(Package pkg, string name)
+    {
+        string folder = pkg.Textures.Values
+            .Select(p => p.Replace('\\', '/'))
+            .Select(p => p.LastIndexOf('/') is var i && i > 0 ? p[..(i + 1)] : "")
+            .FirstOrDefault(p => p.Length > 0) ?? "custom/Assets/Textures/";
+
+        return folder + (name.Length > 0 ? name : "my_texture") + ".tga";
     }
 
     /// <summary>The report draws the whole package; a second run in parallel

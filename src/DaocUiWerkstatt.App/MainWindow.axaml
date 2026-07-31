@@ -52,6 +52,16 @@
 
         <Border Width="1" Background="#3a332a" Margin="4,2" />
 
+        <!-- #bNewTpl and #mAsset of the original (DAoCEd's AddTemplateAction
+             and AddAssetAction). The second sits in a "More" menu there; with
+             two of them a menu is more clicks than it saves. -->
+        <Button Name="NewTemplateButton" Content="+ Template" IsEnabled="False"
+                ToolTip.Tip="Create a template in the current file" />
+        <Button Name="NewTextureButton" Content="+ Texture…" IsEnabled="False"
+                ToolTip.Tip="Declare a texture so the XML can refer to it by name" />
+
+        <Border Width="1" Background="#3a332a" Margin="4,2" />
+
         <!-- #bReport of the original. -->
         <Button Name="ReportButton" Content="Report…" IsEnabled="False"
                 ToolTip.Tip="Look for missing templates, unloadable textures and faults" />

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
 
@@ -51,7 +52,7 @@ public static class PackageWriter
     /// </summary>
     public static string SerializeText(XDocument doc)
     {
-        string body = doc.ToString(SaveOptions.DisableFormatting);
+        string body = Body(doc);
         var decl = doc.Declaration ?? new XDeclaration("1.0", FallbackEncoding, null);
 
         // The line break between the declaration and the root element is a
@@ -60,6 +61,39 @@ public static class PackageWriter
         // there unconditionally is a byte of drift in every file.
         string gap = body.StartsWith('\n') || body.StartsWith('\r') ? "" : "\n";
         return decl + gap + body;
+    }
+
+    /// <summary>
+    /// The tree as text, with the line breaks it actually holds.
+    ///
+    /// <para><b>Why not <c>doc.ToString(SaveOptions.DisableFormatting)</c>.</b>
+    /// LINQ-to-XML builds its writer settings from the save options and never
+    /// touches <see cref="XmlWriterSettings.NewLineHandling"/>, which therefore
+    /// stays at <see cref="NewLineHandling.Replace"/> with
+    /// <see cref="XmlWriterSettings.NewLineChars"/> defaulted to
+    /// <see cref="Environment.NewLine"/>. Every line break the loader preserved
+    /// is then rewritten to the line break of the machine doing the writing —
+    /// so on Windows a file stored with LF comes back out with CRLF in every
+    /// single line, which is precisely the thing this class promises not to do.
+    /// It passes on Linux for the same reason it fails on Windows, so only CI
+    /// ever saw it.</para>
+    ///
+    /// <para>The file's line ending is decided in one place, from the source
+    /// bytes (see <see cref="SerializeFile(XDocument, byte[])"/>). The writer's
+    /// job is to leave it alone.</para>
+    /// </summary>
+    private static string Body(XDocument doc)
+    {
+        var settings = new XmlWriterSettings
+        {
+            OmitXmlDeclaration = true,   // SerializeText writes it itself
+            Indent = false,              // what SaveOptions.DisableFormatting means
+            NewLineHandling = NewLineHandling.None,
+        };
+
+        var sb = new StringBuilder();
+        using (var writer = XmlWriter.Create(sb, settings)) doc.WriteTo(writer);
+        return sb.ToString();
     }
 
     /// <summary>

@@ -26,14 +26,28 @@ visibility, renaming and removing windows, the pick lists) and `PackageWriter`
 indentation on structural edits, which files count as changed, ZIP export),
 `InspectionReport` (which of the four template and texture cases lands in which
 section) and the two catalogs (`TemplateCatalog`: the sorting, the filter, how a
-field is classified by its shape, where a template is used, delete and replace
-with the lookup tables kept straight; `TextureCatalog`: the use counts and the
-slice geometry). Let it grow along with every addition.
+field is classified by its shape, where a template is used, delete, replace and
+**create** with the lookup tables kept straight; `TextureCatalog`: the use
+counts, the slice geometry and **binding** one). Let it grow along with every
+addition.
 
-Two of the checks run against the **real** package (`RealPackageTests`): every
-one of its XML files has to come back out of the writer unchanged, and the whole
-package has to survive a ZIP export and a reload. Both are silently skipped when
-no package is there.
+Three of the checks run against the **real** package (`RealPackageTests`): every
+one of its XML files has to come back out of the writer unchanged, the whole
+package has to survive a ZIP export and a reload, and creating a template plus
+binding a texture has to add its lines and move nothing else. All three are
+silently skipped when no package is there.
+
+> The third earned its keep the day it was written. Every synthetic case
+> indented with single line breaks and passed; the real file keeps two blank
+> lines between its top-level entries, and the created template took them
+> inwards as indentation (SKILL §5b). **A test against real files is worth
+> writing even where a synthetic one already passes.**
+
+**The suite runs on Linux here and on Windows in CI, and that difference has
+already caught one fault** that every local run passed: `XNode.ToString()`
+rewrites preserved line breaks to `Environment.NewLine`, so saving an LF package
+on Windows changed every line of every file (SKILL §5b). When a change touches
+writing, remember that the green run here is half the evidence.
 
 **Work in the app is not covered by this and must be driven by hand.** Two faults
 of the property editor passed every test and every build and only showed on screen:

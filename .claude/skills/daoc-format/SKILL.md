@@ -73,7 +73,9 @@ The ported counterparts in the current repository:
 | `drawTplList`, `renderTplInspector` | `Core/Editing/TemplateCatalog.cs`, `App/TemplateEditor.cs` | done, tested |
 | `drawTexList`, `renderTexInspector` | `Core/Editing/TextureCatalog.cs`, `App/TextureView.cs` | done, tested |
 | `switchPanel` (the three lists)     | `App/MainWindow.axaml{,.cs}`                    | done |
-| `#bNewTpl`, `#mAsset` (create)      | —                                               | **open** |
+| `#bNewTpl` (create a template)      | `Core/Editing/TemplateCatalog.Create`           | done, tested |
+| `#mAsset` (bind a texture)          | `Core/Editing/TextureCatalog.Create`            | done, tested |
+| `prompt()` (ask for a name)         | `App/PromptDialog.cs`                           | done |
 | `ClientLoadAction` (game folder)    | newly possible on the desktop                   | **open** |
 | `CreateFontAction` (create a TTF)   | newly possible on the desktop                   | **open** |
 
@@ -255,6 +257,16 @@ checklist.
   `BackgroundTemplateName`, `ForegroundTemplateName`, `IconTemplateName`.
   `TemplateCatalog` re-reads name and type from the new XML, hands the lookup to
   a surviving namesake, and asks all six tags.
+- **Its two "create" actions ask an exact-keyed question about a
+  case-insensitive table.** `#bNewTpl` refuses a name with `if(byName[nm])`,
+  where `byName` is keyed exactly — and then writes `byNameLc[nm.toLowerCase()]`
+  as well, which is the table every lookup falls back to (`findTpl`, line 1115).
+  Creating "Button_Bag" beside an existing "button_bag" therefore passes the
+  check and takes the old template's place: every element referring to it
+  silently draws the new empty one. `#mAsset` has the identical shape with
+  `textures`/`texturesLc`. `TemplateCatalog.NameTaken`/`TextureCatalog.NameTaken`
+  ask the table the answer will come out of. **Whenever a check guards a
+  write, check that both look the name up the same way.**
 - **Its texture use count only sees what sits below a template.** `drawTexList`
   walks `templates` and counts the `<TextureName>` under each — so an element
   naming its texture directly counts as zero and the list says "unused". In the
@@ -292,6 +304,29 @@ checklist.
   in the editor. The rule: an element travels with the whitespace in front of it
   and lands in front of the whitespace of the element it displaces
   (`XmlEdit.MoveAfter`/`MoveBefore`/`InsertAfter`/`RemoveWithIndent`).
+- **`XNode.ToString()` rewrites every line break to `Environment.NewLine`.**
+  LINQ-to-XML builds its writer settings from the `SaveOptions` and never
+  touches `NewLineHandling`, which therefore stays at `Replace` with
+  `NewLineChars` defaulted to the local line ending. Because the loader
+  preserves the file's whitespace as text nodes, **every one of those breaks was
+  being rewritten** — so a package stored with LF, saved on Windows, came back
+  with CRLF in all 105 files. The exact opposite of what `PackageWriter`
+  promises, and it passed on Linux for the same reason it failed on Windows, so
+  only CI ever saw it (ten red tests). `PackageWriter.Body` now serialises
+  through an `XmlWriter` with `NewLineHandling.None`; the source bytes decide
+  the line ending and nothing else gets a say. **Anywhere XML is written for
+  keeping rather than for showing, set `NewLineHandling.None`** — that includes
+  test helpers, which have the same trap and hide it the same way.
+- **A blank line between entries is not a level of indentation.** Preserved
+  whitespace means the text node in front of an element carries the empty lines
+  a file keeps between its top-level entries — `assets.xml` of the reference
+  package has two before every one, so the node reads `"\n\n\n    "`. Taking
+  that whole string as "the indent" and adding a step to it for the children of
+  a created element put two empty lines in front of every field. `XmlEdit.Lay`
+  therefore lays children out from what stands **behind the last line break**,
+  while the placement keeps the full text node — the new entry inherits the
+  file's spacing, its fields do not. Found by the real-package test; every
+  synthetic case used single line breaks and passed.
 - **`WindowTemplate` ends in "Template" too.** The generic collection rule (§4)
   spells the exclusion out for a reason, and any filter phrased as "below
   something whose tag ends in Template" silently takes every window with it.
@@ -304,7 +339,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 207/207.
+.NET 10 under Linux. Current state: 237/237.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:
@@ -370,9 +405,11 @@ because 217 of them belong to tabs that are not the active one — as it should 
 ## 7. Next steps (recommended order)
 
 The drawing layer has been complete since 2026-07-29, the preview and the property
-editor since 2026-07-30, saving, export and the inspection report since 2026-07-31. From here on the app
-gets built; `Core` stays free of UI (§3) — the editing rules live in
-`Core/Editing/` for exactly that reason.
+editor since 2026-07-30, and saving, export, the inspection report, the two
+catalogs and the two create actions since 2026-07-31 — at which point **every
+function of the original has a counterpart here**. From here on the work is what
+the original could not do; `Core` stays free of UI (§3) — the editing rules live
+in `Core/Editing/` for exactly that reason.
 
 1. ~~**Saving and export**~~ — done: `Core/Editing/PackageWriter.cs` plus the
    three buttons. An untouched file keeps its bytes (§6, checkpoint 4).
@@ -384,14 +421,19 @@ gets built; `Core` stays free of UI (§3) — the editing rules live in
    section.
 3. ~~**Template and texture lists**~~ — done: `Core/Editing/TemplateCatalog.cs`
    and `TextureCatalog.cs` plus `App/TemplateEditor.cs` and `App/TextureView.cs`,
-   with the three-way list switch on the left. What is still open is
-   **creating** one (`#bNewTpl`, `#mAsset`).
-4. **Localisation**: English is the primary language, German a selectable second
+   with the three-way list switch on the left.
+4. ~~**Creating a template, binding a texture**~~ — done 2026-07-31:
+   `TemplateCatalog.Create` and `TextureCatalog.Create` plus the two toolbar
+   buttons and `App/PromptDialog.cs`. **With that every function of the original
+   is ported.** A created element is laid out to match its file
+   (`XmlEdit.Append`, see §5b).
+5. **Localisation**: English is the primary language, German a selectable second
    one. Collect user-visible strings while doing so instead of scattering them
    further. Note that this needs `InvariantGlobalization` off, which arms the
    decimal-separator trap — see §5.
-5. **New functions**: `ClientLoadAction` (load from the game folder),
-   `CreateFontAction` (create a TTF), creating templates and binding textures.
+6. **New functions the desktop makes possible**: `ClientLoadAction` (load from
+   the game folder), `CreateFontAction` (create a TTF), and copying a texture
+   file into the package rather than only declaring a path to one.
 
 After every rendering change, run the ported checks (see
 `.claude/skills/daoc-format/pruefung.md`).
