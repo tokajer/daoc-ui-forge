@@ -384,9 +384,9 @@ do it at all — a browser has no file to create.
       health and other bars see /references-daoced/Teast_Value_Editor.png
 - [ ] Texture Editor like daoced see /references-daoced/Texture_Editor.png
 - [ ] Ressources Choose File like daoced see /references-daoced/Ressources_ChooseFile-png
-- [ ] Community Window looks not the same as in daoced /references-daoced/community_Windows_left_daoced_right_ui-forge.png
-
-
+- [ ] Community Window looks not the same as in daoced /references-daoced/community_Windows_left_daoced_right_ui-forge.png and /references-daoced/community_windows_ingame.png for the ingame reference
+- [ ] Base.xml  is not in daoced but in our tool  doe we need it?
+- [ ] Train.xml is not in daoced but in our tool  doe we need it ?
 Everything below is DAoCEd, not the HTML original — the HTML port is complete.
 
 - [ ] Localisation: English primary, German as a selectable second language.
