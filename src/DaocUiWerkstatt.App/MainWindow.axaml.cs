@@ -90,6 +90,9 @@ public partial class MainWindow : Window
     /// <summary>The filter the list was last built with (see FillWindowList).</summary>
     private string? _lastFilter;
 
+    /// <summary>What the editor remembers between runs (DAoCEd's Settings).</summary>
+    private Core.Settings.AppSettings _settings = new();
+
     public MainWindow() : this(null, null)
     {
     }
@@ -115,6 +118,8 @@ public partial class MainWindow : Window
 
         InitializeComponent();
 
+        _settings = Core.Settings.AppSettings.Load();
+
         StateBox.ItemsSource = States.Select(s => s.Label).ToList();
 
         // The dirty mark of the original (.winitem.dirty .dot): a window with
@@ -130,7 +135,9 @@ public partial class MainWindow : Window
         SaveChangedButton.Click += OnSaveChanged;
         ExportZipButton.Click += OnExportZip;
         ReportButton.Click += OnReport;
+        SettingsButton.Click += OnSettings;
 
+        NewWindowButton.Click += OnNewWindow;
         NewTemplateButton.Click += OnNewTemplate;
         NewTextureButton.Click += OnNewTexture;
 
@@ -183,27 +190,126 @@ public partial class MainWindow : Window
 
         PropertiesTab.Click += (_, _) => ShowPane(properties: true);
         TreeTab.Click += (_, _) => ShowPane(properties: false);
-        ElementTree.ElementPicked += (_, def) =>
-        {
-            SelectElement(def, fromPreview: false);
-            ShowPane(properties: true);
-        };
+        ElementTree.ElementPicked += (_, def) => SelectElement(def, fromPreview: false);
+        ElementTree.NodePicked += (_, _) => UpdateControlButtons();
 
-        Properties.Confirm = AskAsync;
+        AddControlButton.Click += OnAddControl;
+        AddCommentButton.Click += OnAddComment;
+        EditControlButton.Click += OnEditControl;
+        DeleteControlButton.Click += OnDeleteControl;
+
+        Properties.Confirm = ConfirmDeleteAsync;
         Properties.Changed += OnEdited;
 
-        TemplateInspector.Confirm = AskAsync;
+        TemplateInspector.Confirm = ConfirmDeleteAsync;
         TemplateInspector.Changed += OnTemplateEdited;
         TemplateInspector.WindowRequested += (_, win) => GoToWindow(win);
         TextureInspector.TemplateRequested += (_, name) => GoToTemplate(name);
+
+        ApplySettings();
+
+        // The stage bar is the settings, so it writes back to them. Attached
+        // after ApplySettings, or setting the boxes would count as an edit.
+        ZoomSlider.ValueChanged += (_, _) => _settings.Zoom = (int)ZoomSlider.Value;
+        GridCheck.IsCheckedChanged += (_, _) => _settings.ShowGrid = GridCheck.IsChecked == true;
+        BackgroundCheck.IsCheckedChanged += (_, _) =>
+            _settings.ShowBackdrop = BackgroundCheck.IsChecked == true;
+        SampleDataCheck.IsCheckedChanged += (_, _) =>
+            _settings.ShowSampleData = SampleDataCheck.IsChecked == true;
+        MissingCheck.IsCheckedChanged += (_, _) =>
+            _settings.MarkMissing = MissingCheck.IsChecked == true;
+        ZonesCheck.IsCheckedChanged += (_, _) => _settings.ShowZones = ZonesCheck.IsChecked == true;
+
+        Closed += (_, _) => _settings.Save();
 
         // Opening from the constructor would be too early: setting
         // ListBox.SelectedIndex before the control is attached to the visual
         // tree does not survive the first layout pass, and the window that got
         // picked afterwards was whichever one the list happened to land on.
-        if (initialPackage is not null)
-            Opened += (_, _) => OpenPath(initialPackage);
+        //
+        // The command line wins over the remembered package: it is what a file
+        // manager's "open with" hands over, and it was asked for just now.
+        string? start = initialPackage
+                        ?? (_settings.ReopenLastPackage ? _settings.LastPackage : null);
+        if (start is not null) Opened += (_, _) => OpenPath(start);
     }
+
+    // -----------------------------------------------------------------
+    // Settings (DAoCEd's SettingsAction)
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Put the settings onto the controls. This deliberately runs before the
+    /// handlers that write the stage bar back are attached — otherwise
+    /// restoring a value would count as the user changing it. The handlers that
+    /// only act on it (redraw, zoom) are attached earlier and are meant to
+    /// fire here.
+    /// </summary>
+    private void ApplySettings()
+    {
+        ZoomSlider.Value = Math.Clamp(_settings.Zoom, ZoomSlider.Minimum, ZoomSlider.Maximum);
+        GridCheck.IsChecked = _settings.ShowGrid;
+        BackgroundCheck.IsChecked = _settings.ShowBackdrop;
+        SampleDataCheck.IsChecked = _settings.ShowSampleData;
+        MissingCheck.IsChecked = _settings.MarkMissing;
+        ZonesCheck.IsChecked = _settings.ShowZones;
+
+        ApplyLook();
+    }
+
+    /// <summary>The colours and the backdrop picture — what the dialog changes.</summary>
+    private void ApplyLook()
+    {
+        Preview.StageOverride = _settings.StageColor is null ? null
+            : new SolidColorBrush(ToAvalonia(SettingsDialog.Parse(_settings.StageColor, default)));
+
+        Preview.SelectionColor = ToAvalonia(SettingsDialog.Parse(
+            _settings.SelectionColor, new SkiaSharp.SKColor(255, 80, 60)));
+
+        Preview.Backdrop = LoadBackdrop(_settings.BackdropImage);
+    }
+
+    private static Color ToAvalonia(SkiaSharp.SKColor c) => Color.FromRgb(c.Red, c.Green, c.Blue);
+
+    /// <summary>
+    /// The backdrop picture, or null. A path that leads nowhere or to something
+    /// Avalonia cannot decode falls back to the painted stand-in rather than
+    /// taking the window down — it is decoration.
+    /// </summary>
+    private IImage? LoadBackdrop(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+        try
+        {
+            return new Avalonia.Media.Imaging.Bitmap(path);
+        }
+        catch (Exception)
+        {
+            StatusText.Text = "Could not read the backdrop image: " + path;
+            return null;
+        }
+    }
+
+    private async void OnSettings(object? sender, RoutedEventArgs e)
+    {
+        if (await SettingsDialog.EditAsync(this, _settings) is not Core.Settings.AppSettings edited)
+            return;
+
+        _settings = edited;
+        ApplyLook();
+
+        StatusText.Text = _settings.Save()
+            ? "Settings saved."
+            : $"Settings could not be written to {Core.Settings.AppSettings.DefaultPath}.";
+    }
+
+    /// <summary>
+    /// The question in front of a deletion, which DAoCEd lets you turn off
+    /// ("Warn before deleting nodes"). The guard against losing unsaved changes
+    /// is deliberately not covered by it: that one is about work already done.
+    /// </summary>
+    private Task<bool> ConfirmDeleteAsync(string question) =>
+        _settings.WarnBeforeDeleting ? AskAsync(question) : Task.FromResult(true);
 
     /// <summary>Open a folder or a ZIP, whichever the path points at.</summary>
     private void OpenPath(string path)
@@ -228,6 +334,7 @@ public partial class MainWindow : Window
         {
             Title = "Choose a UI package folder",
             AllowMultiple = false,
+            SuggestedStartLocation = await StartFolderAsync(),
         });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is not string path) return;
 
@@ -242,6 +349,7 @@ public partial class MainWindow : Window
         {
             Title = "Choose a UI package (ZIP)",
             AllowMultiple = false,
+            SuggestedStartLocation = await StartFolderAsync(),
             FileTypeFilter = new[]
             {
                 new FilePickerFileType("ZIP archive") { Patterns = new[] { "*.zip" } },
@@ -250,6 +358,17 @@ public partial class MainWindow : Window
         if (files.FirstOrDefault()?.TryGetLocalPath() is not string path) return;
 
         LoadPackage(() => PackageLoader.LoadFromZip(path), path);
+    }
+
+    /// <summary>
+    /// Where a picker opens: the package folder from the settings (DAoCEd's
+    /// <c>CustomDir</c>), or wherever the platform would have started.
+    /// </summary>
+    private async Task<IStorageFolder?> StartFolderAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.PackageFolder)) return null;
+        if (!Directory.Exists(_settings.PackageFolder)) return null;
+        return await StorageProvider.TryGetFolderFromPathAsync(_settings.PackageFolder);
     }
 
     private void LoadPackage(Func<Package> loader, string source)
@@ -295,6 +414,9 @@ public partial class MainWindow : Window
                 $"{pkg.Windows.Count} windows · {pkg.ByNameLc.Count} templates · " +
                 $"{pkg.Textures.Count} textures · {pkg.Fonts.Count} fonts — " +
                 $"{System.IO.Path.GetFileName(source.TrimEnd('/', '\\'))}";
+
+            // Only a package that really loaded is worth reopening next time.
+            _settings.LastPackage = source;
         }
         catch (Exception ex)
         {
@@ -330,6 +452,16 @@ public partial class MainWindow : Window
         bool writable = loaded && _package!.Docs.Count > 0;
         NewTemplateButton.IsEnabled = writable;
         NewTextureButton.IsEnabled = writable;
+
+        // The client knows twenty custom windows by name and no more. Once they
+        // are all in the package there is nothing to offer, so the reason goes
+        // on the button rather than into a message box after the click (which
+        // is what DAoCEd does).
+        int free = writable ? PackageEditor.FreeCustomNames(_package!).Count : 0;
+        NewWindowButton.IsEnabled = writable && free > 0;
+        ToolTip.SetTip(NewWindowButton, writable && free == 0
+            ? $"All {PackageEditor.MaxCustomWindows} custom windows the client knows are in this package."
+            : "Create a custom window in a file of its own");
     }
 
     // -----------------------------------------------------------------
@@ -347,6 +479,44 @@ public partial class MainWindow : Window
         if (_package is null) return null;
         if (_current is not null) return _current.Doc;
         return _package.Docs.Values.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Create a window (DAoCEd's <c>AddWindowAction</c>). The HTML original has
+    /// nothing of the kind — a browser cannot put a new file into a package.
+    ///
+    /// <para>The file is announced in the package's include list along the way;
+    /// without that the window would be in the editor and never in the game.
+    /// When there is no list to write into it is said, not refused — DAoCEd
+    /// throws the whole window away instead.</para>
+    /// </summary>
+    private async void OnNewWindow(object? sender, RoutedEventArgs e)
+    {
+        if (_package is null || _package.Docs.Count == 0) return;
+        var pkg = _package;
+
+        if (await NewWindowDialog.AskAsync(this, pkg) is not NewWindowAnswer answer) return;
+
+        try
+        {
+            var made = PackageEditor.CreateWindow(
+                pkg, answer.Name, answer.Width, answer.Height, answer.Background,
+                _settings.TagLine);
+
+            FillWindowList(force: true);
+            GoToWindow(made);
+            UpdateSaveButtons();
+
+            string host = PackageEditor.IncludeHost(pkg) is string h
+                ? $"announced in {System.IO.Path.GetFileName(pkg.PathOf(h))}"
+                : "NOT announced anywhere — the package has no include list, so the game will not load it";
+            StatusText.Text =
+                $"Created “{made.Id}” in {pkg.PathOf(made.File)}, {host} — not saved yet.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            StatusText.Text = ex.Message;
+        }
     }
 
     /// <summary>
@@ -1002,6 +1172,7 @@ public partial class MainWindow : Window
         BuildTabStrip(_rendered);
         ElementTree.Fill(_current, _rendered);
         ElementTree.SelectNode(keep);
+        UpdateControlButtons();
         ElementCount.Text = $"{_rendered.DefCount} elements";
 
         StatePanel.IsVisible = _rendered.HasEffects;
@@ -1073,10 +1244,13 @@ public partial class MainWindow : Window
         PropertiesTab.IsChecked = properties;
         TreeTab.IsChecked = !properties;
         ElementTree.IsVisible = !properties;
+        ControlsBar.IsVisible = !properties;
 
         Properties.IsVisible = properties && _inspector == Inspector.Element;
         TemplateInspector.IsVisible = properties && _inspector == Inspector.Template;
         TextureInspector.IsVisible = properties && _inspector == Inspector.Texture;
+
+        UpdateControlButtons();
     }
 
     /// <summary>
@@ -1105,6 +1279,103 @@ public partial class MainWindow : Window
         }
 
         Properties.Show(_context, _current, def);
+    }
+
+    // -----------------------------------------------------------------
+    // The Controls toolbar (DAoCEd: Add / Edit / Delete / Comment)
+    // -----------------------------------------------------------------
+
+    private void UpdateControlButtons()
+    {
+        bool window = _current is not null;
+        bool picked = window && ElementTree.SelectedNode is not null;
+
+        AddControlButton.IsEnabled = window;
+        AddCommentButton.IsEnabled = window;
+        EditControlButton.IsEnabled = picked;
+        DeleteControlButton.IsEnabled = picked;
+    }
+
+    private async void OnAddControl(object? sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+
+        var types = ControlSchema.Types
+            .Select(t => new Choice(t.Name, t.Tag, t.Tag))
+            .ToList();
+
+        string? type = await PickerDialog.PickAsync(this, "What kind of control?", types, null);
+        if (string.IsNullOrEmpty(type)) return;
+
+        var def = ElementEditor.Create(_current.Node, type, ElementTree.SelectedNode);
+        AfterControlEdit(def);
+
+        SelectElement(def, fromPreview: false);
+        ShowPane(properties: true);
+        StatusText.Text = $"Added a {ControlSchema.NameOf(type)}. It has no size yet, " +
+                          "so it stays out of the preview until you give it one.";
+    }
+
+    private async void OnAddComment(object? sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+
+        string? text = await PromptDialog.AskAsync(
+            this, "Add a comment", "Text of the comment.", "");
+        if (text is null) return;
+
+        AfterControlEdit(ElementEditor.CreateComment(_current.Node, text, ElementTree.SelectedNode));
+    }
+
+    private async void OnEditControl(object? sender, RoutedEventArgs e)
+    {
+        switch (ElementTree.SelectedNode)
+        {
+            case XElement def:
+                SelectElement(def, fromPreview: false);
+                ShowPane(properties: true);
+                break;
+
+            case XComment comment:
+                string? text = await PromptDialog.AskAsync(
+                    this, "Edit the comment", "Text of the comment.",
+                    ElementEditor.CommentText(comment));
+                if (text is null) return;
+
+                ElementEditor.SetComment(comment, text);
+                AfterControlEdit(comment);
+                break;
+        }
+    }
+
+    private async void OnDeleteControl(object? sender, RoutedEventArgs e)
+    {
+        if (_current is null || ElementTree.SelectedNode is not XNode node) return;
+
+        string what = node is XComment comment
+            ? $"the comment \"{ElementEditor.CommentText(comment)}\""
+            : $"this {ControlSchema.NameOf(((XElement)node).Name.LocalName)}";
+
+        if (!await ConfirmDeleteAsync($"Delete {what}?")) return;
+
+        XmlEdit.RemoveWithIndent(node);
+        _current.Dirty = true;
+        RenderCurrent();
+        Properties.Show(_context, _current, null);
+        FillWindowList(force: true);
+        UpdateSaveButtons();
+    }
+
+    /// <summary>Redraw, put the selection back on the node, refresh the marks.</summary>
+    private void AfterControlEdit(XNode node)
+    {
+        if (_current is null) return;
+
+        _current.Dirty = true;
+        RenderCurrent(node as XElement ?? Preview.Selected?.Def);
+        ElementTree.SelectNode(node);
+        FillWindowList(force: true);
+        UpdateSaveButtons();
     }
 
     /// <summary>Something in the property editor changed.</summary>

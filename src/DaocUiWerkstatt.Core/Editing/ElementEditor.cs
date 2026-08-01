@@ -34,14 +34,9 @@ public static class ElementEditor
         parent.Elements().Where(IsElement);
 
     /// <summary>
-    /// The element definitions and the comments between them, in document order
-    /// — what DAoCEd's Controls list shows, where a <c>&lt;!-- Group --&gt;</c>
-    /// stands between the checkbox it names and the one before it.
-    ///
-    /// <para>Comments are structure to the person editing the file even though
-    /// they are nothing to the game. Listing only the elements is what makes a
-    /// comment impossible to move, rename or remove without opening the file in
-    /// a text editor.</para>
+    /// Element definitions and the comments between them, in document order:
+    /// what DAoCEd's Controls list shows. Comments are nothing to the game but
+    /// structure to whoever edits the file.
     /// </summary>
     public static IEnumerable<XNode> NodesOf(XElement parent) =>
         parent.Nodes().Where(n => n is XComment || (n is XElement e && IsElement(e)));
@@ -214,28 +209,12 @@ public static class ElementEditor
     // -----------------------------------------------------------------
 
     /// <summary>
-    /// A new control of this type, with the tags its type has
-    /// (<see cref="ControlSchema"/>) already in place and empty. DAoCEd's
-    /// <c>AddControlAction</c>: pick a type, get a node, edit its properties.
-    ///
-    /// <para><b>Why the tags are written out rather than left off.</b> The
-    /// element would work either way — a missing tag and an empty one read the
-    /// same. But the packages carry them, DAoCEd writes them, and an element
-    /// that lists what it has is what makes the properties findable in a text
-    /// editor as well. It also means the created element's field order matches
-    /// its neighbours' instead of growing in whatever order somebody typed.</para>
-    ///
-    /// <para>Sizes start at 0, which is what the format says "no size" is. A new
-    /// control is therefore invisible in the preview until it is given one — it
-    /// is reachable in the element list from the moment it exists, which is the
-    /// same guarantee DAoCEd's Controls list gives.</para>
+    /// A new control of this type, with the tags of <see cref="ControlSchema"/>
+    /// written out empty, as the packages and DAoCEd carry them. Sizes start at
+    /// 0, so it is invisible in the preview until given one, and reachable in
+    /// the element list from the moment it exists.
     /// </summary>
-    /// <param name="parent">The window the control goes into.</param>
-    /// <param name="type">Element tag, e.g. <c>LabelDef</c>.</param>
-    /// <param name="after">
-    /// Insert behind this one, so a control created while another is selected
-    /// lands next to it rather than at the end. Null appends.
-    /// </param>
+    /// <param name="after">Insert behind this node; null appends.</param>
     public static XElement Create(XElement parent, string type, XNode? after = null)
     {
         if (string.IsNullOrWhiteSpace(type))
@@ -253,9 +232,8 @@ public static class ElementEditor
         {
             switch (field.Kind)
             {
-                // Alignment blocks are written when a flag is set, never empty:
-                // an <Alignment/> with nothing in it says nothing and the
-                // packages do not carry one.
+                // Alignment blocks appear once a flag is set; the packages
+                // carry no empty ones.
                 case FieldKind.Alignment:
                     break;
 
@@ -290,11 +268,7 @@ public static class ElementEditor
         return Place(parent, def, after);
     }
 
-    /// <summary>
-    /// A comment between the controls — DAoCEd's <c>AddCommentAction</c>. The
-    /// text is padded with spaces the way the packages write them
-    /// (<c>&lt;!-- Group --&gt;</c>).
-    /// </summary>
+    /// <summary>DAoCEd's AddCommentAction.</summary>
     public static XComment CreateComment(XElement parent, string text, XNode? after = null)
     {
         var comment = new XComment(CommentText(text));
@@ -302,38 +276,36 @@ public static class ElementEditor
         return comment;
     }
 
-    /// <summary>Replace the text of a comment, keeping the padding.</summary>
     public static void SetComment(XComment comment, string text) =>
         comment.Value = CommentText(text);
 
-    /// <summary>The text of a comment without its padding — what the editor shows.</summary>
     public static string CommentText(XComment comment) => comment.Value.Trim();
 
     /// <summary>
-    /// A comment body as the files write it: one space either side, and no
-    /// "--" inside, which XML forbids and <see cref="XComment"/> throws over.
+    /// Padded with one space either side, as the files write them. "--" is
+    /// dropped: XML forbids it inside a comment and <see cref="XComment"/>
+    /// throws over it.
     /// </summary>
     private static string CommentText(string text)
     {
-        string body = text.Replace("--", "—").Trim();
+        string body = text.Replace("--", "-").Trim();
         return body.Length == 0 ? " " : $" {body} ";
     }
 
     /// <summary>
-    /// Put a freshly built node behind an anchor, or at the end of the window.
-    /// A created element is laid out to match the file it joins — see
-    /// <see cref="XmlEdit.InsertFreshAfter"/> for what happens without that.
+    /// Behind an anchor, or at the end of the window. A created element is laid
+    /// out to match the file (see <see cref="XmlEdit.InsertFreshAfter"/>).
     /// </summary>
     private static T Place<T>(XElement parent, T fresh, XNode? after) where T : XNode
     {
-        // The anchor has to be in this very window: a stale selection from a
-        // window that was closed would otherwise write into the wrong file.
+        // The anchor has to be in this very window: a stale selection would
+        // otherwise write into the wrong file.
         if (after is null || !ReferenceEquals(after.Parent, parent))
             after = NodesOf(parent).LastOrDefault();
 
         if (after is null)
         {
-            // An empty window — nothing to take the indentation from.
+            // Empty window: nothing to take the indentation from.
             if (fresh is XElement first) XmlEdit.Append(parent, first);
             else parent.Add(fresh);
             return fresh;

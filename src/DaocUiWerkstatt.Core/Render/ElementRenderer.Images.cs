@@ -131,6 +131,32 @@ public static partial class ElementRenderer
     }
 
     /// <summary>
+    /// An image the client loads from a file while it runs (DAoCEd's
+    /// <c>StaticfileimagedefNode</c>). The HTML original has no branch for it,
+    /// which left it the one control type the drawing layer did not know: it
+    /// fell through to <c>default: return null</c> and was not on screen at
+    /// all, not even as a box to click.
+    ///
+    /// <para><b>Nothing about its content is in the package.</b> There is no
+    /// template and no texture name — <c>&lt;CanvasName&gt;</c> names a surface
+    /// the client fills, and DAoCEd's node carries that one property and
+    /// nothing else. So the honest drawing is the run-time stand-in over
+    /// whatever size the element declares: the same answer the icons get when
+    /// only the engine knows what goes in them.</para>
+    ///
+    /// <para>Its size is therefore the element's own
+    /// <c>&lt;Width&gt;</c>/<c>&lt;Height&gt;</c>, or the window through
+    /// <c>GrowWidth</c>/<c>GrowHeight</c> — both settled before the dispatch.
+    /// No default is invented: a size guessed here would be a size the game
+    /// does not use.</para>
+    /// </summary>
+    private static void StaticFileImage(SKCanvas c, ElState s)
+    {
+        Placeholders.ContentAtRuntime(c, s.Box);
+        s.ShowedSubstitute = true;
+    }
+
+    /// <summary>
     /// Icons of every kind (original 1508). The intricate part is choosing the
     /// sprite level for multi-level <c>StatusIconTemplate</c>.
     /// </summary>

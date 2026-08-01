@@ -14,7 +14,7 @@ SkiaSharp) of an editor for Dark Age of Camelot user-interface packages. I have
 uploaded the repository for you.
 
 Please work like this:
-1. Read FORTSCHRITT.md in the root first — it holds the current state, the next
+1. Read CLAUDE.MD and FORTSCHRITT.md in the root first — it holds the current state, the next
    to-do and the open questions.
 2. Then read .claude/skills/daoc-format/SKILL.md (goal, source, format rules,
    decisions) and pruefung.md.

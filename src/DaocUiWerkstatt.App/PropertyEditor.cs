@@ -107,22 +107,25 @@ public sealed class PropertyEditor : UserControl
 
             if (ControlSchema.Knows(def))
             {
-                // The type's own properties, in DAoCEd's order. Alignment
-                // blocks come out as groups of their own — seven checkboxes do
-                // not fit on a row.
                 stack.Children.Add(SchemaGroup(def));
 
+                // Seven checkboxes do not fit on a row, so an alignment field
+                // becomes a group of its own.
                 foreach (var field in ControlSchema.Fields(def))
                     if (field.Kind == FieldKind.Alignment)
                         stack.Children.Add(AlignGroup(def, field.Tag, field.Label));
+
+                if (TabEditor.IsTabs(def))
+                {
+                    stack.Children.Add(TabsGroup(def));
+                    stack.Children.Add(TabContentsGroup(def));
+                }
 
                 stack.Children.Add(IdentityGroup(def));
             }
             else
             {
-                // A type the table does not know — a package may hold one, and
-                // it still has to be editable. These are the generic fields
-                // every element shares.
+                // A type the table does not know still has to be editable.
                 if (ElementEditor.HasText(def)) stack.Children.Add(TextGroup(def));
                 stack.Children.Add(TemplateGroup(def));
             }
@@ -332,13 +335,8 @@ public sealed class PropertyEditor : UserControl
     }
 
     /// <summary>
-    /// The properties this control type has, in DAoCEd's order — the group that
-    /// makes a list box's sorting or a tree's column widths reachable at all.
-    /// The table behind it is <see cref="ControlSchema"/>.
-    ///
-    /// <para>Width and height are left out: the geometry group above already
-    /// carries them, and a size that can be typed in two places is a size that
-    /// disagrees with itself while one of the fields is stale.</para>
+    /// The type's own properties, in DAoCEd's order (<see cref="ControlSchema"/>).
+    /// Width and height are left out: the geometry group above carries them.
     /// </summary>
     private Control SchemaGroup(XElement def)
     {
@@ -355,14 +353,12 @@ public sealed class PropertyEditor : UserControl
         return Group($"{ControlSchema.NameOf(def.Name.LocalName)} properties", g);
     }
 
-    /// <summary>One row of the schema group, with the field its kind calls for.</summary>
     private void SchemaField(Grid g, XElement def, ControlField field)
     {
         string tag = field.Tag;
 
-        // Written with SetSub rather than SetOrRemove: the tag belongs to the
-        // type, the packages carry it even when it is empty, and removing it
-        // would make the element read differently from its neighbours.
+        // SetSub, not SetOrRemove: the tag belongs to the type and the packages
+        // carry it even when empty.
         void Write(string v)
         {
             XmlEdit.SetSub(def, v, tag);
@@ -373,8 +369,7 @@ public sealed class PropertyEditor : UserControl
         {
             case FieldKind.Text:
             {
-                // Display text keeps its leading spaces — DAoC aligns with them
-                // (see Xml.TxDisplay).
+                // Display text keeps its leading spaces (Xml.TxDisplay).
                 var box = Field(Xml.TxDisplay(def, tag), Write);
                 box.AcceptsReturn = true;
                 box.TextWrapping = TextWrapping.Wrap;
@@ -414,12 +409,10 @@ public sealed class PropertyEditor : UserControl
                 Row(g, field.Label, Combo(value,
                     () => ChoiceList.Templates(_ctx!.Package), "Choose a template", Write));
 
-                // The same warning the generic group gives: a name nothing
-                // defines leaves the element empty in the game too.
                 if (value.Length > 0 && value != "none"
                     && _ctx is not null && !_ctx.Package.ByNameLc.ContainsKey(value))
                 {
-                    Note(g, $"The template “{value}” is not defined in this package.", Warn);
+                    Note(g, $"The template \"{value}\" is not defined in this package.", Warn);
                 }
                 break;
             }
@@ -434,7 +427,7 @@ public sealed class PropertyEditor : UserControl
                 {
                     string? sample = SampleData.For(
                         value, (int)RenderMath.Num(Xml.Tx(def, "MaxCharacters")), _ctx.Reference);
-                    if (sample is not null) Note(g, $"Sample value: “{sample}”", Faint);
+                    if (sample is not null) Note(g, $"Sample value: \"{sample}\"", Faint);
                 }
                 break;
             }
@@ -467,7 +460,7 @@ public sealed class PropertyEditor : UserControl
                 if (value.Length > 0 && _ctx is not null
                     && !_ctx.Package.Textures.ContainsKey(value))
                 {
-                    Note(g, $"No texture “{value}” is declared in this package.", Warn);
+                    Note(g, $"No texture \"{value}\" is declared in this package.", Warn);
                 }
                 break;
             }
@@ -478,15 +471,7 @@ public sealed class PropertyEditor : UserControl
         }
     }
 
-    /// <summary>
-    /// An alignment block as its seven flags — DAoCEd's <c>AlignEditor</c>.
-    ///
-    /// <para>These decide where an element ends up far more than its position
-    /// does, and up to here there was no way to reach them short of the raw-XML
-    /// box. Note that <c>OffsetRight</c>/<c>OffsetBottom</c> are anchors rather
-    /// than mirrored positions (SKILL §4) — the tooltips say so, because the
-    /// names do not.</para>
-    /// </summary>
+    /// <summary>An alignment block as its seven flags: DAoCEd's AlignEditor.</summary>
     private Control AlignGroup(XElement def, string tag, string title)
     {
         var panel = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -506,8 +491,8 @@ public sealed class PropertyEditor : UserControl
             check.IsCheckedChanged += (_, _) =>
             {
                 ControlSchema.SetFlag(def, tag, f, check.IsChecked == true);
-                // Structural: alignment moves the element, and the geometry
-                // fields above describe something else afterwards.
+                // Structural: alignment moves the element, so the geometry
+                // fields above go stale.
                 Edited(structure: true);
             };
             panel.Children.Add(check);
@@ -518,7 +503,8 @@ public sealed class PropertyEditor : UserControl
         return Group(title, g);
     }
 
-    /// <summary>What the alignment flags actually do — the names do not say.</summary>
+    /// <summary>The flag names do not say what they do. OffsetRight/OffsetBottom
+    /// are anchors, not mirrored positions (SKILL 4).</summary>
     private static readonly Dictionary<string, string> Hints = new(StringComparer.Ordinal)
     {
         ["TopLeft"] = "Anchor at the window's top left corner",
@@ -526,14 +512,195 @@ public sealed class PropertyEditor : UserControl
         ["OffsetBottom"] = "Measure the position from the bottom edge, not the top",
         ["GrowWidth"] = "Fill the window's width",
         ["GrowHeight"] = "Fill the window's height",
-        ["CenterHorizontally"] = "Centre between the left and right edges",
-        ["CenterVertically"] = "Centre between the top and bottom edges",
+        ["CenterHorizontally"] = "Center between the left and right edges",
+        ["CenterVertically"] = "Center between the top and bottom edges",
     };
 
+    // -----------------------------------------------------------------
+    // Tabs
+    // -----------------------------------------------------------------
+    //
+    // DAoCEd's TabEditor, the one part of a control type ControlSchema cannot
+    // reach: <Tab> and <TabControl> are nested blocks, and the schema covers
+    // leaf tags. Until now they were editable only through the raw XML box.
+
+    /// <summary>The tabs themselves, in the order the tab row draws them.</summary>
+    private Control TabsGroup(XElement def)
+    {
+        var g = NewRows();
+        var tabs = TabEditor.Tabs(def);
+
+        foreach (var tab in tabs)
+        {
+            var t = tab;
+            var row = new DockPanel();
+
+            var remove = Action("Remove", "Remove the tab and the assignments naming it", async () =>
+            {
+                string what = TabEditor.NameOf(t) is { Length: > 0 } n ? n : TabEditor.IdOf(t);
+                if (Confirm is not null && !await Confirm($"Remove the tab \"{what}\"?")) return;
+                TabEditor.RemoveTab(def, t);
+                Edited(structure: true);
+            });
+            remove.Foreground = DangerBrush;
+            remove.Margin = new Thickness(4, 0, 0, 0);
+            DockPanel.SetDock(remove, Dock.Right);
+            row.Children.Add(remove);
+
+            var id = Field(TabEditor.IdOf(t), v => { TabEditor.SetId(def, t, v); Edited(); });
+            id.Width = 54;
+            ToolTip.SetTip(id, "The id the assignments name. Changing it carries them along.");
+            DockPanel.SetDock(id, Dock.Left);
+            row.Children.Add(id);
+
+            var name = Field(TabEditor.NameOf(t), v => { TabEditor.SetName(t, v); Edited(); });
+            name.Margin = new Thickness(4, 0, 0, 0);
+            row.Children.Add(name);
+
+            Row(g, "Id / name", row);
+        }
+
+        if (tabs.Count == 0)
+            Note(g, "No tabs yet. Without one the window draws every element at once.", Faint);
+
+        var add = Action("+ Tab", "Add a tab at the end of the row", () =>
+        {
+            TabEditor.AddTab(def);
+            Edited(structure: true);
+        });
+        add.HorizontalAlignment = HorizontalAlignment.Left;
+        Row(g, "", add);
+
+        return Group("Tabs", g);
+    }
+
     /// <summary>
-    /// What names the control: its id, and the tooltip the game looks up by id.
-    /// Both belong to every control type (DAoCEd's <c>ControlNode</c>).
+    /// The assignments, grouped under the tab they name. Grouped rather than
+    /// listed flat because a real window carries a lot of them: 193 in
+    /// training_window of the reference package. The rows of a tab are built
+    /// when it is opened, so a closed one costs nothing.
     /// </summary>
+    private Control TabContentsGroup(XElement def)
+    {
+        var g = NewRows();
+        var tabs = TabEditor.Tabs(def);
+
+        var byTab = TabEditor.Members(def)
+            .GroupBy(TabEditor.TabIdOf, StringComparer.Ordinal)
+            .ToDictionary(x => x.Key, x => x.ToList(), StringComparer.Ordinal);
+
+        var ids = tabs.Select(TabEditor.IdOf).Distinct(StringComparer.Ordinal).ToList();
+
+        // An assignment may name a tab that is not in the list. That hides its
+        // element on every tab (WindowRenderer.HiddenByTab), so it has to be
+        // visible here rather than only in the file.
+        foreach (string orphan in byTab.Keys)
+            if (!ids.Contains(orphan, StringComparer.Ordinal))
+                ids.Add(orphan);
+
+        foreach (string id in ids)
+        {
+            string tabId = id;
+            var mine = byTab.TryGetValue(tabId, out var list) ? list : new List<XElement>();
+            var expander = new Expander
+            {
+                Header = $"{TabLabel(tabs, tabId)}  ({mine.Count})",
+                FontSize = 12,
+                Margin = new Thickness(0, 2, 0, 0),
+                IsExpanded = tabId.Length > 0 && tabId == _ctx?.ActiveTab,
+            };
+
+            if (expander.IsExpanded) expander.Content = TabMemberRows(def, tabId, mine);
+            else expander.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != Expander.IsExpandedProperty) return;
+                if (expander.IsExpanded && expander.Content is null)
+                    expander.Content = TabMemberRows(def, tabId, mine);
+            };
+
+            Wide(g, expander);
+        }
+
+        Note(g, "An element without an assignment shows on every tab.", Faint);
+
+        return Group("Tab contents", g);
+    }
+
+    private static string TabLabel(IReadOnlyList<XElement> tabs, string id)
+    {
+        if (id.Length == 0) return "Without a tab id";
+
+        var tab = tabs.FirstOrDefault(t => TabEditor.IdOf(t) == id);
+        if (tab is null) return $"{id} (no such tab)";
+
+        string name = TabEditor.NameOf(tab);
+        return name.Length == 0 ? id : $"{id} - {name}";
+    }
+
+    private Control TabMemberRows(XElement def, string tabId, List<XElement> members)
+    {
+        var g = NewRows();
+        var window = def.Parent;
+
+        foreach (var member in members)
+        {
+            var m = member;
+            var row = new DockPanel();
+
+            // "x" rather than "Remove": the row already carries a text field
+            // and a picker, and the panel is a column, not a page.
+            var remove = Action("x", "Remove the assignment; the element shows on every tab again", () =>
+            {
+                TabEditor.RemoveMember(m);
+                Edited(structure: true);
+            });
+            remove.Foreground = DangerBrush;
+            remove.Margin = new Thickness(4, 0, 0, 0);
+            DockPanel.SetDock(remove, Dock.Right);
+            row.Children.Add(remove);
+
+            var pick = Combo(TabEditor.ControlIdOf(m),
+                () => window is null ? new List<Choice>() : ChoiceList.Controls(window),
+                "Choose a control",
+                v => { XmlEdit.SetSub(m, v, "ControlId"); Edited(); });
+            pick.Width = 112;
+            DockPanel.SetDock(pick, Dock.Left);
+            row.Children.Add(pick);
+
+            // What the id points at, as text rather than as a second field: the
+            // element itself is edited by picking it, not from here. It gives
+            // way first when the pane is narrow, which is why it is trimmed.
+            var found = window is null ? null : Control(window, TabEditor.ControlIdOf(m));
+            row.Children.Add(new TextBlock
+            {
+                Text = found is null ? "no element with this id" : ControlSchema.NameOf(found.Name.LocalName),
+                Foreground = found is null ? Warn : Dim,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 0, 0, 0),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+
+            Wide(g, row);
+        }
+
+        var add = Action("+ Control", "Show one more element on this tab", () =>
+        {
+            TabEditor.AddMember(def, tabId, "");
+            Edited(structure: true);
+        });
+        add.HorizontalAlignment = HorizontalAlignment.Left;
+        Row(g, "", add);
+
+        return g;
+    }
+
+    /// <summary>The element an assignment names, or null when nothing carries the id.</summary>
+    private static XElement? Control(XElement window, string controlId) =>
+        ElementEditor.ElementsOf(window)
+            .FirstOrDefault(e => Xml.Tx(e, "ControlId") == controlId);
+
+    /// <summary>Id and tooltip id: DAoCEd's ControlNode, on every type.</summary>
     private Control IdentityGroup(XElement def)
     {
         var g = NewRows();
@@ -549,13 +716,8 @@ public sealed class PropertyEditor : UserControl
     }
 
     /// <summary>
-    /// Tags the element carries that its type is not supposed to have — a
-    /// hand-edited file, a newer client, a tag DAoCEd never knew.
-    ///
-    /// <para>Shown rather than swallowed: the raw-XML box would cover them, but
-    /// only for somebody who thought to look. Nested blocks stay out — those
-    /// have a structure a row cannot show, and the XML box is the right place
-    /// for them.</para>
+    /// Leaf tags the type is not supposed to have, shown so they are not
+    /// silently invisible. Nested blocks stay to the raw XML box.
     /// </summary>
     private Control? ExtraGroup(XElement def)
     {
@@ -580,8 +742,8 @@ public sealed class PropertyEditor : UserControl
                 v => { XmlEdit.SetSub(def, v, tag); Edited(); }));
         }
 
-        Note(g, $"Not part of a {ControlSchema.NameOf(def.Name.LocalName)} as the editor knows it — " +
-                "left alone, and editable here.", Faint);
+        Note(g, $"Not part of a {ControlSchema.NameOf(def.Name.LocalName)} as the editor knows it. " +
+                "Left alone, and editable here.", Faint);
 
         return Group("Further tags", g);
     }

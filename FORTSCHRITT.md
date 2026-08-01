@@ -10,21 +10,27 @@
 
 ## Where things stand
 
-**Last updated:** 2026-07-31
-**Current phase:** **The port is functionally complete.** Every function of the
-original has a counterpart here: a package can be loaded, drawn, edited,
-inspected, written back out, and since today templates and textures can also be
-**created** (`#bNewTpl`, `#mAsset`) — the last two things the original did that
-this did not. What follows is no longer porting: localisation, and the functions
-only the desktop makes possible.
+**Last updated:** 2026-08-01
+**Current phase:** **The HTML port is complete; the measure is DAoCEd now.** A
+package can be loaded, drawn, edited, inspected and written back out; templates
+and textures can be created; a **control can be added, edited with the
+properties its type actually has, commented and deleted**; the **tabs of a
+window are editable**; and since session (7) **a window can be created in a file
+of its own and announced in the include list**, the **drawing layer knows every
+control type there is**, and the editor **remembers its settings between runs**.
+What remains open is what DAoCEd does and this does not — the list under "Open"
+says which, in order.
 **Language:** the project switched to **English** on 2026-07-30 — code, comments,
 documentation and the interface. German is planned as a selectable second language.
-**Branch:** main. Six commits, the last `40849f9 WindowRenderer update` — which
-carries the earlier work of 2026-07-31 (saving, export, the report, the two
-panes). **Not committed:** the two create actions of session (4); the user
-commits themselves.
+**Style:** `CLAUDE.MD` in the repository root sets the house rules (code first,
+comments only where the logic is not obvious, no em dashes or decorative
+characters in new code). It arrived on 2026-08-01 and applies to what is written
+from then on; the files before it were not reformatted.
+**Branch:** main. The last commit is `a73e75b fix ci`. **Not committed:** the
+control editing of session (5), the tabs of session (6) and the three features
+of session (7); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 239/239, .NET 10 on Linux. That includes four integration tests
+`dotnet test` 306/306, .NET 10 on Linux. That includes six integration tests
 against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
 
@@ -232,6 +238,123 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
       `PackageWriterTests` +1, minus one folded in). Counter-checked by breaking
       three rules on purpose
 
+## Controls are editable (2026-08-01) — measured against DAoCEd, not the HTML
+
+The HTML original never had per-type control properties; DAoCEd does, in its
+`daoc.editor.model.nodes.*defNode` classes. That was the largest remaining gap.
+
+- [x] **`Core/Editing/ControlSchema.cs`** — which tags each of the 30 control
+      types has and of what kind, read out of DAoCEd 1.80 (`loadChildren` names
+      the tags, `getEditors` the field kind). Order is DAoCEd's. Cross-checked
+      against all 105 XML files of the reference package: the only real tags it
+      does not cover are `TabsDef`'s nested `<TabControl>`/`<Tab>` blocks
+- [x] The seven **alignment flags** as checkboxes (`AlignEditor`), plus
+      `LabelAlignment` where a type has one. Clearing removes the flag and drops
+      the empty block instead of writing `false`
+- [x] **`ToolTipID`** and `ControlId` as their own group (DAoCEd's `ControlNode`)
+- [x] **`ElementEditor.Create`** — a control of a chosen type with its tags
+      written out empty, sizes at 0. `XmlEdit.InsertFreshAfter` lays it out like
+      the file it joins; without that it arrives as one long line (§5b)
+- [x] **Comments** — `NodesOf` lists them between the elements, `CreateComment`
+      / `SetComment` / `CommentText`. `--` is dropped, since XML forbids it
+      inside a comment and `XComment` throws over it
+- [x] App: the **Controls toolbar** of DAoCEd on the element pane
+      (`+ Control` / `Edit` / `Comment` / `Delete`). Picking a row no longer
+      switches away from the list — `Edit` does that, as in the original
+- [x] `ChoiceList.Textures` for the elements that name a texture directly
+      (`DynamicImageDef`)
+- [x] A **"further tags"** group: leaf tags a type is not supposed to have are
+      shown rather than left to the raw-XML box
+- [x] Tests: `ControlSchemaTests.cs`, 17 cases. 257/257 green
+
+## Tabs are editable (2026-08-01) — the last gap in the control schema
+
+`<Tab>` and `<TabControl>` are nested blocks, and `ControlSchema` covers leaf
+tags. Until now they were reachable only through the raw-XML box.
+
+- [x] **`Core/Editing/TabEditor.cs`** — the tabs of a `TabsDef` and the
+      assignments that put an element on one of them: read, add, rename,
+      renumber, remove. The tag names and the exact matching are the
+      renderer's, so the list and the picture cannot disagree
+- [x] **An assignment follows its tab.** Renumbering a tab rewrites the
+      `<TabId>` of its `<TabControl>` blocks, and removing a tab removes them.
+      DAoCEd leaves them, which loses the elements: an assignment naming an id
+      no tab has is not "always visible", it is never visible (see "decisions")
+- [x] A new tab gets an id **no other tab has**, not `count + 1`
+- [x] `ChoiceList.Controls` — the window's elements by their control id, with
+      the type and the text as the hint, sorted numerically
+- [x] App: a **"Tabs"** group (id, name, remove, "+ Tab") and a **"Tab
+      contents"** group in the property editor. The assignments are grouped
+      under the tab they name, one expander each, built when opened: the
+      reference package has 193 of them in `training_window`
+- [x] An assignment whose control id names nothing says so on the row. The
+      reference package has three (`1109`–`1111` in `community_window`)
+- [x] Tests: `TabEditorTests.cs`, 15 cases. 272/272 green
+
+## A window can be created (2026-08-01) — DAoCEd's `AddWindowWizard`
+
+Deleting a window was there; creating one was not, and the HTML original cannot
+do it at all — a browser has no file to create.
+
+- [x] **`PackageEditor.CreateWindow`** — a `<WindowTemplate>` with DAoCEd's
+      fields (`WindowtemplateNode(name, w, h)`, read out of the class file and
+      checked against the DAoCEd-written files of the reference package) in a
+      file of its own, put into `Docs`/`OriginalPaths`/`DirtyFiles` and into the
+      window list as the loader would leave it. An optional background arrives
+      as a `<FullResizeImageDef>` filling the window
+- [x] **The file is announced in the include list** (`IncludeHost` /
+      `RegisterInclude`). Without it the window is in the editor and never in
+      the game. `uimain.xml` is excluded on purpose: the patch overwrites it
+      (SKILL §4), which is why DAoCEd names `assets.xml`
+- [x] `FreeCustomNames` — the client knows `custom0_window` through
+      `custom19_window` and no more, so the name is picked rather than typed. A
+      name counts as taken when a window carries it **or** the file exists
+- [x] **`XmlEdit.LayDocument`** — a document built in code has no whitespace at
+      all and no indentation to hang its children off. The step comes from a
+      file the package already has, so a tab-indented package stays on tabs
+- [x] `PackageWriter.CurrentFiles` also walks `Docs` — a created file has no
+      bytes behind it, and an export off `Files` alone would leave the new
+      window out of the package it just went into
+- [x] `ChoiceList.Backgrounds` — the package's `FullResizeImageTemplate`s,
+      which is the list DAoCEd's second wizard page offers
+- [x] App: **`NewWindowDialog.cs`** and a "+ Window…" button that says on its
+      tooltip when all twenty names are gone, instead of a message box after
+      the click
+- [x] Tests: `PackageEditorTests` +20, `RealPackageTests` +2
+
+## Every control type draws now (2026-08-01) — `StaticFileImageDef`
+
+- [x] **`ElementRenderer.StaticFileImage`** — the one type the drawing layer did
+      not know. It fell through to `default: return null`: no box, no hit area,
+      counted as an unknown type. Nothing in the package says what a canvas
+      holds (DAoCEd's node carries `<CanvasName>` and nothing else), so it draws
+      the run-time stand-in over the size the element declares — and **invents
+      no size**, because a guessed one would be a size the game does not use
+- [x] Tests: `ElementRendererTests` +4, and the list in `ControlSchemaTests`
+      that pins "every type the renderer draws has a schema" gained it
+
+## The editor remembers (2026-08-01) — DAoCEd's `SettingsDialog`
+
+- [x] **`Core/Settings/AppSettings.cs`** — package folder, reopen the last
+      package, stage colour, selection colour, backdrop image, the five stage-bar
+      switches and the zoom, the tag line, and whether to ask before deleting.
+      JSON under the user's application data (`~/.config/daoc-ui-forge` on
+      Linux). A file that is missing, damaged or from a later version gives the
+      defaults rather than an error
+- [x] **`App/SettingsDialog.cs`** — three groups on one page. The stage colour
+      is a checkbox plus a colour row, so "the preview's own gradient" is a
+      choice rather than an empty field; the colour rows carry no opacity box,
+      because neither colour has an opacity to give (`FieldControls.ColorRow`
+      gained an `alpha` switch)
+- [x] **A real backdrop picture** (`PreviewControl.Backdrop`), cropped to cover
+      the stage. Without one the backdrop stays the painted stand-in of the
+      original
+- [x] `ConfirmDeleteAsync` — the deletion questions can be turned off; the guard
+      against losing unsaved changes deliberately cannot
+- [x] The tag line reaches `PackageEditor.CreateWindow`, which is the only place
+      this port writes a file from scratch
+- [x] Tests: `AppSettingsTests` (8), `PackageEditorTests` +3 for the tag line
+
 ## Fixed along the way
 
 - [x] **`PackageWriter` rewrote every line ending on Windows.** `XNode.ToString`
@@ -248,14 +371,33 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 
 ## Open (in the recommended order)
 
+Everything below is DAoCEd, not the HTML original — the HTML port is complete.
+
 - [ ] Localisation: English primary, German as a selectable second language.
       Collect the user-visible strings while doing it
-- [ ] `ClientLoadAction` (load from the game folder)
+- [ ] Moving an assignment from one tab to another takes a remove and an add.
+      A drop-down on the row was built and taken out again: three controls plus
+      a picker do not fit the width of the pane (see the log of 2026-08-01 (6))
+- [ ] **Copy a texture file into the package** and **load from the game
+      folder** (`ClientLoadAction`) are the same missing piece from two sides.
+      The settings dialog deliberately has **no game directory** yet: a setting
+      that does nothing is worse than none, and honouring it means putting the
+      game folder's files where `FileResolver` can reach them without them
+      becoming part of the package on export. That is the feature, and the
+      setting belongs with it
+- [ ] **Log window** (`ShowLogAction`) — loading warnings and errors are
+      currently only in the status line
+- [ ] **Resource browser / import** (`ImportFileAction`), the other half of
+      "copy a texture file into the package". `TextureCatalog.Create` binds the
+      name; the file still has to be put there by hand, and
+      `Package.Files` + `OriginalPaths` + `SaveZip` would carry it already
+- [ ] Full-screen preview (`PreviewAction`), several windows at once
+      (`WindowStack`, `CloseAllAction`)
+- [ ] Adapter test values (`AdapterEditDialog`) — set what a sample adapter
+      returns, instead of the fixed reference values
+- [ ] Visual texture-coordinate editors (`*TextureDialog`) — the texture pane
+      shows the frames, DAoCEd lets them be dragged
 - [ ] `CreateFontAction` (create a TTF)
-- [ ] **Copy a texture file into the package**, rather than only declaring a
-      path to one. `TextureCatalog.Create` binds the name; the file still has to
-      be put there by hand. `Package.Files` + `OriginalPaths` + `SaveZip` would
-      carry it already
 - [ ] Tests of their own for `NineSlice` (`drawHResize`/`drawVResize`) and
       `TextureCache` — so far covered only indirectly through the pixel tests
 
@@ -288,7 +430,14 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 - **`ui-files/atlantis` is still not loaded along.** `emoticons` refers to
   `atlantis/emoticons.tga` and therefore counts as unloadable — correct per
   SKILL §4, but the folder is right there. This is exactly the case for
-  `ClientLoadAction`.
+  `ClientLoadAction`, and it is why the settings dialog has no game directory
+  yet (see "decisions").
+- **Settings written by hand are not validated beyond "can it be read".** A
+  colour that does not parse falls back, a backdrop path that leads nowhere is
+  said in the status line and ignored, an unknown key is dropped. A `Zoom` of
+  9000 is clamped to the slider when it is applied but kept in the file. Good
+  enough while the dialog is the only writer; worth a thought if the file ever
+  becomes something people edit.
 - ~~**Cosmetics in the future report:** `none` and undeclared names end up in
   `MissingTextures`~~ — **settled 2026-07-31.** `none` is filtered; the undeclared
   names stay, because they are a real finding (see "decisions").
@@ -668,6 +817,104 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 - **Both create buttons are in the toolbar, not behind a "More" menu.** The
   original puts `#mAsset` in one because its toolbar was full. Two entries do
   not earn a menu; it would be more clicks than it saves.
+- **An assignment follows its tab.** DAoCEd's `TabEditor` writes the two fields
+  of a list entry back and leaves `<TabControl>` alone, so renumbering or
+  deleting a tab leaves assignments naming an id no tab has. That does not mean
+  "always visible": `WindowRenderer.HiddenByTab` hides an element whose tab ids
+  exclude the active tab, and the missing tab can never be active, so the
+  element is gone from every tab of the window with nothing on screen saying
+  why. `TabEditor.SetId` carries the assignments along and `RemoveTab` removes
+  them; the elements themselves are untouched and simply become visible again.
+  A test pins both directions, the second by leaving the assignment in place
+  and watching the element disappear.
+- **A new tab gets an id no other tab has.** DAoCEd numbers it `getSize() + 1`,
+  which hands out an id that is already taken as soon as a tab in the middle has
+  been deleted: tabs 1, 2, 3, delete 2, and the next one is a second 3. Every
+  assignment on either of them is then ambiguous. `TabEditor.NextId` takes one
+  past the highest id in use.
+- **The order of the tabs in the file is left alone.** DAoCEd sorts its list by
+  tab id whenever the editor is applied. The tab row is drawn in document order
+  here (`ElementRenderer.Tabs`), so sorting would silently rearrange the row of
+  a package that deliberately puts tab 3 first, and would rewrite lines nobody
+  asked about. A new tab goes behind the last one, which is where it belongs in
+  the row.
+- **The assignments are grouped under their tab, and a group is built when it is
+  opened.** A window can carry a lot of them: 193 in `training_window` of the
+  reference package. A flat list would be the longest thing in the panel and
+  would be rebuilt on every structural change; grouped, a closed tab costs one
+  header. The tab the preview is showing (`RenderContext.ActiveTab`) starts
+  open, so the panel is about what is on screen.
+- **A created window is announced, and never in `uimain.xml`.** The client
+  reads its windows through an include chain, so a file nobody includes is a
+  window the editor shows and the game never loads — and nothing on screen says
+  why. `PackageEditor.IncludeHost` prefers `assets.xml`, which is what DAoCEd
+  names, and falls back to whichever root file carries the fullest include list.
+  `uimain.xml` is excluded although the chain starts there: the patch overwrites
+  it (SKILL §4), so an entry written there lasts until the next patch and no
+  longer. **A deviation on the failure case:** with no include list at all
+  DAoCEd logs a warning and throws the whole window away, which loses work over
+  a package layout it did not expect. Here the window is created and the missing
+  announcement is said in the status line.
+- **A window file goes beside the package's other XML.** The loader takes only
+  the smallest path depth (SKILL §4), so a file one level down would be created,
+  written, and simply not there after the next load. The folder therefore comes
+  from the documents the package already has, and the path keeps the spelling a
+  sibling uses — `Files` is keyed lower-case, and writing `ui/` where the disk
+  says `UI/` bites on a case-sensitive file system.
+- **A new window's fields are DAoCEd's, read out of the class file.**
+  `WindowtemplateNode(name, w, h)` sets the buttons off, the offsets and the
+  resize limits to 0, `TitleWidth` to the width and `TitleHeight` to 16 — and
+  the order they are written in is the one its own files show
+  (`custom0_window.xml` of the reference package puts `BottomRight` before
+  `BottomLeft`, while `loadChildren` names them the other way round; reading
+  order says nothing about writing order). The defaults 184 × 100 are its
+  `SetupPage`'s.
+- **`StaticFileImageDef` draws the run-time stand-in and invents no size.**
+  Nothing in the package says what it holds: DAoCEd's node carries
+  `<CanvasName>` and nothing else, there is no template and no texture name. So
+  it gets the same answer the item and spell icons get — hatching over the size
+  the element declares. A default size would be a size the game does not use,
+  and the element is reachable in the list either way. Its schema is left as
+  DAoCEd has it, without `<Width>`/`<Height>`: the client most likely sizes it
+  from the image file, and offering tags the client ignores is worse than not
+  offering them.
+- **The settings hold only what does something.** DAoCEd's dialog has four tabs,
+  and half of "Saving" describes how it rewrites a file — indentation, tabs
+  against spaces, blank lines between elements, the encoding. This port does not
+  rewrite files: an untouched one comes back byte for byte, the indentation step
+  is read off the document (`XmlEdit.IndentUnitOf`) and the encoding off the
+  bytes (`PackageLoader.XmlEncodingOf`). Offering those four as knobs would
+  promise a reformatting that deliberately does not happen. Its `PreviewSize`
+  goes the same way — DAoCEd draws into a fixed game screen, while here a window
+  is drawn at its own size and the stage is the viewport. The **tag line** stays,
+  because a file this editor *creates* is a real case now.
+- **No game directory in the settings yet.** It is the one DAoCEd setting that
+  would be useful and is not honourable today: making it mean something is
+  `ClientLoadAction` — the game folder's files have to reach `FileResolver`
+  without becoming part of the package on export. A setting that does nothing is
+  worse than no setting, so it arrives with the feature.
+- **The settings live under the user's application data**, not beside the
+  executable the way DAoCEd's `settings.ini` does. An installed program has no
+  business writing into its own folder, and an AppImage cannot. A file that is
+  missing, damaged or written by a later version gives the defaults rather than
+  an error: settings are a convenience, and refusing to start over one is out of
+  proportion. The damaged file is left where it is so it can be looked at.
+- **The dialog saves at once, the stage bar saves on close.** What was typed in
+  a dialog is an answer and belongs on disk immediately; the five view switches
+  and the zoom are the state of a session and are written when the window
+  closes. The consequence is that a crash loses the view state and keeps
+  everything else, which is the right way round.
+- **Turning the delete warning off does not turn the unsaved-changes guard off.**
+  DAoCEd's setting is "Warn before deleting nodes", and every `Confirm` in this
+  port is a deletion — so they all go through `ConfirmDeleteAsync`.
+  `ConfirmDiscardAsync` stays on `AskAsync`: that one is about work already
+  done, and there is still no undo.
+- **The stage colour is a checkbox plus a colour, not an empty field.** "No
+  colour" means the preview's own gradient, and a field showing the fallback
+  would claim a colour was set. The colour rows carry no opacity box either
+  (`FieldControls.ColorRow` gained an `alpha` switch): the stage is opaque and
+  the selection marker's opacity is fixed, so a box there could not change
+  anything.
 - **The report shows the text instead of downloading it.** The original writes
   `pruefbericht.txt` and puts a summary in a toast, because a browser had nowhere
   else to put a long text. Having to open a download to learn what is wrong with
@@ -677,6 +924,168 @@ against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 ---
 
 ## Session log (newest first)
+
+### 2026-08-01 (7) — adding a window, the last control type, and settings
+
+**What was asked.** Carry on with the next step from this file, and do the two
+features after it as well.
+
+**What was built.** Three, in the order this file recommended.
+
+**1. Adding a window** (DAoCEd's `AddWindowWizard`). `PackageEditor.CreateWindow`
+writes a `<WindowTemplate>` into a file of its own and announces it in the
+package's include list; `App/NewWindowDialog.cs` asks the four questions on one
+page instead of DAoCEd's two. The window's fields were read out of
+`WindowtemplateNode` in the class file — there is no JDK on this machine, so the
+constant pool and the bytecode were parsed directly — and checked against the
+DAoCEd-written `custom0_window.xml`/`custom19_window.xml` of the reference
+package. Three faults of the original are avoided and are written down under
+"decisions": with `assets.xml` missing DAoCEd throws the whole window away; an
+include written into `uimain.xml` is gone with the next patch; and a file that
+does not land at the package's root depth is created, written, and not there
+after the next load.
+
+**2. `StaticFileImageDef`** — the one control type the drawing layer did not
+know. It fell through to `default: return null`, so it had no box and no hit
+area and counted as an unknown type. Nothing in the package says what a canvas
+holds, so it draws the run-time stand-in over the size the element declares and
+invents no size of its own.
+
+**3. The settings dialog** (`SettingsAction`). `Core/Settings/AppSettings.cs`
+plus `App/SettingsDialog.cs`. **Half of DAoCEd's dialog was deliberately not
+ported** — indentation, tabs against spaces, blank lines, encoding, preview size
+— because this port does not rewrite files and does not draw into a fixed
+screen; four knobs promising a reformatting that never happens are worse than
+none. The game directory was left out for the same reason and is now filed with
+`ClientLoadAction`, which is what would make it mean something. What is there
+does something: the pickers start in the package folder, the last package
+reopens, the stage and selection colours and a real backdrop picture reach the
+preview, the tag line reaches the one place this port writes a file from
+scratch, and the delete warning can be turned off without touching the
+unsaved-changes guard.
+
+**Verified.** 306/306 tests (34 new), build clean (0 warnings), smoke test
+unchanged at 107 windows / 3114 elements / 0 exceptions / 0 unknown types.
+Counter-checked by breaking four rules on purpose — the `uimain.xml` exclusion,
+the root-folder placement, the export reaching a file with no bytes, and the
+`StaticFileImageDef` dispatch — nine tests fired, exactly those nine.
+
+**Driven and looked at.** Clicking is still impossible on this machine, so a
+temporary startup hook opened the dialogs; it was removed again afterwards.
+Against `ui-files/custom`: "+ Window…" is **disabled**, because the package uses
+all twenty custom names — which is the case DAoCEd answers with a message box
+and this one puts on the tooltip. Against a small scratch package: the Add
+window dialog offers `custom1_window` at 184 × 100, the create writes a file
+that is byte-for-byte DAoCEd's shape and adds exactly one `<Include>` line to
+`assets.xml` with nothing else moved, and the new window is in the list, drawn
+and selected. The settings dialog was opened, a first version corrected on
+what the screenshot showed (see below), and a hand-written `settings.json` was
+proved to be applied: the package reopened with no command-line argument, the
+stage was the colour asked for, the zoom 200 %, the grid off and the drag zone
+on.
+
+**Two things the screenshot caught, as usual.** The colour rows showed an
+opacity box for a stage that is opaque and a marker whose opacity is fixed —
+a box that cannot change anything. And the stage colour showed its fallback
+`#0a0d10` while no colour was set, which claims one was. Both are fixed: an
+`alpha` switch on `FieldControls.ColorRow`, and a checkbox that owns the
+"no colour" case with the row greyed out behind it. **Neither was visible in a
+test or a build**, which is the third time that has happened (SKILL §5b).
+
+**Still unclicked.** The buttons themselves, as ever on this machine: the "…"
+pickers in the settings dialog, Save and Cancel, and the Create button of the
+new-window dialog. Everything behind them is tested down to the bytes, and the
+paths were driven through the hook.
+
+**Next.** Localisation, or `ClientLoadAction` together with the game directory
+setting and importing a texture file. See "Open".
+
+### 2026-08-01 (6) — tabs, the last gap in the control schema
+
+**What was asked.** Carry on with the next step from this file: `TabsDef`'s
+nested `<Tab>` and `<TabControl>` blocks, DAoCEd's `TabEditor`.
+
+**What was built.** `Core/Editing/TabEditor.cs` holds the rules, the property
+editor grew two groups ("Tabs" and "Tab contents"), and `ChoiceList.Controls`
+offers the window's elements by their control id. With that every tag of every
+control type the reference package uses is editable through a field.
+
+**The fault of the original, and it is the same shape as the earlier ones.**
+DAoCEd's editor treats the tabs and the assignments as two independent lists.
+Renumber a tab and its `<TabControl>` blocks keep pointing at the old id;
+delete a tab and they point at nothing. Neither means "the element is visible
+everywhere" — `HiddenByTab` hides an element whose tab ids exclude the active
+tab, and an id no tab carries can never be the active one. The elements are
+simply gone from the window, in the editor and in the game, with nothing saying
+so. Here the assignments follow the tab, and the counter-check is a test that
+leaves one behind on purpose and watches the element vanish. Its numbering has
+the second fault: a new tab is `getSize() + 1`, which is a duplicate as soon as
+a tab in the middle has been deleted.
+
+**One thing deliberately not ported.** DAoCEd sorts its tab list by id on every
+apply. The tab row is drawn in document order, so that would rearrange the row
+of a package that meant it differently, and rewrite lines nobody asked about.
+
+**A layout lesson from driving it.** The first version put a tab drop-down, an
+id field, a picker and a "Remove" button on one row, and in a pane 270 px wide
+they overlapped into an unreadable stripe. The row now carries the id field,
+its picker, the element type as trimmed text and a compact "x"; the type is
+what gives way when the pane is narrow. The move-to-another-tab drop-down went
+with it, and is under "Open".
+
+**Verified.** 272/272 tests (15 new), build clean, smoke test unchanged at 107
+windows / 3114 elements / 0 exceptions. Counter-checked by breaking three rules
+on purpose — the numbering, the assignments following the tab, and the layout
+of a created block — five tests fired, exactly the ones that should. Driven and
+looked at against `ui-files/custom`: `community` shows five tabs with 13/35/18/
+4/5 assignments and the active one open, `training_window` its 193 assignments
+across three tabs without a stumble. Clicking is still impossible on this
+machine, so the `TabsDef` was selected through a temporary startup hook that was
+removed again afterwards; **the buttons themselves are unclicked**, as with the
+create dialogs.
+
+**A finding in the reference package, straight out of the new panel.**
+`community_window` assigns the control ids 1109, 1110 and 1111 to tab 1, and no
+element of that window carries any of them. The rows say so in the warning
+colour. Worth a section in the inspection report at some point.
+
+**Next.** Adding a window (`AddWindowWizard`), then the settings dialog. See
+"Open".
+
+### 2026-08-01 (5) — compared against DAoCEd, and controls made editable
+
+**What was asked.** Compare the program with the original tool in `daoced/` and
+check that nothing is missing; and make the controls editable, as in the
+screenshot of DAoCEd's Controls panel (Add / Edit / Delete / Comment).
+
+**How the comparison was made.** `daoced.jar` unpacked, the constant pools of
+the 629 class files read (no JDK on this machine, so the pools were parsed
+directly), plus `daoc/editor/daoced.properties`, which holds every label of the
+interface. That gives DAoCEd's complete action, dialog and property inventory.
+
+**The finding.** The port has everything the HTML original had — that was
+settled on 2026-07-31 — but the HTML original was itself missing DAoCEd's
+per-type control properties. An element was editable through the tags every type
+shares (position, size, template, adapter, event, text) and through the raw-XML
+box; a list box's sorting, a tree's column widths, a label's `TextCentered`, the
+`<Alignment>` flags and `ToolTipID` had nowhere to go. Everything else that is
+missing is a tool around the editor rather than the editing itself, and is now
+listed under "Open" in order.
+
+**What was built.** See the section "Controls are editable" above. The property
+table was taken from DAoCEd's node classes rather than invented, and checked
+against every `*Def` block of the reference package — 30 types, and the only
+real tags it does not cover are `TabsDef`'s nested `<TabControl>`/`<Tab>`.
+
+**Verified.** 257/257 tests, smoke test unchanged (107 windows, 3114 elements,
+0 exceptions). The app was driven: the element list shows the comments between
+the controls with the toolbar above it, and a `ListBoxDef` in `community` shows
+its alignment flags and its own eleven properties. Clicking cannot be automated
+on this machine (XTEST is ignored under XWayland), so the selection was forced
+through a temporary startup hook, which was removed again afterwards.
+
+**Next.** Tabs (`TabControl`/`Tab`), then adding a window
+(`AddWindowWizard`), then the settings dialog. See "Open".
 
 ### 2026-07-31 (4) — creating a template and binding a texture: the port is complete
 

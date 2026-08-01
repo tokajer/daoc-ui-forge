@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Reference;
 using DaocUiWerkstatt.Core.Render;
@@ -82,6 +83,25 @@ public static class ChoiceList
             .ToList();
     }
 
+    /// <summary>
+    /// The backgrounds a new window can be given: the package's
+    /// <c>FullResizeImageTemplate</c>s, which is what fills a window edge to
+    /// edge. DAoCEd's wizard offers the same list with "(No Background)" in
+    /// front of it — <see cref="None"/> here.
+    /// </summary>
+    public static List<Choice> Backgrounds(Package pkg)
+    {
+        var list = new List<Choice>();
+
+        if (pkg.Templates.TryGetValue("FullResizeImageTemplate", out var byName))
+            foreach (string name in byName.Keys)
+                list.Add(new Choice(name, name, "full resize image"));
+
+        list.Sort(static (a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, None);
+        return list;
+    }
+
     /// <summary>Fonts of the package, with their pixel size as the hint.</summary>
     public static List<Choice> Fonts(Package pkg)
     {
@@ -109,6 +129,42 @@ public static class ChoiceList
         list.Insert(0, None);
         return list;
     }
+
+    /// <summary>
+    /// The window's elements by their control id, for the tab assignments
+    /// (<see cref="TabEditor"/>). Elements without an id are left out: a
+    /// &lt;TabControl&gt; can only name one.
+    ///
+    /// <para>The same id may sit on more than one element. That is the
+    /// package's business, not the picker's, so the duplicates are listed
+    /// rather than folded together.</para>
+    /// </summary>
+    public static List<Choice> Controls(XElement window)
+    {
+        var list = new List<Choice>();
+
+        foreach (var def in ElementEditor.ElementsOf(window))
+        {
+            string id = Xml.Tx(def, "ControlId");
+            if (id.Length == 0) continue;
+
+            string text = Xml.Tx(def, XmlEdit.TextKey(def));
+            string type = ControlSchema.NameOf(def.Name.LocalName);
+
+            list.Add(new Choice(id, id, text.Length > 0 ? $"{type} - {Shorten(text, 24)}" : type));
+        }
+
+        list.Sort(static (a, b) => Compare(a.Value, b.Value));
+        list.Insert(0, None);
+        return list;
+    }
+
+    /// <summary>Control ids are numbers in every package seen; sort them as such,
+    /// and fall back to text where they are not.</summary>
+    private static int Compare(string a, string b) =>
+        int.TryParse(a, out int x) && int.TryParse(b, out int y)
+            ? x.CompareTo(y)
+            : string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Adapters from the DAoCEd reference data. Text adapters show their

@@ -76,6 +76,10 @@ The ported counterparts in the current repository:
 | `#bNewTpl` (create a template)      | `Core/Editing/TemplateCatalog.Create`           | done, tested |
 | `#mAsset` (bind a texture)          | `Core/Editing/TextureCatalog.Create`            | done, tested |
 | `prompt()` (ask for a name)         | `App/PromptDialog.cs`                           | done |
+| `TabEditor` (DAoCEd, not the HTML)  | `Core/Editing/TabEditor.cs`                     | done, tested |
+| `AddWindowWizard` (DAoCEd)          | `Core/Editing/PackageEditor.CreateWindow`, `App/NewWindowDialog.cs` | done, tested |
+| `StaticFileImageDef` (no branch in the HTML) | `ElementRenderer.StaticFileImage`      | done, tested |
+| `SettingsDialog` (DAoCEd)           | `Core/Settings/AppSettings.cs`, `App/SettingsDialog.cs` | done, tested |
 | `ClientLoadAction` (game folder)    | newly possible on the desktop                   | **open** |
 | `CreateFontAction` (create a TTF)   | newly possible on the desktop                   | **open** |
 
@@ -272,6 +276,32 @@ checklist.
   naming its texture directly counts as zero and the list says "unused". In the
   reference package that is 18 of 878 references. `TextureCatalog.UseCounts`
   counts across the whole document.
+- **An assignment naming a tab that is not there hides its element, it does not
+  free it.** `<TabControl>` maps a `ControlId` onto a `TabId`, and the drawing
+  pass hides an element whose tab ids do not include the active tab
+  (`WindowRenderer.HiddenByTab`). An element with **no** assignment is visible
+  everywhere; an element assigned to an id no `<Tab>` carries is visible
+  **nowhere**, because that id can never become the active one. The two look
+  alike in the file and are opposites on screen. DAoCEd's `TabEditor` edits the
+  tabs and the assignments as separate lists and so loses elements on every
+  renumber and every delete; `Core/Editing/TabEditor.cs` carries the
+  assignments along.
+- **A new window has to be announced, and not in `uimain.xml`.** The client
+  reads windows through an include chain, so a file nobody includes is a window
+  the editor shows and the game never loads — with nothing on screen saying so.
+  DAoCEd's `AddWindowWizard` writes the entry into `assets.xml`, and that is the
+  right file for the reason §4 gives: the patch overwrites `uimain.xml`, so an
+  include written there survives until the next patch and no longer.
+  `PackageEditor.IncludeHost` prefers `assets.xml` and falls back to whichever
+  root file carries the fullest include list, never `uimain.xml`. **Its own
+  trap:** with `assets.xml` missing the wizard logs a warning and throws the
+  whole window away — the file is never written, and the work is gone over a
+  package layout it did not expect. Here the window is created either way and
+  the missing announcement is said.
+- **The client knows exactly twenty custom windows**, `custom0_window` through
+  `custom19_window` (`SelectName.MAX_CUSTOM_WINDOWS`). The name is therefore
+  something to pick from what is free, not something to type. The reference
+  package uses all twenty.
 - **The box of an element is not always as large as `<Width>`.** `renderEl` sets
   `el.style.width` only under `if(w)`. Without `<Width>` the box was content-wide
   (CSS shrink-to-fit) — `overflow:hidden` clips nothing there, and horizontal
@@ -339,7 +369,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 237/237.
+.NET 10 under Linux. Current state: 306/306.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:
@@ -427,11 +457,16 @@ in `Core/Editing/` for exactly that reason.
    buttons and `App/PromptDialog.cs`. **With that every function of the original
    is ported.** A created element is laid out to match its file
    (`XmlEdit.Append`, see §5b).
-5. **Localisation**: English is the primary language, German a selectable second
+5. ~~**Adding a window, `StaticFileImageDef`, the settings dialog**~~ — done
+   2026-08-01: `PackageEditor.CreateWindow` plus `App/NewWindowDialog.cs`,
+   `ElementRenderer.StaticFileImage`, and `Core/Settings/AppSettings.cs` plus
+   `App/SettingsDialog.cs`. A created window is announced in the include list
+   (§5) and laid out like the file beside it.
+6. **Localisation**: English is the primary language, German a selectable second
    one. Collect user-visible strings while doing so instead of scattering them
    further. Note that this needs `InvariantGlobalization` off, which arms the
    decimal-separator trap — see §5.
-6. **New functions the desktop makes possible**: `ClientLoadAction` (load from
+7. **New functions the desktop makes possible**: `ClientLoadAction` (load from
    the game folder), `CreateFontAction` (create a TTF), and copying a texture
    file into the package rather than only declaring a path to one.
 

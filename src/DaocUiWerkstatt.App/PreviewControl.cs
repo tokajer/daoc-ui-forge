@@ -67,11 +67,45 @@ public sealed class PreviewControl : Control
     private static readonly IPen GridPen =
         new Pen(new SolidColorBrush(Color.FromArgb(12, 255, 255, 255)), 1);
 
-    private static readonly IPen SelectionPen =
+    private IPen _selectionPen =
         new Pen(new SolidColorBrush(Color.FromArgb(242, 255, 80, 60)), 1);
 
-    private static readonly IBrush SelectionFill =
-        new SolidColorBrush(Color.FromArgb(41, 255, 80, 60));
+    private IBrush _selectionFill = new SolidColorBrush(Color.FromArgb(41, 255, 80, 60));
+
+    private IBrush? _stageOverride;
+    private IImage? _backdrop;
+
+    /// <summary>
+    /// A flat colour for the stage instead of the gradient of the original's
+    /// stylesheet (DAoCEd's <c>ColorBg</c>). Null keeps the gradient.
+    /// </summary>
+    public IBrush? StageOverride
+    {
+        get => _stageOverride;
+        set { _stageOverride = value; InvalidateVisual(); }
+    }
+
+    /// <summary>
+    /// A picture behind the window (DAoCEd's <c>BackgroundImage</c>), shown in
+    /// place of the painted stand-in when the backdrop is on. Null falls back
+    /// to the stand-in.
+    /// </summary>
+    public IImage? Backdrop
+    {
+        get => _backdrop;
+        set { _backdrop = value; InvalidateVisual(); }
+    }
+
+    /// <summary>The marker around the selected element (<c>ColorSelect</c>).</summary>
+    public Color SelectionColor
+    {
+        set
+        {
+            _selectionPen = new Pen(new SolidColorBrush(Color.FromArgb(242, value.R, value.G, value.B)), 1);
+            _selectionFill = new SolidColorBrush(Color.FromArgb(41, value.R, value.G, value.B));
+            InvalidateVisual();
+        }
+    }
 
     /// <summary>Outline of the drawing surface itself (<c>.dw .surface::before</c>).</summary>
     private static readonly IPen SurfacePen =
@@ -171,7 +205,9 @@ public sealed class PreviewControl : Control
     public override void Render(DrawingContext context)
     {
         var full = new Rect(Bounds.Size);
-        context.FillRectangle(ShowGameBackground ? GameBackgroundBrush : StageBrush, full);
+        if (ShowGameBackground && _backdrop is not null) DrawBackdrop(context, full);
+        else if (ShowGameBackground) context.FillRectangle(GameBackgroundBrush, full);
+        else context.FillRectangle(_stageOverride ?? StageBrush, full);
 
         if (ShowGrid) DrawGrid(context, full);
         if (_image is null) return;
@@ -197,6 +233,24 @@ public sealed class PreviewControl : Control
         if (Selected is not null) DrawSelection(context, Selected);
     }
 
+    /// <summary>
+    /// The backdrop picture, cropped to cover the stage. A game screenshot has
+    /// a screen's proportions and the stage rarely does; letter-boxing it would
+    /// put bars where the game shows world, which is the one thing the backdrop
+    /// exists to stand in for.
+    /// </summary>
+    private void DrawBackdrop(DrawingContext context, Rect area)
+    {
+        var src = _backdrop!.Size;
+        if (src.Width <= 0 || src.Height <= 0 || area.Width <= 0 || area.Height <= 0) return;
+
+        double scale = Math.Max(area.Width / src.Width, area.Height / src.Height);
+        double w = area.Width / scale, h = area.Height / scale;
+
+        context.DrawImage(_backdrop,
+            new Rect((src.Width - w) / 2, (src.Height - h) / 2, w, h), area);
+    }
+
     private static void DrawGrid(DrawingContext context, Rect area)
     {
         for (double x = 0.5; x < area.Width; x += GridStep)
@@ -211,8 +265,8 @@ public sealed class PreviewControl : Control
         var b = el.Bounds;
         var r = new Rect(StageMargin + b.Left * Zoom, StageMargin + b.Top * Zoom,
             Math.Max(1, b.Width * Zoom), Math.Max(1, b.Height * Zoom));
-        context.FillRectangle(SelectionFill, r);
-        context.DrawRectangle(null, SelectionPen, r);
+        context.FillRectangle(_selectionFill, r);
+        context.DrawRectangle(null, _selectionPen, r);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

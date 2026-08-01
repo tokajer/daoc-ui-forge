@@ -254,6 +254,8 @@ public static partial class ElementRenderer
             case "EditBoxDef":
             case "ClickableEditBoxDef": EditBox(c, s); return true;
 
+            case "StaticFileImageDef": StaticFileImage(c, s); return true;
+
             default: return false;
         }
     }

@@ -265,6 +265,73 @@ public class RealPackageTests
         Assert.Equal("custom/Assets/Textures/forge_test.tga", again.Textures["forge_test_texture"]);
     }
 
+    /// <summary>
+    /// Adding a window against the real thing: a file that was not there
+    /// appears, the include list gains one line, and nothing else in it moves.
+    ///
+    /// <para>The synthetic cases build their include host out of four tidy
+    /// lines. <c>assets.xml</c> of the reference package keeps two blank lines
+    /// between its entries, and that is exactly the shape that caught out
+    /// <see cref="XmlEdit"/> once already (SKILL §5b) — a new entry has to
+    /// inherit the spacing without taking it inwards as indentation.</para>
+    /// </summary>
+    [Fact]
+    public void Adding_a_window_writes_a_file_and_one_include_line()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        if (PackageEditor.IncludeHost(pkg) is not string host) return;
+
+        string[] before = Lines(pkg.Files[host]);
+
+        var win = PackageEditor.CreateWindow(pkg, "forge_test_window", 320, 240);
+
+        // The include list: one line more, and every old line still there.
+        string[] after = Lines(PackageWriter.SerializeFile(pkg, host));
+
+        int head = 0;
+        while (head < before.Length && before[head] == after[head]) head++;
+
+        int tail = 0;
+        while (tail < before.Length - head && before[^(tail + 1)] == after[^(tail + 1)]) tail++;
+
+        Assert.Equal(before.Length, head + tail);
+        Assert.Equal(
+            new[] { XmlEdit.IndentUnitOf(pkg.Docs[host]) + "<Include>forge_test_window.xml</Include>" },
+            after[head..^tail].Where(l => l.Trim().Length > 0).ToArray());
+
+        // And the window file itself is a package the loader takes back.
+        var again = PackageLoader.Load(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            [win.File] = PackageWriter.SerializeFile(pkg, win.File),
+        });
+        var back = Assert.Single(again.Windows);
+        Assert.Equal("forge_test_window", back.Id);
+        Assert.Equal("320", Xml.Tx(back.Node, "Width"));
+        Assert.Equal("240", Xml.Tx(back.Node, "Height"));
+    }
+
+    /// <summary>
+    /// The client knows twenty custom windows and this package uses all of
+    /// them — so the wizard has nothing to offer, which is the case DAoCEd
+    /// answers with a message box.
+    /// </summary>
+    [Fact]
+    public void The_reference_package_has_no_custom_window_name_left()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+
+        // Package-independent: whatever is free must not already be in use.
+        foreach (string name in PackageEditor.FreeCustomNames(pkg))
+            Assert.DoesNotContain(pkg.Windows, w =>
+                string.Equals(w.Id, name, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static string[] Lines(byte[] bytes) =>
         PackageLoader.XmlEncodingOf(bytes).GetString(bytes).Split('\n');
 

@@ -51,10 +51,7 @@ public sealed class ElementTreeView : ListBox
     /// <summary>Raised when an element row is picked, with its XML node.</summary>
     public event EventHandler<XElement>? ElementPicked;
 
-    /// <summary>
-    /// Raised for every pick, comments included — what the Controls toolbar
-    /// needs to know which of its buttons apply.
-    /// </summary>
+    /// <summary>Raised for every pick, comments included.</summary>
     public event EventHandler<XNode?>? NodePicked;
 
     /// <summary>The node of the selected row, element or comment.</summary>
@@ -136,14 +133,11 @@ public sealed class ElementTreeView : ListBox
         return panel;
     }
 
-    /// <summary>
-    /// A comment between the controls. It draws nothing in the game and takes
-    /// no place in the drawing order, so it carries no number — it is a heading
-    /// the file's author wrote, and it reads as one.
-    /// </summary>
+    /// <summary>No number: a comment takes no place in the drawing order.</summary>
     private static Control CommentRow(XComment comment) => new TextBlock
     {
-        Text = "❮!❯  " + ElementEditor.CommentText(comment),
+        // No closing "-->": the interface font renders that as an arrow.
+        Text = "<!-- " + ElementEditor.CommentText(comment),
         Foreground = CommentBrush,
         FontSize = 11,
         FontStyle = FontStyle.Italic,
@@ -177,8 +171,6 @@ public sealed class ElementTreeView : ListBox
         {
             if (node is not XElement def)
             {
-                // A comment keeps its place in the list but not a number: it is
-                // not part of the drawing order.
                 entries.Add(new Entry(0, node, "", "", "", false, false));
                 continue;
             }
@@ -190,7 +182,7 @@ public sealed class ElementTreeView : ListBox
 
             entries.Add(new Entry(
                 Index: i++,
-                Def: def,
+                Node: def,
                 Type: def.Name.LocalName.EndsWith("Def", StringComparison.Ordinal)
                     ? def.Name.LocalName[..^3]
                     : def.Name.LocalName,
@@ -228,14 +220,14 @@ public sealed class ElementTreeView : ListBox
     /// <see cref="ElementPicked"/> — used when the selection came from the
     /// preview and would otherwise bounce back and forth.
     /// </summary>
-    public void SelectNode(XElement? def)
+    public void SelectNode(XNode? node)
     {
         _quiet = true;
         try
         {
-            SelectedItem = def is null || ItemsSource is not IEnumerable<Entry> entries
+            SelectedItem = node is null || ItemsSource is not IEnumerable<Entry> entries
                 ? null
-                : entries.FirstOrDefault(e => ReferenceEquals(e.Def, def));
+                : entries.FirstOrDefault(e => ReferenceEquals(e.Node, node));
         }
         finally
         {

@@ -175,7 +175,12 @@ public static class FieldControls
     /// keeps them under &lt;Color&gt;, a template field is the block
     /// itself.</para>
     /// </summary>
-    public static Control ColorRow(Func<SKColor> get, Action<SKColor> set)
+    /// <param name="alpha">
+    /// Whether the opacity field belongs on the row. Off for a colour that has
+    /// no opacity to give — the stage behind the preview, say. A box that
+    /// cannot change anything is worse than no box.
+    /// </param>
+    public static Control ColorRow(Func<SKColor> get, Action<SKColor> set, bool alpha = true)
     {
         var swatch = new Border
         {
@@ -214,19 +219,22 @@ public static class FieldControls
         hex.Width = 92;
         ToolTip.SetTip(hex, "Hex value, e.g. #c8a04a");
 
-        var alpha = Field(start.Alpha.ToString(CultureInfo.InvariantCulture), text =>
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        panel.Children.Add(swatch);
+        panel.Children.Add(hex);
+
+        if (!alpha) return panel;
+
+        var opacity = Field(start.Alpha.ToString(CultureInfo.InvariantCulture), text =>
         {
             var c = get();
             Push(c.WithAlpha((byte)Math.Clamp((int)RenderMath.Num(text, 255), 0, 255)));
         });
-        alpha.Width = 56;
-        alpha.Margin = new Thickness(6, 0, 0, 0);
-        ToolTip.SetTip(alpha, "Opacity (0–255)");
+        opacity.Width = 56;
+        opacity.Margin = new Thickness(6, 0, 0, 0);
+        ToolTip.SetTip(opacity, "Opacity (0–255)");
 
-        var panel = new StackPanel { Orientation = Orientation.Horizontal };
-        panel.Children.Add(swatch);
-        panel.Children.Add(hex);
-        panel.Children.Add(alpha);
+        panel.Children.Add(opacity);
         return panel;
     }
 }

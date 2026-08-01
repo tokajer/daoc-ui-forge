@@ -353,6 +353,88 @@ public class ElementRendererTests
     }
 
     // ---------------------------------------------------------------
+    // StaticFileImageDef — the type the original had no branch for
+    // ---------------------------------------------------------------
+
+    /// <summary>
+    /// Without a branch it fell through to <c>default: return null</c>: no box,
+    /// no hit area, and counted as an unknown type by the smoke test.
+    /// </summary>
+    [Fact]
+    public void StaticFileImage_IsAKnownType_AndKeepsItsDeclaredSize()
+    {
+        var el = Render(Empty(), Def("""
+            <StaticFileImageDef>
+              <Position><X>5</X><Y>7</Y></Position>
+              <CanvasName>map</CanvasName>
+              <Width>60</Width><Height>40</Height>
+            </StaticFileImageDef>
+            """));
+
+        Assert.NotNull(el);
+        Assert.Equal(5, el.Bounds.Left);
+        Assert.Equal(7, el.Bounds.Top);
+        Assert.Equal(60, el.Bounds.Width);
+        Assert.Equal(40, el.Bounds.Height);
+    }
+
+    /// <summary>
+    /// Nothing in the package says what a canvas holds, so the run-time
+    /// stand-in is what is drawn — and it has to be real pixels, or the
+    /// element is invisible in the preview after all.
+    /// </summary>
+    [Fact]
+    public void StaticFileImage_DrawsTheRunTimeStandIn()
+    {
+        using var bmp = new SKBitmap(new SKImageInfo(40, 40, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        using var ctx = new RenderContext(Empty(), new RenderOptions());
+
+        var el = ElementRenderer.Render(canvas, ctx, Def("""
+            <StaticFileImageDef>
+              <Position><X>4</X><Y>4</Y></Position>
+              <CanvasName>map</CanvasName>
+              <Width>20</Width><Height>20</Height>
+            </StaticFileImageDef>
+            """), 40, 40);
+
+        Assert.NotNull(el);
+        Assert.True(bmp.GetPixel(10, 10).Alpha > 0);   // inside the element
+        Assert.Equal(0, bmp.GetPixel(30, 30).Alpha);   // beyond it, nothing
+    }
+
+    /// <summary>
+    /// No size is invented for it: DAoCEd's node carries only
+    /// <c>&lt;CanvasName&gt;</c>, so a default here would be a size the game
+    /// does not use. The element is still known, and still in the list.
+    /// </summary>
+    [Fact]
+    public void StaticFileImage_InventsNoSize()
+    {
+        var el = Render(Empty(), Def("<StaticFileImageDef><CanvasName>map</CanvasName></StaticFileImageDef>"));
+
+        Assert.NotNull(el);
+        Assert.Equal(0, el.Bounds.Width);
+        Assert.Equal(0, el.Bounds.Height);
+    }
+
+    /// <summary>It grows with the window like any other control (SKILL §4).</summary>
+    [Fact]
+    public void StaticFileImage_GrowsWithTheWindow()
+    {
+        var el = Render(Empty(), Def("""
+            <StaticFileImageDef>
+              <CanvasName>map</CanvasName>
+              <Alignment><GrowWidth>true</GrowWidth><GrowHeight>true</GrowHeight></Alignment>
+            </StaticFileImageDef>
+            """), winW: 320, winH: 240);
+
+        Assert.NotNull(el);
+        Assert.Equal(320, el.Bounds.Width);
+        Assert.Equal(240, el.Bounds.Height);
+    }
+
+    // ---------------------------------------------------------------
     // Sizes from the template
     // ---------------------------------------------------------------
 

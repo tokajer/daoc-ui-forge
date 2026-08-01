@@ -233,20 +233,34 @@ public static class XmlEdit
     }
 
     /// <summary>
-    /// Insert a <i>freshly built</i> element behind <paramref name="anchor"/>,
-    /// laid out with the indentation of the file it is joining.
-    ///
-    /// <para>The difference from <see cref="InsertAfter(XNode, XNode)"/> is the
-    /// layout: a subtree built in code carries no whitespace at all, so
-    /// inserting it as it stands puts the whole element on one line while every
-    /// neighbour is broken across several. Nothing of that shows in the editor —
-    /// only in the file, and then over the whole element (see SKILL §5b).</para>
+    /// Insert a freshly built element behind <paramref name="anchor"/>, laid
+    /// out with the indentation of the file it joins. A subtree built in code
+    /// carries no whitespace, so <see cref="InsertAfter(XNode, XNode)"/> alone
+    /// would put the whole element on one line (SKILL 5b).
     /// </summary>
     public static XElement InsertFreshAfter(XNode anchor, XElement fresh)
     {
         Lay(fresh, IndentOf(anchor)?.Value ?? "", IndentUnitOf(anchor.Document));
         InsertAfter(anchor, fresh);
         return fresh;
+    }
+
+    /// <summary>
+    /// Lay a document built in code out over lines, so a created file reads
+    /// like the ones beside it instead of arriving as one enormous line.
+    ///
+    /// <para>The counterpart of <see cref="Append"/> for the case where there
+    /// is nothing to copy from: a fresh document has no whitespace anywhere, so
+    /// the root has no indentation of its own to hang the children off. The
+    /// step is passed in rather than read off the document for the same reason
+    /// — take it from a file the package already has
+    /// (<see cref="IndentUnitOf"/>), so a package written with tabs stays on
+    /// tabs.</para>
+    /// </summary>
+    public static void LayDocument(XDocument doc, string unit)
+    {
+        if (doc.Root is null) return;
+        Lay(doc.Root, "\n", unit);
     }
 
     /// <summary>Remove a node and the indentation that belonged to it.</summary>

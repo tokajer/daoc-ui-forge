@@ -317,6 +317,14 @@ public static class PackageWriter
             result[kv.Key] = pkg.Docs.ContainsKey(kv.Key)
                 ? SerializeFile(pkg, kv.Key)
                 : kv.Value;
+
+        // A document with no bytes behind it is a file this session created
+        // (see PackageEditor.CreateWindow). Walking Files alone would leave it
+        // out of the export — the window would be in the editor and not in the
+        // package.
+        foreach (string key in pkg.Docs.Keys)
+            if (!result.ContainsKey(key)) result[key] = SerializeFile(pkg, key);
+
         return result;
     }
 

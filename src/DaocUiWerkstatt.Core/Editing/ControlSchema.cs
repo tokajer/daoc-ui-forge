@@ -3,74 +3,41 @@ using DaocUiWerkstatt.Core.Model;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
-/// <summary>What kind of value a control property holds, and therefore which
-/// field the editor puts in front of it.</summary>
 public enum FieldKind
 {
-    /// <summary>Plain text, one line.</summary>
     String,
 
-    /// <summary>Display text — keeps its leading spaces (see <see cref="Xml.TxDisplay"/>).</summary>
+    /// <summary>Display text: keeps leading spaces (see <see cref="Xml.TxDisplay"/>).</summary>
     Text,
 
-    /// <summary>A whole number.</summary>
     Int,
-
-    /// <summary>A yes/no written as <c>true</c>/<c>false</c>.</summary>
     Bool,
 
-    /// <summary>&lt;R&gt;&lt;G&gt;&lt;B&gt;&lt;A&gt; under one tag.</summary>
+    /// <summary>R/G/B/A under one tag.</summary>
     Color,
 
-    /// <summary>&lt;X&gt;&lt;Y&gt; under one tag.</summary>
+    /// <summary>X/Y under one tag.</summary>
     Point,
 
-    /// <summary>A template name — picked from the package.</summary>
     Template,
-
-    /// <summary>An adapter name — picked from the reference data.</summary>
     Adapter,
-
-    /// <summary>An event name — picked from the reference data.</summary>
     Event,
-
-    /// <summary>A font name — picked from the package.</summary>
     Font,
-
-    /// <summary>A texture name — picked from the package.</summary>
     Texture,
 
-    /// <summary>The seven alignment flags, as one block of checkboxes.</summary>
+    /// <summary>The seven flags of <see cref="ControlSchema.AlignmentFlags"/>.</summary>
     Alignment,
 }
 
-/// <summary>One property of a control type.</summary>
-/// <param name="Tag">The XML tag it lives under.</param>
-/// <param name="Label">What the editor writes beside the field.</param>
-/// <param name="Kind">Which field to build.</param>
 public readonly record struct ControlField(string Tag, string Label, FieldKind Kind);
 
 /// <summary>
-/// Which properties each control type has, and of what kind — the table DAoCEd
-/// keeps in its <c>daoc.editor.model.nodes.*defNode</c> classes, where every
-/// node's <c>loadChildren</c> names its tags and <c>getEditors</c> names the
-/// field to edit each one with.
+/// Which properties each control type has, taken from DAoCEd 1.80's
+/// daoc.editor.model.nodes.*defNode classes: loadChildren names the tags,
+/// getEditors names the field kind. Order is DAoCEd's, not alphabetical.
 ///
-/// <para><b>Why this exists.</b> Up to here an element was edited through the
-/// handful of tags every type shares — position, size, template, adapter, event,
-/// text — plus the raw-XML box for the rest. That covers a label; it does not
-/// cover a list box, whose sorting, column count and header event have nowhere
-/// to go, and it is the one thing DAoCEd does that the HTML original never
-/// ported. The tags below are read straight out of the original tool, so a type
-/// gains exactly the fields it has there and no invented ones.</para>
-///
-/// <para><b>Order is DAoCEd's order</b>, not alphabetical: it is the order the
-/// fields appear in its Edit dialog, and it groups what belongs together
-/// (template before size before the events).</para>
-///
-/// <para><b>The table is not a validator.</b> A file may carry tags this does
-/// not list — the format is looser than any tool's idea of it, and the raw-XML
-/// box stays the way out. Nothing here removes a tag it does not know.</para>
+/// <para>Not a validator: a file may carry tags this does not list, and nothing
+/// here removes one.</para>
 /// </summary>
 public static class ControlSchema
 {
@@ -92,28 +59,18 @@ public static class ControlSchema
 
     private static ControlField Pt(string tag, string label) => F(tag, label, FieldKind.Point);
 
-    private static ControlField Align(string tag, string label) => F(tag, label, FieldKind.Alignment);
+    private static ControlField Aln(string tag, string label) => F(tag, label, FieldKind.Alignment);
 
-    /// <summary>
-    /// The properties every control has, whatever its type — DAoCEd's
-    /// <c>ControlNode</c>. &lt;Position&gt; and &lt;Alignment&gt; are here for
-    /// completeness; the editor gives both a place of their own, because they
-    /// decide where the element lands and that is worth more room than a row.
-    /// </summary>
+    /// <summary>DAoCEd's ControlNode: what every control type carries.</summary>
     public static readonly ControlField[] Common =
     {
         Str("ControlId", "Control id"),
         Pt("Position", "Position"),
-        Align("Alignment", "Alignment"),
+        Aln("Alignment", "Alignment"),
         Str("ToolTipID", "Tooltip id"),
     };
 
-    /// <summary>
-    /// The seven flags inside &lt;Alignment&gt;, in the order of DAoCEd's
-    /// <c>AlignEditor</c>. What they do to the geometry is in
-    /// <c>ElementRenderer</c> — and note that <c>OffsetRight</c>/
-    /// <c>OffsetBottom</c> are anchors rather than mirrored positions (SKILL §4).
-    /// </summary>
+    /// <summary>The flags inside an alignment block, in DAoCEd's AlignEditor order.</summary>
     public static readonly (string Tag, string Label)[] AlignmentFlags =
     {
         ("TopLeft", "Top left"),
@@ -121,14 +78,10 @@ public static class ControlSchema
         ("OffsetBottom", "Offset bottom"),
         ("GrowWidth", "Grow width"),
         ("GrowHeight", "Grow height"),
-        ("CenterHorizontally", "Centre horizontally"),
-        ("CenterVertically", "Centre vertically"),
+        ("CenterHorizontally", "Center horizontally"),
+        ("CenterVertically", "Center vertically"),
     };
 
-    /// <summary>
-    /// The type-specific properties, keyed by element tag. Every entry is one
-    /// <c>*defNode</c> of DAoCEd 1.80.
-    /// </summary>
     private static readonly Dictionary<string, ControlField[]> ByType =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -138,9 +91,9 @@ public static class ControlSchema
                 Txt("Label", "Label"),
                 Evt("OnClickEvent", "On click"),
                 Evt("OnShiftClickEvent", "On shift-click"),
-                Ada("ColorAdapter", "Colour adapter"),
+                Ada("ColorAdapter", "Color adapter"),
                 Ada("Adapter", "Adapter"),
-                Align("LabelAlignment", "Text alignment"),
+                Aln("LabelAlignment", "Text alignment"),
             },
 
             ["ChatControlDef"] = new[]
@@ -222,7 +175,7 @@ public static class ControlSchema
                 Evt("OnClickEvent", "On click"),
                 Txt("Label", "Label"),
                 Int("LabelIndent", "Label indent"),
-                Align("LabelAlignment", "Text alignment"),
+                Aln("LabelAlignment", "Text alignment"),
             },
 
             ["HorizontalResizeImageButtonDef"] = new[]
@@ -234,7 +187,7 @@ public static class ControlSchema
                 Txt("Label", "Label"),
                 Int("LabelIndent", "Label indent"),
                 Evt("OnClickEvent", "On click"),
-                Align("LabelAlignment", "Text alignment"),
+                Aln("LabelAlignment", "Text alignment"),
             },
 
             ["HorizontalResizeImageDef"] = new[]
@@ -289,15 +242,15 @@ public static class ControlSchema
 
             ["LabelDef"] = new[]
             {
-                F("Color", "Colour", FieldKind.Color),
+                F("Color", "Color", FieldKind.Color),
                 F("FontName", "Font", FieldKind.Font),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
                 Int("MaxCharacters", "Max characters"),
                 Txt("Data", "Text"),
                 Ada("Adapter", "Adapter"),
-                Ada("ColorAdapter", "Colour adapter"),
-                Yes("TextCentered", "Text centred"),
+                Ada("ColorAdapter", "Color adapter"),
+                Yes("TextCentered", "Text centered"),
                 Yes("EndAligned", "End aligned"),
             },
 
@@ -320,15 +273,15 @@ public static class ControlSchema
             {
                 F("FontName", "Font", FieldKind.Font),
                 Ada("Adapter", "Adapter"),
-                Ada("ColorAdapter", "Colour adapter"),
+                Ada("ColorAdapter", "Color adapter"),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
                 Int("MaxCharacters", "Max characters"),
-                F("Color", "Colour", FieldKind.Color),
+                F("Color", "Color", FieldKind.Color),
                 Txt("Data", "Text"),
-                Yes("TextCentered", "Text centred"),
+                Yes("TextCentered", "Text centered"),
                 Yes("DontDrawWhenZero", "Hide when zero"),
-                Yes("DontDrawWhenNegOne", "Hide when −1"),
+                Yes("DontDrawWhenNegOne", "Hide when -1"),
                 Yes("EndAligned", "End aligned"),
             },
 
@@ -405,10 +358,7 @@ public static class ControlSchema
             },
         };
 
-    /// <summary>
-    /// Human-readable names for the types, from DAoCEd's <c>ControlTypes</c>
-    /// table — what its "Add control" dialog lists.
-    /// </summary>
+    /// <summary>Readable names, from DAoCEd's ControlTypes table.</summary>
     private static readonly Dictionary<string, string> Names =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -444,50 +394,32 @@ public static class ControlSchema
             ["VerticalStatusbarDef"] = "Vertical statusbar",
         };
 
-    /// <summary>Every control type that can be created, in alphabetical order of
-    /// their readable names — as DAoCEd's "Add control" dialog lists them.</summary>
     public static IReadOnlyList<(string Tag, string Name)> Types =>
         Names.Select(p => (p.Key, p.Value)).OrderBy(p => p.Value, StringComparer.Ordinal).ToList();
 
-    /// <summary>The readable name of a type, or the tag itself for one we do not know.</summary>
     public static string NameOf(string tag) =>
         Names.TryGetValue(tag, out string? name) ? name : Short(tag);
 
-    /// <summary>"ButtonDef" reads better as "Button".</summary>
     public static string Short(string tag) =>
         tag.EndsWith("Def", StringComparison.OrdinalIgnoreCase) ? tag[..^3] : tag;
 
-    /// <summary>
-    /// The properties of this type, or an empty list for a type the table does
-    /// not know — a package may hold one, and it still has to be editable
-    /// through the generic fields and the raw XML.
-    /// </summary>
+    /// <summary>Empty for a type the table does not know; it stays editable through the raw XML.</summary>
     public static IReadOnlyList<ControlField> Fields(string tag) =>
         ByType.TryGetValue(tag, out var fields) ? fields : Array.Empty<ControlField>();
 
-    /// <summary>The properties of this element, by its tag.</summary>
     public static IReadOnlyList<ControlField> Fields(XElement def) => Fields(def.Name.LocalName);
 
-    /// <summary>Do we know this type at all?</summary>
     public static bool Knows(string tag) => ByType.ContainsKey(tag);
 
-    /// <summary>Do we know this element's type?</summary>
     public static bool Knows(XElement def) => Knows(def.Name.LocalName);
 
-    /// <summary>
-    /// Is the flag inside &lt;Alignment&gt; (or another alignment block) set?
-    /// Only the literal <c>true</c> counts — the same reading
-    /// <c>ElementRenderer.Flag</c> does, so the checkbox and the picture cannot
-    /// disagree.
-    /// </summary>
+    /// <summary>Only the literal "true" counts, as in ElementRenderer.Flag.</summary>
     public static bool Flag(XElement? def, string tag, string flag) =>
         Xml.Tx(Xml.Sub(def, tag), flag) == "true";
 
     /// <summary>
-    /// Set or clear a flag inside an alignment block. Clearing removes the tag
-    /// rather than writing <c>false</c> — that is how the packages carry it, and
-    /// an empty block is removed with the last flag so the file does not fill up
-    /// with them.
+    /// Clearing removes the flag instead of writing false, and drops the block
+    /// with the last one: that is how the packages carry it.
     /// </summary>
     public static void SetFlag(XElement def, string tag, string flag, bool on)
     {
