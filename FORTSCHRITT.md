@@ -369,7 +369,23 @@ do it at all — a browser has no file to create.
       of writing `"\n"`. Defensive rather than a live fault — the parser folds
       CRLF to LF (XML §2.11), so a parsed tree only ever holds LF
 
+
+
+
+
+
 ## Open (in the recommended order)
+
+- [ ] Properties and element window should be scaleabl atm it has a fixes width.
+      Also the templates has no preview 
+- [ ] Choose a template has no Preview.
+- [ ] Richtklick for Settings or add controls would be good.
+- [ ] Test Value Editor that values can be change to have diffrent values for testing 
+      health and other bars see /references-daoced/Teast_Value_Editor.png
+- [ ] Texture Editor like daoced see /references-daoced/Texture_Editor.png
+- [ ] Ressources Choose File like daoced see /references-daoced/Ressources_ChooseFile-png
+- [ ] Community Window looks not the same as in daoced /references-daoced/community_Windows_left_daoced_right_ui-forge.png
+
 
 Everything below is DAoCEd, not the HTML original — the HTML port is complete.
 

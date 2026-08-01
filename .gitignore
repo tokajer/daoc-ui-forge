@@ -46,3 +46,4 @@ coverage*.info
 /testpackages/
 *.zip
 !docs/**/*.zip
+/references-daoced
