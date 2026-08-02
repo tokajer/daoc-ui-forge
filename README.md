@@ -1,4 +1,4 @@
-# DAoC UI Forge (desktop)
+# DAoC UI Forge
 
 Preview and editor for user-interface packages of *Dark Age of Camelot* — a
 cross-platform desktop application for Windows and Linux.
@@ -11,13 +11,6 @@ The model is [DAoCEd](http://www.bradtownsend.com/daoced) by Brad Townsend. This
 is the rewrite of the original single-file HTML app as a native application
 (C# / .NET, Avalonia, SkiaSharp).
 
-## Why a desktop app
-
-The HTML version was complete and ran offline in a browser, but it had two
-fundamental limits: it could not load straight from the game folder
-(`ClientLoadAction`) and could not create TTF fonts (`CreateFontAction`). Both
-become possible in the desktop version. On top of that SkiaSharp renders
-identically on every platform — unlike two different system WebViews.
 
 ## Layout of the repository
 
@@ -116,3 +109,8 @@ full text.
 
 *Dark Age of Camelot* is a trademark of its respective owners; this tool has no
 connection to them.
+
+
+## If you like my work you can
+
+[![Buy me a coffee](https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=☕&slug=tokajer&button_colour=1e4c7a&font_colour=ffffff&font_family=Inter&outline_colour=ffffff&coffee_colour=FFDD00)](https://www.buymeacoffee.com/tokajer)
