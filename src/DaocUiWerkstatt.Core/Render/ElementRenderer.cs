@@ -81,16 +81,16 @@ public static partial class ElementRenderer
         s.Align = Xml.Sub(def, "Alignment");
         double left = pos.X, top = pos.Y;
 
-        // GrowWidth/GrowHeight: the element fills the window and grows with
-        // it. IMPORTANT (SKILL §4): measured from the element's starting
-        // point. Taking the running content size into account instead would
-        // ratchet the window size up on every pass.
+        /* GrowWidth/GrowHeight: the element grows WITH the window, by the
+           amount the window itself gained. It does not stretch to the window
+           edge — at the declared size a growing element keeps exactly its
+           declared one (SKILL §4). Without a declared size on that axis there
+           is nothing to add to, and the size keeps coming from the template,
+           just as it does without the flag. */
         if (s.Align is not null)
         {
-            if (Flag(s.Align, "GrowWidth"))
-                s.W = Math.Max(s.W, (ctx.GrowW != 0 ? ctx.GrowW : winW) - pos.X);
-            if (Flag(s.Align, "GrowHeight"))
-                s.H = Math.Max(s.H, (ctx.GrowH != 0 ? ctx.GrowH : winH) - pos.Y);
+            if (s.W > 0 && Flag(s.Align, "GrowWidth")) s.W += Math.Max(0, ctx.GrowW - winW);
+            if (s.H > 0 && Flag(s.Align, "GrowHeight")) s.H += Math.Max(0, ctx.GrowH - winH);
         }
 
         // Read display text WITHOUT trimming: in DAoC packages leading

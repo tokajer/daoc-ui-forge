@@ -98,11 +98,33 @@ public class ElementRendererTests
     }
 
     [Fact]
-    public void GrowWidth_MeasuresFromTheStartingPoint_NotFromTheContent()
+    public void GrowWidth_KeepsTheDeclaredSize_WhenTheWindowGainedNothing()
     {
-        /* Otherwise the window size ratchets up: the element grows to the
-           edge, measured FROM ITS OWN POSITION. At X=30 in a 200-wide window
-           that is 170, not 200. */
+        /* Grow adds what the WINDOW gained, it does not stretch to the edge.
+           At the declared size the delta is 0, so a growing element is exactly
+           as wide as it says. This is the reading DAoCEd draws with: its
+           getAlignedBounds handles centring and the two offsets and does not
+           look at the grow flags at all. Reading it the other way made the
+           three text areas of community_window 347 px tall instead of 95. */
+        var pkg = Empty();
+
+        var el = Render(pkg, Def("""
+            <LabelDef>
+              <Position><X>30</X><Y>0</Y></Position>
+              <Width>50</Width><Height>10</Height><Label>x</Label>
+              <Alignment><GrowWidth>true</GrowWidth></Alignment>
+            </LabelDef>
+            """), winW: 200);
+
+        Assert.NotNull(el);
+        Assert.Equal(50, el.Bounds.Width);
+    }
+
+    [Fact]
+    public void GrowWidth_WithoutADeclaredWidth_InventsNoSize()
+    {
+        // There is nothing to add the gain to. The template decides the size,
+        // exactly as it does for an element without the flag.
         var pkg = Empty();
 
         var el = Render(pkg, Def("""
@@ -114,7 +136,7 @@ public class ElementRendererTests
             """), winW: 200);
 
         Assert.NotNull(el);
-        Assert.Equal(170, el.Bounds.Width);
+        Assert.NotEqual(170, el.Bounds.Width);
     }
 
     [Fact]
@@ -425,6 +447,7 @@ public class ElementRendererTests
         var el = Render(Empty(), Def("""
             <StaticFileImageDef>
               <CanvasName>map</CanvasName>
+              <Width>320</Width><Height>240</Height>
               <Alignment><GrowWidth>true</GrowWidth><GrowHeight>true</GrowHeight></Alignment>
             </StaticFileImageDef>
             """), winW: 320, winH: 240);
@@ -730,5 +753,75 @@ public class ElementRendererTests
         Render(Empty(), def, opt: new RenderOptions { ShowSampleData = true });
 
         Assert.Equal(before, def.ToString());
+    }
+
+    // ---------------------------------------------------------------
+    // A named sub-template is drawn by its own shape
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void ABackgroundTemplate_IsDrawnByItsOwnShape_NotAlwaysAsAnArea()
+    {
+        /* A TextAreaTemplate names its background by name, and that name may
+           lead to any of the four shapes. Drawing it with DrawArea regardless
+           asks for one slice as large as the whole control: Skia clamps a
+           source rectangle to the bitmap and shrinks the target with it, so a
+           593 x 347 background came out 112 x 20 (community_window). */
+        var pkg = PkgWithTexture("""
+            <Interface>
+              <Texture><Name>tex</Name><File>tex.png</File></Texture>
+              <FullResizeImageTemplate><Name>frame</Name>
+                <Texture><TextureName>tex</TextureName>
+                  <MiddleMiddle><X>0</X><Y>0</Y></MiddleMiddle></Texture>
+                <MiddleWidth>4</MiddleWidth><MiddleHeight>4</MiddleHeight>
+              </FullResizeImageTemplate>
+              <TextAreaTemplate><Name>area</Name>
+                <BackgroundTemplate>frame</BackgroundTemplate>
+              </TextAreaTemplate>
+            </Interface>
+            """);
+
+        using var bmp = new SKBitmap(new SKImageInfo(80, 60, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Transparent);
+        using var ctx = new RenderContext(pkg, new RenderOptions { ShowSampleData = false });
+
+        ElementRenderer.Render(canvas, ctx, Def("""
+            <TextAreaDef><TemplateName>area</TemplateName>
+              <Position><X>0</X><Y>0</Y></Position>
+              <Width>70</Width><Height>50</Height></TextAreaDef>
+            """), 80, 60);
+
+        // The whole declared box is covered, tile by tile — not a stamp of the
+        // texture's top left corner in one corner of it.
+        Assert.Equal(255, bmp.GetPixel(2, 2).Red);
+        Assert.Equal(255, bmp.GetPixel(65, 45).Red);
+        Assert.Equal(0, bmp.GetPixel(75, 55).Alpha);   // and nothing past it
+    }
+
+    [Fact]
+    public void ShapeOf_ReadsTheTextureBlock_NotTheTypeName()
+    {
+        // The one rule both the window and the template preview go through.
+        XElement T(string xml) => XElement.Parse(xml);
+
+        Assert.Equal(TemplateShape.FullResize, NineSlice.ShapeOf(T(
+            "<AnythingTemplate><Texture><TextureName>t</TextureName>" +
+            "<MiddleMiddle><X>0</X><Y>0</Y></MiddleMiddle></Texture></AnythingTemplate>")));
+
+        Assert.Equal(TemplateShape.HResize, NineSlice.ShapeOf(T(
+            "<AnythingTemplate><Texture><TextureName>t</TextureName>" +
+            "<Left><X>0</X><Y>0</Y></Left><Right><X>9</X><Y>0</Y></Right></Texture></AnythingTemplate>")));
+
+        Assert.Equal(TemplateShape.VResize, NineSlice.ShapeOf(T(
+            "<AnythingTemplate><Texture><TextureName>t</TextureName>" +
+            "<Top><X>0</X><Y>0</Y></Top><Bottom><X>0</X><Y>9</Y></Bottom></Texture></AnythingTemplate>")));
+
+        Assert.Equal(TemplateShape.Area, NineSlice.ShapeOf(T(
+            "<AnythingTemplate><Texture><TextureName>t</TextureName>" +
+            "<TopLeft><X>0</X><Y>0</Y></TopLeft></Texture></AnythingTemplate>")));
+
+        Assert.Equal(TemplateShape.None, NineSlice.ShapeOf(T(
+            "<AnythingTemplate><Texture><TextureName>none</TextureName></Texture></AnythingTemplate>")));
     }
 }

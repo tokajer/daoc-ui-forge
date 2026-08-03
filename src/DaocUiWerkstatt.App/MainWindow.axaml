@@ -68,6 +68,11 @@
         <Button Name="ReportButton" Content="Report…" IsEnabled="False"
                 ToolTip.Tip="Look for missing templates, unloadable textures and faults" />
 
+        <!-- DAoCEd's AdapterEditDialog: what an adapter reports while the
+             preview draws, so a bar can be looked at empty and full. -->
+        <Button Name="TestValueButton" Content="Test values…" IsEnabled="False"
+                ToolTip.Tip="Set what an adapter reports, to try a bar out at any level" />
+
         <!-- DAoCEd's SettingsAction. -->
         <Button Name="SettingsButton" Content="Settings…"
                 ToolTip.Tip="Folders, preview colours, the tag line" />

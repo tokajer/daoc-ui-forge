@@ -142,9 +142,12 @@ public static class TemplatePreview
     /// <summary>What the template draws by itself, ignoring what it names.</summary>
     private static TemplatePreviewPlan Direct(XElement tpl)
     {
-        var t = Xml.Sub(tpl, "Texture");
+        // The shape decision is NineSlice's, so a preview and a window cannot
+        // disagree about what a template is. Only the natural size is worked
+        // out here, and that is a question the drawing layer never asks.
+        var shape = NineSlice.ShapeOf(tpl);
 
-        if (t is not null && Pt(t, "MiddleMiddle") is not null)
+        if (shape == TemplateShape.FullResize)
         {
             double lw = Num(Xml.Tx(tpl, "LeftWidth"));
             double rw = Num(Xml.Tx(tpl, "RightWidth"));
@@ -163,7 +166,7 @@ public static class TemplatePreview
             return new TemplatePreviewPlan(TemplateShape.FullResize, tpl, lw + cw + rw, th + ch + bh);
         }
 
-        if (t is not null && Pt(t, "Left") is not null && Pt(t, "Right") is not null)
+        if (shape == TemplateShape.HResize)
         {
             double rp = Num(Xml.Tx(tpl, "RepeatWidth"), 1);
             if (rp == 0) rp = 1;
@@ -172,7 +175,7 @@ public static class TemplatePreview
                 Nz(Xml.Tx(tpl, "Height"), 16));
         }
 
-        if (t is not null && Pt(t, "Top") is not null && Pt(t, "Bottom") is not null)
+        if (shape == TemplateShape.VResize)
         {
             double rp = Num(Xml.Tx(tpl, "RepeatHeight"), 1);
             if (rp == 0) rp = 1;
@@ -184,13 +187,11 @@ public static class TemplatePreview
         // A sprite sheet: <TextureStart> is the origin and <Width>/<Height> one
         // level. DrawArea would not find that start point - it looks for
         // <Normal>, <TopLeft>, <Position> and <Offset> and none of them is here.
-        if (t is null && Xml.Tx(tpl, "TextureName").Length > 0 && Pt(tpl, "TextureStart") is not null)
+        if (shape == TemplateShape.IconSheet)
             return new TemplatePreviewPlan(TemplateShape.IconSheet, tpl,
                 Nz(Xml.Tx(tpl, "Width"), 16), Nz(Xml.Tx(tpl, "Height"), 16));
 
-        string tex = Xml.Tx(t ?? tpl, "TextureName");
-        if (tex.Length == 0) tex = Xml.Tx(tpl, "TextureName");
-        if (tex.Length == 0 || tex == "none")
+        if (shape == TemplateShape.None)
             return new TemplatePreviewPlan(TemplateShape.None, tpl, 0, 0);
 
         var size = Pt(tpl, "Size");

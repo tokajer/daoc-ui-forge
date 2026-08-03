@@ -21,6 +21,51 @@ namespace DaocUiWerkstatt.Core.Render;
 /// </summary>
 public static class NineSlice
 {
+    /// <summary>
+    /// Which of the four functions a template wants, read off its
+    /// &lt;Texture&gt; block rather than off its type name. There are around
+    /// forty template types and no list of them anywhere (SKILL §4), and the
+    /// point names below are exactly the ones the functions read — so this
+    /// cannot disagree with what they then do.
+    /// </summary>
+    public static TemplateShape ShapeOf(XElement? tpl)
+    {
+        if (tpl is null) return TemplateShape.None;
+
+        var t = Xml.Sub(tpl, "Texture");
+        if (t is not null)
+        {
+            if (Pt(t, "MiddleMiddle") is not null) return TemplateShape.FullResize;
+            if (Pt(t, "Left") is not null && Pt(t, "Right") is not null) return TemplateShape.HResize;
+            if (Pt(t, "Top") is not null && Pt(t, "Bottom") is not null) return TemplateShape.VResize;
+        }
+        else if (Xml.Tx(tpl, "TextureName").Length > 0 && Pt(tpl, "TextureStart") is not null)
+        {
+            return TemplateShape.IconSheet;
+        }
+
+        string tex = Xml.Tx(t ?? tpl, "TextureName");
+        if (tex.Length == 0) tex = Xml.Tx(tpl, "TextureName");
+        return tex.Length == 0 || tex == "none" ? TemplateShape.None : TemplateShape.Area;
+    }
+
+    /// <summary>
+    /// Draw a template the way its own shape says. For a template named by
+    /// another one — a list box's &lt;BackgroundTemplate&gt;, a slider's
+    /// &lt;BackgroundVResizeTemplate&gt; — the caller cannot know which of the
+    /// four it is, and guessing <see cref="DrawArea"/> is what made a
+    /// nine-field background come out as a stamp of its top-left corner.
+    /// </summary>
+    public static bool DrawTemplate(SKCanvas canvas, TextureCache tex, XElement? tpl,
+        double W, double H, string? stateKey = null) =>
+        ShapeOf(tpl) switch
+        {
+            TemplateShape.FullResize => DrawFullResize(canvas, tex, tpl, W, H),
+            TemplateShape.HResize => DrawHResize(canvas, tex, tpl, W, H),
+            TemplateShape.VResize => DrawVResize(canvas, tex, tpl, W, H),
+            _ => DrawArea(canvas, tex, tpl, W, H, stateKey),
+        };
+
     /// <summary>Three-part image, stretchable across (left/repeat/right).</summary>
     public static bool DrawHResize(SKCanvas canvas, TextureCache tex, XElement? tpl, double W, double H)
     {

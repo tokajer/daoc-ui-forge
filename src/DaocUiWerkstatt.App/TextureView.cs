@@ -31,9 +31,19 @@ public sealed class TextureView : UserControl
     private static readonly IBrush MarkStroke = new SolidColorBrush(Color.FromArgb(191, 200, 160, 74));
 
     private RenderContext? _ctx;
+    private TextureEntry? _entry;
 
     /// <summary>A frame was clicked — the host switches to that template.</summary>
     public event EventHandler<string>? TemplateRequested;
+
+    /// <summary>
+    /// "Change…" or "Delete" was used (DAoCEd's Ressourcen toolbar). The host
+    /// owns the file picker and the confirmation, so it does the work; this only
+    /// says which texture it is about. Null means the entry is gone.
+    /// </summary>
+    public event EventHandler<TextureEntry?>? EditRequested;
+
+    public event EventHandler<TextureEntry>? DeleteRequested;
 
     public TextureView()
     {
@@ -44,6 +54,7 @@ public sealed class TextureView : UserControl
     public void Show(RenderContext? ctx, TextureEntry? entry)
     {
         _ctx = ctx;
+        _entry = entry;
 
         var stack = new StackPanel { Spacing = 8 };
 
@@ -61,6 +72,7 @@ public sealed class TextureView : UserControl
         else
         {
             stack.Children.Add(TypeTag());
+            stack.Children.Add(Toolbar(entry));
             stack.Children.Add(FileGroup(entry));
             stack.Children.Add(PreviewGroup(ctx, entry));
         }
@@ -85,6 +97,34 @@ public sealed class TextureView : UserControl
             FontSize = 12,
         },
     };
+
+    /// <summary>
+    /// DAoCEd's Ressourcen toolbar. "Hinzufügen" is the "+ Texture…" button of
+    /// the main toolbar and is not repeated here.
+    /// </summary>
+    private Control Toolbar(TextureEntry entry)
+    {
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal };
+
+        var change = new Button { Content = "Change…", FontSize = 11, Padding = new Thickness(7, 3) };
+        ToolTip.SetTip(change, "Rename it, or point it at another file");
+        change.Click += (_, _) => EditRequested?.Invoke(this, entry);
+
+        var delete = new Button
+        {
+            Content = "Delete",
+            FontSize = 11,
+            Padding = new Thickness(7, 3),
+            Foreground = Brush.Parse("#e08a6a"),
+        };
+        ToolTip.SetTip(delete, "Remove the declaration from the package");
+        delete.Click += (_, _) => DeleteRequested?.Invoke(this, entry);
+
+        bar.Children.Add(change);
+        bar.Children.Add(delete);
+        foreach (var child in bar.Children) child.Margin = new Thickness(0, 0, 4, 4);
+        return bar;
+    }
 
     private static Control FileGroup(TextureEntry entry)
     {

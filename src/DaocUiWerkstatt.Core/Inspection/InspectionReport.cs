@@ -67,11 +67,23 @@ public sealed class InspectionReport
     /// <summary>Files that declare one encoding and are written in another.</summary>
     public required IReadOnlyList<EncodingMismatch> EncodingMismatches { get; init; }
 
+    /// <summary>
+    /// XML files no &lt;Include&gt; names, with the windows in them. The client
+    /// reads its files through the chain that starts at <c>uimain.xml</c>, so
+    /// these are in the editor and never in the game — and they are the reason
+    /// this editor lists windows DAoCEd does not (<see cref="IncludeChain"/>).
+    /// </summary>
+    public required IReadOnlyList<UnreachableFile> UnreachableFiles { get; init; }
+
+    /// <summary>A file the include chain does not reach, and what is in it.</summary>
+    public readonly record struct UnreachableFile(string Path, IReadOnlyList<string> Windows);
+
     /// <summary>Nothing to report.</summary>
     public bool IsClean =>
         MissingTemplates.Count == 0 && UndeclaredTextures.Count == 0
         && ExternalTextures.Count == 0 && Failures.Count == 0
-        && ClippedWindows.Count == 0 && EncodingMismatches.Count == 0;
+        && ClippedWindows.Count == 0 && EncodingMismatches.Count == 0
+        && UnreachableFiles.Count == 0;
 
     /// <summary>The one-line summary the original puts in its toast.</summary>
     public string Summary =>
@@ -85,6 +97,7 @@ public sealed class InspectionReport
                 Failures.Count > 0 ? $"{Failures.Count} failed elements" : null,
                 ClippedWindows.Count > 0 ? $"{ClippedWindows.Count} clipped windows" : null,
                 EncodingMismatches.Count > 0 ? $"{EncodingMismatches.Count} encoding mismatches" : null,
+                UnreachableFiles.Count > 0 ? $"{UnreachableFiles.Count} files no include names" : null,
             }.Where(s => s is not null));
 
     // -----------------------------------------------------------------
@@ -142,8 +155,25 @@ public sealed class InspectionReport
             Failures = failures,
             ClippedWindows = clipped,
             EncodingMismatches = FindEncodingMismatches(pkg),
+            UnreachableFiles = FindUnreachableFiles(pkg),
         };
     }
+
+    /// <summary>
+    /// The XML files the include chain does not reach, with the windows they
+    /// hold. Not a fault of the editor and not always a fault of the package —
+    /// but it is the difference between "the game loads this" and "the game
+    /// does not", and nothing else says which.
+    /// </summary>
+    private static List<UnreachableFile> FindUnreachableFiles(Package pkg) =>
+        IncludeChain.Unreachable(pkg)
+            .Select(key => new UnreachableFile(
+                pkg.PathOf(key),
+                pkg.Windows.Where(w => w.File == key)
+                    .Select(w => w.Id)
+                    .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)
+                    .ToList()))
+            .ToList();
 
     /// <summary>
     /// "none" is the format's way of saying "no texture here", not a fault. The
@@ -309,6 +339,25 @@ public sealed class InspectionReport
                 "files you never opened — fix them deliberately, in one pass.");
             foreach (var m in EncodingMismatches)
                 sb.Append($"    {m.File}   declares {m.Declared}, is {m.Actual}\n");
+            sb.Append('\n');
+        }
+
+        if (UnreachableFiles.Count > 0)
+        {
+            Section(sb, "NO INCLUDE NAMES THESE FILES",
+                "The client starts at uimain.xml and follows the <Include> list.",
+                "These files are not in that chain, so the game never opens them,",
+                "however correct they are — and DAoCEd does not list them either,",
+                "because it builds its window list from the same chain. This editor",
+                "loads every root-level XML file on purpose (the chain hides 54 of",
+                "107 windows in a real package) and reports the difference instead.");
+            foreach (var f in UnreachableFiles)
+            {
+                sb.Append("    ").Append(f.Path);
+                if (f.Windows.Count > 0)
+                    sb.Append("   ->  ").Append(string.Join(", ", f.Windows));
+                sb.Append('\n');
+            }
             sb.Append('\n');
         }
 

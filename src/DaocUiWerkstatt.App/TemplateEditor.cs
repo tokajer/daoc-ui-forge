@@ -146,7 +146,7 @@ public sealed class TemplateEditor : UserControl
     /// same reason the fields are not (the focus would leave the box). It
     /// refreshes when the panel does.</para>
     /// </summary>
-    private static Control PreviewGroup(RenderContext ctx, TemplateEntry t)
+    private Control PreviewGroup(RenderContext ctx, TemplateEntry t)
     {
         var g = NewRows();
 
@@ -167,6 +167,7 @@ public sealed class TemplateEditor : UserControl
                 FontSize = 11.5,
                 TextWrapping = TextWrapping.Wrap,
             });
+            Wide(g, TextureButton());
             return Group("Preview", g);
         }
 
@@ -212,7 +213,45 @@ public sealed class TemplateEditor : UserControl
             });
 
         Wide(g, ImageBox(bmp, zoom));
+        Wide(g, TextureButton());
         return Group("Preview", g);
+    }
+
+    /// <summary>
+    /// DAoCEd's "Textureinstellungen" button: the coordinates on the texture
+    /// instead of as numbers. Disabled when the template points into no texture
+    /// of its own — there is then nothing to drag, and the picture above comes
+    /// from another template (the "Through" row says which).
+    /// </summary>
+    private Control TextureButton()
+    {
+        var button = new Button
+        {
+            Content = "Texture editor…",
+            FontSize = 11,
+            Padding = new Thickness(8, 3),
+            Margin = new Thickness(0, 6, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+
+        bool has = _entry is not null && TextureCoordinates.Of(_entry.Node).Count > 0;
+        button.IsEnabled = has;
+        ToolTip.SetTip(button, has
+            ? "Drag the pieces this template takes out of its texture"
+            : "This template names no texture coordinates of its own.");
+
+        button.Click += async (_, _) =>
+        {
+            if (_ctx is null || _entry is null) return;
+            if (TopLevel.GetTopLevel(this) is not Window owner) return;
+
+            if (!await TextureCoordinateDialog.EditAsync(owner, _ctx, _entry.Node)) return;
+
+            Edited();
+            Show(_ctx, _entry);   // the numbers in the fields moved with it
+        };
+
+        return button;
     }
 
     private static string ShapeName(TemplateShape shape) => shape switch

@@ -195,4 +195,128 @@ public static class TextureCatalog
         // Nothing refers to it yet; that is what the list's dash means.
         return new TextureEntry(name, file, 0);
     }
+
+    // -----------------------------------------------------------------
+    // Changing and removing one (DAoCEd: Ressourcen -> Ändern / Löschen)
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// The &lt;Texture&gt; block that declares this name, or null. Matched
+    /// case-insensitively, the way every lookup of a texture name is.
+    /// </summary>
+    public static XElement? NodeOf(Package pkg, string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        string wanted = name.Trim();
+
+        foreach (var doc in pkg.Docs.Values)
+        {
+            if (doc.Root is null) continue;
+
+            foreach (var e in doc.Root.DescendantsAndSelf())
+            {
+                if (!string.Equals(e.Name.LocalName, "Texture", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                // The <Texture> BLOCK inside a template is a different thing
+                // with the same tag: it carries a <TextureName>, not a <Name>.
+                if (string.Equals(Xml.Tx(e, "Name"), wanted, StringComparison.OrdinalIgnoreCase))
+                    return e;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Change a texture's name and the file it points at — DAoCEd's
+    /// "Ressourcen · Ändern", which the HTML original has no counterpart for
+    /// (it can declare a texture and never touch one again).
+    ///
+    /// <para><b>A rename carries its references.</b> Every
+    /// &lt;TextureName&gt; in the package naming the old one is rewritten, and
+    /// the count comes back so it can be said. DAoCEd renames the declaration
+    /// alone, and every template that named it then draws nothing — the same
+    /// shape of fault as its template rename (SKILL §5).</para>
+    /// </summary>
+    /// <returns>The entry as it now is, and how many references were rewritten.</returns>
+    /// <exception cref="ArgumentException">
+    /// The name is empty, the new name is taken by another texture, the path is
+    /// empty, or no such texture is declared.
+    /// </exception>
+    public static (TextureEntry Entry, int Renamed) Edit(
+        Package pkg, string oldName, string newName, string newFile)
+    {
+        oldName = (oldName ?? "").Trim();
+        newName = (newName ?? "").Trim();
+        newFile = (newFile ?? "").Trim();
+
+        if (newName.Length == 0)
+            throw new ArgumentException("A texture needs a name.");
+        if (newFile.Length == 0)
+            throw new ArgumentException("A texture needs a file to point at.");
+
+        if (NodeOf(pkg, oldName) is not { } node)
+            throw new ArgumentException($"No texture called “{oldName}” is declared.");
+
+        bool renaming = !string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase);
+        if (renaming && NameTaken(pkg, newName))
+            throw new ArgumentException($"A texture called “{newName}” is already declared.");
+
+        int renamed = 0;
+        if (renaming)
+        {
+            foreach (var doc in pkg.Docs.Values)
+            {
+                if (doc.Root is null) continue;
+
+                foreach (var e in doc.Root.DescendantsAndSelf())
+                {
+                    if (!string.Equals(e.Name.LocalName, "TextureName", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (!string.Equals((e.Value ?? "").Trim(), oldName, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    e.Value = newName;
+                    renamed++;
+                    PackageEditor.MarkFileDirty(pkg, e);
+                }
+            }
+        }
+
+        XmlEdit.SetSub(node, newName, "Name");
+        XmlEdit.SetSub(node, newFile, "File");
+        PackageEditor.MarkFileDirty(pkg, node);
+
+        if (renaming) pkg.Textures.Remove(oldName);
+        pkg.Textures[newName] = newFile;
+
+        return (new TextureEntry(newName, newFile, UseCounts(pkg).GetValueOrDefault(newName)), renamed);
+    }
+
+    /// <summary>
+    /// Remove a texture declaration — DAoCEd's "Ressourcen · Löschen".
+    ///
+    /// <para>The references are left alone on purpose: an element naming an
+    /// undeclared texture is a finding the inspection report already makes
+    /// ("UNDECLARED TEXTURES"), while rewriting a hundred elements to name
+    /// nothing would be a change nobody asked for and one no undo can take
+    /// back. The count comes back so the caller can say what is now dangling.</para>
+    /// </summary>
+    /// <returns>How many references now name a texture that is not declared.</returns>
+    /// <exception cref="ArgumentException">No such texture is declared.</exception>
+    public static int Delete(Package pkg, string name)
+    {
+        name = (name ?? "").Trim();
+
+        if (NodeOf(pkg, name) is not { } node)
+            throw new ArgumentException($"No texture called “{name}” is declared.");
+
+        int uses = UseCounts(pkg).GetValueOrDefault(name);
+
+        PackageEditor.MarkFileDirty(pkg, node);
+        XmlEdit.RemoveWithIndent(node);
+        pkg.Textures.Remove(name);
+
+        return uses;
+    }
 }

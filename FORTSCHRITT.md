@@ -10,16 +10,21 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-03
+**Last updated:** 2026-08-04
 **Current phase:** **The HTML port is complete; the measure is DAoCEd now.** A
 package can be loaded, drawn, edited, inspected and written back out; templates
 and textures can be created; a **control can be added, edited with the
 properties its type actually has, commented and deleted**; the **tabs of a
 window are editable**; a **window can be created in a file of its own and
 announced in the include list**, the **drawing layer knows every control type
-there is**, and the editor **remembers its settings between runs**; and since
-session (8) the **two side panes are draggable** and a **template shows what it
-looks like**. What remains open is what DAoCEd does and this does not — the list
+there is**, and the editor **remembers its settings between runs**; the **two
+side panes are draggable** and a **template shows what it looks like**; and
+since session (9) the **right mouse button carries DAoCEd's control actions**,
+**adapter test values can be set**, **a texture's coordinates are dragged on the
+texture**, **a texture is bound through a real file picker**, and the picker
+shows **what a template looks like**. Session (9) also fixed **two rules of the
+drawing layer** that made the community window come out unlike the game's — see
+below. What remains open is what DAoCEd does and this does not — the list
 under "Open" says which, in order.
 **Language:** the project switched to **English** on 2026-07-30 — code, comments,
 documentation and the interface. German is planned as a selectable second language.
@@ -27,10 +32,10 @@ documentation and the interface. German is planned as a selectable second langua
 comments only where the logic is not obvious, no em dashes or decorative
 characters in new code). It arrived on 2026-08-01 and applies to what is written
 from then on; the files before it were not reformatted.
-**Branch:** main. The last commit is `fab2d86 Update FORTSCHRITT.md`. **Not
-committed:** the two features of session (8); the user commits themselves.
+**Branch:** main. The last commit is `6de90d0 Panes are draggable now`. **Not
+committed:** the work of session (9); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 319/319, .NET 10 on Linux. That includes seven integration tests
+`dotnet test` 345/345, .NET 10 on Linux. That includes seven integration tests
 against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
 
@@ -389,6 +394,125 @@ do it at all — a browser has no file to create.
       a picture), `AppSettingsTests` extended. Counter-checked by breaking four
       rules on purpose — each fired
 
+## The community window, and two rules of the drawing layer (2026-08-04)
+
+The window that started it: `community` came out with three text areas 112 px
+wide and stray boxes beside them, where DAoCEd and the game show three
+full-width panels. Two independent faults, both in the port's own
+reconstruction rather than in the format.
+
+- [x] **`GrowWidth`/`GrowHeight` add what the WINDOW gained; they do not stretch
+      to the window edge.** The port had `w = max(w, growW - pos.X)` — the
+      original's reading — which turned a 583 x 95 text area into 593 x 347 and
+      laid the three panels on top of one another. DAoCEd settles it:
+      `ControlNode.getAlignedBounds` handles centring and the two offsets and
+      **does not look at the grow flags at all**, so at the declared size a
+      growing control keeps its declared size. Counter-checked against the
+      package: all 102 grow elements declare a size on the axis they grow on,
+      none relies on being stretched
+- [x] **A named sub-template is drawn by its own shape**
+      (`NineSlice.ShapeOf` / `DrawTemplate`). A `TextAreaTemplate` names its
+      background by name, and that name may lead to any of the four shapes;
+      drawing it with `DrawArea` regardless asks for one slice as large as the
+      whole control. Skia clamps a source rectangle to the bitmap and shrinks
+      the destination with it — which is exactly where the 112 px came from.
+      The shape rule is the one `TemplatePreview` already used, moved into
+      `NineSlice` so a preview and a window cannot disagree
+- [x] The same fault sat on `ListBoxDef` and on the vertical slider. 29 of the
+      107 windows changed, `train` and `merchant` most visibly: their list
+      boxes have a background now instead of a washed-out stretch
+- [x] Tests: `ElementRendererTests` +4 (two rewritten to pin the new grow rule,
+      two new for the shape dispatch)
+
+## Which files the game actually reads (2026-08-04)
+
+- [x] **`Core/Inspection/IncludeChain.cs`** — the client starts at `uimain.xml`
+      and follows the `<Include>` list, and DAoCEd builds its whole window list
+      the same way (`RootNode` + `IncludeNode.loadChildren`). A file nobody
+      names is a window this editor shows and the game never loads
+- [x] **Loading still takes every root-level XML file** (SKILL §4). The chain
+      reaches 47 of the reference package's 105 files; taking it as the loader's
+      rule would hide 58 of them, `community_window.xml` and `training_window.xml`
+      among them. The difference is **reported, not enforced**
+- [x] The window list marks an unreachable row "not included", with the reason
+      on the tooltip; the inspection report gained a section for it
+- [x] Tests: `InspectionReportTests` +4 (the chain is followed through, survives
+      a cycle, and a package without a `uimain.xml` reports nothing)
+
+## The right mouse button (2026-08-04) — DAoCEd's `fillPreviewPopup`
+
+- [x] **`App/ElementMenu.cs`** — drawing order as a submenu, position 0,
+      show/hide, cut/copy/duplicate/paste, delete, add control, add comment and
+      the settings. On the preview and on the element list; the HTML original
+      has no context menu at all
+- [x] `ElementTreeView` moves its selection on a **right** press too. Avalonia's
+      `ListBox` selects on the left button only, so the menu would have acted on
+      whatever was picked last — and delete is on that menu
+- [x] The clipboard moved to `PropertyEditor.Clipboard`, so the menu and the
+      property toolbar share one (copy in one place, paste in the other)
+
+## Test values (2026-08-04) — DAoCEd's `AdapterEditDialog`
+
+- [x] **`Core/Reference/TestValues.cs`** plus `ReferenceData.With` — what an
+      adapter reports while the preview draws. A **copy** of the tables, never a
+      mutation: `ReferenceData.Default` is shared by every render context there
+      is, and a value typed for one preview must not reach the report running
+      beside it
+- [x] `RenderContext.Reference` is settable, so a new table takes effect on the
+      next redraw and nothing has to be told about it
+- [x] **`App/TestValueDialog.cs`** — the 511 adapters with what each reports,
+      the filter box the rest of the app uses (DAoCEd's five categories are the
+      file the value came out of in its own `data/adapters/` and are not in the
+      reference data), value and maximum, "back to normal" and "clear all". It
+      stays open and redraws on every change: a bar is judged by watching it
+- [x] Tests: `TestValuesTests.cs` (7), one of them a pixel test that a bar fills
+      to 25 % and to 100 % on command
+
+## The texture editor (2026-08-04) — DAoCEd's Textureeditor
+
+- [x] **`Core/Editing/TextureCoordinates.cs`** — which pieces of a texture a
+      template names and how large each is. The points are **read off the XML**
+      (anything with an `<X>` and a `<Y>` under the `<Texture>` block), so a
+      type nobody has seen yet is editable too, and each rectangle's size comes
+      from the shape — a nine-field template cuts its corners at
+      LeftWidth x TopHeight and its middle at MiddleWidth x MiddleHeight
+- [x] **`App/TextureCoordinateDialog.cs`** — the texture at 1x to 8x, every
+      frame drawn on it, the picked one dragged with the mouse or nudged with
+      the arrow keys, X and Y as numbers beside it. **Cancel puts the values
+      back itself**, because there is no undo stack
+- [x] Hit testing is done against the model, not against the frames: the nine
+      fields of a small template sit on top of one another, and whichever one
+      Avalonia would hand the click to is not the one the list is showing
+- [x] A "Texture editor…" button on the template pane, disabled when the
+      template points into no texture of its own
+- [x] Tests: `TextureCoordinatesTests.cs` (7)
+
+## Textures are editable (2026-08-04) — DAoCEd's Ressourcen pane
+
+- [x] **`TextureCatalog.Edit`** — rename a texture and repoint its file. **A
+      rename carries its references**: every `<TextureName>` in the package
+      follows, and the count is said. DAoCEd renames the declaration alone, and
+      every template that named it then draws nothing
+- [x] **`TextureCatalog.Delete`** — the declaration goes, the references stay on
+      purpose (an undeclared name is a finding the report already makes, and
+      rewriting a hundred elements is a change nobody asked for), and how many
+      now dangle is the answer
+- [x] `TextureCatalog.NodeOf` tells a `<Texture>` **declaration** from the
+      `<Texture>` **block** inside a template: same tag, different thing — the
+      block carries a `<TextureName>`, not a `<Name>`
+- [x] **`App/TextureFileDialog.cs`** — name and file on one page with a real
+      file picker behind the "…", the path turned back into a package-relative
+      one. It replaces the two `PromptDialog`s the "+ Texture…" button used, and
+      a "Change… / Delete" toolbar on the texture pane opens the same dialog
+- [x] Tests: `TextureCatalogTests` +5
+
+## A template shows itself in the picker (2026-08-04)
+
+- [x] **`PickerDialog.ForTemplates`** — the row under the cursor drawn through
+      `TemplatePreview`, which is what the template pane draws through, so a
+      template cannot look like one thing there and another here. `none` gets a
+      sentence of its own, because it is a real answer in this format
+
 ## Fixed along the way
 
 - [x] **`PackageWriter` rewrote every line ending on Windows.** `XNode.ToString`
@@ -413,18 +537,35 @@ do it at all — a browser has no file to create.
 - [x] ~~Properties and element window should be scaleabl atm it has a fixes width.
       Also the templates has no preview~~ — **done 2026-08-03**, see the section
       above.
-- [ ] Choose a template has no Preview. (`App/PickerDialog.cs`. The picture
-      itself is there now: `TemplatePreview.Plan`/`Render` in Core is what the
-      template pane draws through, and the picker only has to call it for the
-      row under the cursor.)
-- [ ] Richtklick for Settings or add controls would be good.
-- [ ] Test Value Editor that values can be change to have diffrent values for testing 
-      health and other bars see /references-daoced/Teast_Value_Editor.png
-- [ ] Texture Editor like daoced see /references-daoced/Texture_Editor.png
-- [ ] Ressources Choose File like daoced see /references-daoced/Ressources_ChooseFile-png
-- [ ] Community Window looks not the same as in daoced /references-daoced/community_Windows_left_daoced_right_ui-forge.png and /references-daoced/community_windows_ingame.png for the ingame reference
-- [ ] Base.xml  is not in daoced but in our tool  doe we need it?
-- [ ] Train.xml is not in daoced but in our tool  doe we need it ?
+- [x] ~~Choose a template has no Preview~~ — **done 2026-08-04**
+      (`PickerDialog.ForTemplates`).
+- [x] ~~Richtklick for Settings or add controls would be good~~ — **done
+      2026-08-04** (`App/ElementMenu.cs`), on the preview and on the element list.
+- [x] ~~Test Value Editor that values can be changed to have different values
+      for testing health and other bars~~ — **done 2026-08-04**
+      (`Core/Reference/TestValues.cs`, `App/TestValueDialog.cs`).
+- [x] ~~Texture Editor like daoced~~ — **done 2026-08-04**
+      (`Core/Editing/TextureCoordinates.cs`, `App/TextureCoordinateDialog.cs`).
+- [x] ~~Ressources Choose File like daoced~~ — **done 2026-08-04**
+      (`App/TextureFileDialog.cs`), plus rename and delete on the texture pane.
+- [x] ~~Community Window looks not the same as in daoced~~ — **done 2026-08-04.**
+      Two faults, both in this port: `GrowWidth`/`GrowHeight` stretched to the
+      window edge instead of adding what the window gained, and a named
+      background template was always drawn as one slice. See the section above.
+- [x] ~~Base.xml is not in daoced but in our tool, do we need it?~~ —
+      **answered 2026-08-04: no.** Nothing includes it, in this package or in
+      the game's default UI, so the client never loads it and DAoCEd never lists
+      it. The game default's own copy reads `<Name>NAME GOES HERE</Name>`: it is
+      the skeleton file for writing a window by hand, and this package's copy is
+      that skeleton with a name filled in. It stays in the list because loading
+      is by root depth and not by the include chain (SKILL §4), and the row now
+      says "not included".
+- [x] ~~Train.xml is not in daoced but in our tool, do we need it?~~ —
+      **answered 2026-08-04: yes, and DAoCEd does have it.** `uimain.xml` names
+      it (line 16), in this package and in the game default alike, so the client
+      loads it — and the file itself carries DAoCEd's own edit tag
+      (`<!-- @@ Editiert mit dem DAoC User Interface Editor v1.80 -->`), which
+      means DAoCEd wrote it. The window list marks it as included.
 
 
 Everything below is DAoCEd, not the HTML original — the HTML port is complete.
@@ -449,10 +590,9 @@ Everything below is DAoCEd, not the HTML original — the HTML port is complete.
       `Package.Files` + `OriginalPaths` + `SaveZip` would carry it already
 - [ ] Full-screen preview (`PreviewAction`), several windows at once
       (`WindowStack`, `CloseAllAction`)
-- [ ] Adapter test values (`AdapterEditDialog`) — set what a sample adapter
-      returns, instead of the fixed reference values
-- [ ] Visual texture-coordinate editors (`*TextureDialog`) — the texture pane
-      shows the frames, DAoCEd lets them be dragged
+- [x] ~~Adapter test values (`AdapterEditDialog`)~~ — **done 2026-08-04.**
+- [x] ~~Visual texture-coordinate editors (`*TextureDialog`)~~ — **done
+      2026-08-04.**
 - [ ] `CreateFontAction` (create a TTF)
 - [ ] Tests of their own for `NineSlice` (`drawHResize`/`drawVResize`) and
       `TextureCache` — so far covered only indirectly through the pixel tests
@@ -1012,10 +1152,165 @@ Everything below is DAoCEd, not the HTML original — the HTML port is complete.
   closes rather than watched — a `GridSplitter` writes straight into the column
   and only the width it is left at matters — and clamped on the way in, because
   the file can be edited by hand.
+- **`GrowWidth`/`GrowHeight` add what the window gained; they do not stretch to
+  its edge.** The port had the original's reading, `w = max(w, growW - pos.X)`,
+  and it is wrong in a way that only shows on a window with several growing
+  controls: it made the three text areas of `community` 593 x 347 instead of
+  583 x 95 and laid them on top of one another. **DAoCEd settles it** —
+  `ControlNode.getAlignedBounds(cwidth, cheight, parent)` handles
+  `CenterHorizontally`, `CenterVertically`, `OffsetRight` and `OffsetBottom` and
+  never looks at the grow flags, so a growing control at the declared window
+  size is exactly as large as it says. The package agrees: **all 102 grow
+  elements declare a size on the axis they grow on**, so nothing relies on being
+  stretched. Without a declared size on that axis nothing is added — the
+  template decides, as it does without the flag.
+- **A template named by another template is drawn by its own shape**
+  (`NineSlice.ShapeOf` / `DrawTemplate`). A `TextAreaTemplate` names its
+  background by name, a `ListBoxTemplate` too, a slider names a vertical one —
+  and the caller cannot know which of the four shapes that name leads to.
+  Guessing `DrawArea` asks for one slice as large as the whole control, and
+  **Skia clamps a source rectangle to the bitmap and shrinks the destination
+  with it**: a 593 x 347 background came out 112 x 20. The shape rule was
+  already written for the template preview; it moved into `NineSlice` so the two
+  cannot come apart.
+- **The include chain is reported, not enforced.** The client reads its files
+  through `<Include>` from `uimain.xml`, and DAoCEd builds its whole window list
+  that way — which is why it lists 47 of this package's 105 files and this
+  editor lists all of them. Loading stays on the root-depth rule (SKILL §4): the
+  patch overwrites `uimain.xml`, so a package's copy is a snapshot of whichever
+  patch it was made under, and the 58 files it leaves out are still edited and
+  still shipped. `Core/Inspection/IncludeChain.cs` says which they are, the list
+  marks them "not included", and the report has a section for it. A package with
+  no `uimain.xml` reports nothing rather than everything: shipping only the
+  changed files is normal.
+- **A test value is a copy of the reference tables, never a mutation.**
+  `ReferenceData.Default` is shared by every render context there is, so writing
+  into it would put a value typed for one preview into the inspection report
+  running beside it. `TestValues.Apply` returns a derived `ReferenceData` and
+  `RenderContext.Reference` is settable; every reader asks the context at draw
+  time, so a new table takes effect on the next redraw.
+- **The test value dialog has a filter box, not DAoCEd's five categories.** Its
+  "All / Player / Group / Pet / Misc" is the file the value came out of in
+  `daoced/data/adapters/` and is not in the reference data at all; a filter box
+  does the same job for any question rather than for the five that were thought
+  of, and it is what the rest of this app uses.
+- **The points of a texture editor are read off the XML.** Anything with an
+  `<X>` and a `<Y>` under the `<Texture>` block is a point into the texture,
+  whatever it is called — the same rule as `ShapeOf` and for the same reason
+  (around forty template types, no list of them anywhere). The **size** of each
+  rectangle comes from the shape, field by field, because that is where the
+  drawing layer gets it: a frame at one size over all nine fields would be a
+  picture of something the game never draws.
+- **The texture editor's Cancel puts the values back itself.** Every edit in
+  this port goes straight onto the XML tree and there is no undo stack, so a
+  dialog that offers Cancel has to note what it found and restore it.
+- **Hit testing in the texture editor runs against the model, not the frames.**
+  The nine fields of a small template sit on top of one another, and whichever
+  frame Avalonia would hand the click to is not necessarily the one the list is
+  showing. The picked one is asked first, so a frame already chosen stays
+  draggable under another.
+- **Renaming a texture carries its references.** Every `<TextureName>` in the
+  package follows and the count is said. DAoCEd renames the declaration alone,
+  which leaves every template that named it drawing nothing — the same shape as
+  its template rename (SKILL §5). **Deleting one deliberately does not**: an
+  element naming an undeclared texture is a finding the report already makes,
+  while rewriting a hundred elements to name nothing is a change nobody asked
+  for and one no undo can take back. How many now dangle is said instead.
+- **A `<Texture>` declaration and a template's `<Texture>` block share a tag and
+  are different things.** The declaration carries a `<Name>`, the block a
+  `<TextureName>`. `TextureCatalog.NodeOf` tells them apart by that; confusing
+  them would delete a template's insides.
+- **The clipboard lives on `PropertyEditor` and there is one of it.** The
+  context menu offers the same three actions as the property toolbar, and a
+  second clipboard beside it would be a trap: copy in one place, paste in the
+  other, and the wrong element arrives.
+- **The context menu is built fresh on every right click.** Half its entries
+  depend on what is under the pointer — Show against Hide, Paste against nothing
+  in the clipboard — and a stale menu is worse than no menu. `ElementTreeView`
+  moves its selection on a right press as well, because Avalonia's `ListBox`
+  does not and delete is on that menu.
+- **A texture is bound through a file picker now, not a typed path.** The
+  original asks with `prompt()` because a browser cannot look at the disk; on
+  the desktop it can, and a path typed from memory is the one way to bind a name
+  to a file that is not there. The chosen path is made relative to the package
+  folder, because that is what the XML holds. Whether the file is really in the
+  package stays **said and not enforced** — a texture may point into the game
+  folder (SKILL §4).
 
 ---
 
 ## Session log (newest first)
+
+### 2026-08-04 (9) — the eight open items, and two rules of the drawing layer
+
+**What was asked.** Do the eight items under "Open": the picker preview, a
+right-click menu, the test value editor, the texture editor, "Ressources choose
+file", the community window looking unlike DAoCEd's, and the two questions about
+`base.xml` and `train.xml`.
+
+**The two that were not features.** `community` came out with three 112 px text
+areas where the game shows three full-width panels, and the cause was two
+independent faults **in this port's own reconstruction**:
+
+1. `GrowWidth`/`GrowHeight` were read as "fill to the window edge from your own
+   position". They mean "grow by what the window gained". DAoCEd settles it
+   without ambiguity: `ControlNode.getAlignedBounds` handles centring and the
+   two offsets and does not look at the flags at all. The reference package
+   agrees — all 102 growing elements declare a size on the axis they grow on.
+2. A background named by another template was always drawn with `DrawArea`. That
+   asks for one slice as large as the whole control, and Skia clamps a source
+   rectangle to the bitmap and shrinks the destination with it — which is
+   literally where 593 x 347 became 112 x 20. `NineSlice.ShapeOf`/`DrawTemplate`
+   now dispatch on the shape the template's own `<Texture>` block declares, the
+   rule the template preview already used.
+
+29 of the 107 windows changed. `train` and `merchant` are the clearest: their
+list boxes have a background now instead of a washed-out stretch.
+
+**The two questions, answered from the files rather than from memory.**
+`base.xml` is named by no `<Include>`, in this package or in the game's default
+UI, so the client never opens it and DAoCEd never lists it; the game default's
+copy reads `<Name>NAME GOES HERE</Name>`, which is what it is — a skeleton for
+writing a window by hand. **We do not need it.** `train.xml` is named by
+`uimain.xml` in both, and the copy in this package carries DAoCEd's own edit tag,
+so DAoCEd not only lists it but wrote it. **We need it.** Rather than answer only
+those two, `Core/Inspection/IncludeChain.cs` answers the question for every file:
+47 of 105 are reachable here, the list marks the rest "not included", and the
+report has a section for it. Loading is unchanged — the chain would hide 58
+files including `community_window.xml`.
+
+**The five features.** Right-click menus on the preview and the element list
+(DAoCEd's `fillPreviewPopup`); test values (`AdapterEditDialog`) with the tables
+copied rather than mutated, because `ReferenceData.Default` is shared; the
+texture coordinate editor with the frames dragged on the texture; a texture's
+name and file behind one dialog with a real file picker, plus rename and delete
+on the texture pane; and the template picker showing what the row under the
+cursor looks like.
+
+**Verified.** 345/345 tests (26 new), build clean (0 warnings), smoke test
+unchanged at 107 windows / 3114 elements / 0 exceptions / 0 unknown types.
+Counter-checked by breaking five rules on purpose — the grow reading, the shape
+dispatch, the rename carrying its references, the nine field sizes and the
+transitive include walk — each fired exactly the tests it should.
+
+**Driven and looked at** against `ui-files/custom`. The window list shows "not
+included" on exactly the rows the chain misses (`base`, `community`, `context`,
+…) and nothing on `chat`, `clock`, `compass`. The template picker was opened on
+`button_bag` and shows its 15 x 14 sprite. The texture editor was opened on
+`g_window_background_tokajer` and shows `ui_tokajer_parts` at 2x with its nine
+frames and the picked one in the selection colour. The test value dialog shows
+its 511 adapters; setting `group_health0` to 10/100 and then to 100/100 and
+looking at `custom7_window` gives a nearly empty and a full green bar. The
+texture pane shows the Change/Delete toolbar and the change dialog with its
+picker. Clicking is still impossible on this machine, so the dialogs were opened
+through a temporary startup hook, which was **removed again afterwards**.
+
+**Still unclicked**, as ever: the buttons themselves, the drag inside the texture
+editor, and the right-click menu (XTEST is ignored under XWayland — see "open
+questions"). Everything behind them is tested.
+
+**Next.** Localisation, or `ClientLoadAction` together with the game directory
+setting and importing a texture file. See "Open".
 
 ### 2026-08-03 (8) — draggable panes and a picture of a template
 

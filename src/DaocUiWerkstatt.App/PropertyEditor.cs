@@ -58,8 +58,13 @@ public sealed class PropertyEditor : UserControl
     /// <summary>
     /// The clipboard, as in the original: one entry, app-wide, holding a
     /// detached copy rather than the live node so that cut-then-paste works.
+    ///
+    /// <para>Public because the context menu on the preview offers the same
+    /// three actions (DAoCEd's <c>fillPreviewPopup</c>), and a second clipboard
+    /// beside this one would be a trap: copy in one place, paste in the other,
+    /// and the wrong element arrives.</para>
     /// </summary>
-    private XElement? _clipboard;
+    public XElement? Clipboard { get; set; }
 
     /// <summary>Raised whenever something was changed.</summary>
     public event EventHandler<EditEventArgs>? Changed;
@@ -189,7 +194,13 @@ public sealed class PropertyEditor : UserControl
     };
 
     /// <summary>Text field plus a "…" button opening the filterable list.</summary>
-    private Control Combo(string value, Func<List<Choice>> items, string title, Action<string> onInput)
+    /// <param name="templates">
+    /// The list holds template names, so the picker shows a picture of the row
+    /// under the cursor. Names in a real package are the author's own and say
+    /// nothing to anyone else; picking one out of a thousand blind is guesswork.
+    /// </param>
+    private Control Combo(string value, Func<List<Choice>> items, string title, Action<string> onInput,
+        bool templates = false)
     {
         var box = Field(value, onInput);
 
@@ -203,7 +214,9 @@ public sealed class PropertyEditor : UserControl
         button.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this) is not Window owner) return;
-            string? picked = await PickerDialog.PickAsync(owner, title, items(), box.Text);
+            string? picked = templates && _ctx is not null
+                ? await PickerDialog.ForTemplates(owner, title, _ctx, box.Text)
+                : await PickerDialog.PickAsync(owner, title, items(), box.Text);
             if (picked is null) return;     // cancelled — not the same as the empty entry
             box.Text = picked;              // fires TextChanged, which writes the XML
         };
@@ -246,18 +259,18 @@ public sealed class PropertyEditor : UserControl
             bar.Children.Add(Action(label, tip, onClick));
 
         Add("Copy", "Copy the element to the clipboard",
-            () => _clipboard = ElementEditor.Copy(def));
+            () => Clipboard = ElementEditor.Copy(def));
 
         Add("Cut", "Cut the element out", () =>
         {
-            _clipboard = ElementEditor.Cut(def);
+            Clipboard = ElementEditor.Cut(def);
             Edited(structure: true, select: null);
         });
 
         Add("Paste", "Insert the copied element", () =>
         {
-            if (_clipboard is null) return;
-            var fresh = ElementEditor.Paste(def, _clipboard);
+            if (Clipboard is null) return;
+            var fresh = ElementEditor.Paste(def, Clipboard);
             Edited(structure: true, select: fresh);
         });
 
@@ -407,7 +420,8 @@ public sealed class PropertyEditor : UserControl
             {
                 string value = Xml.Tx(def, tag);
                 Row(g, field.Label, Combo(value,
-                    () => ChoiceList.Templates(_ctx!.Package), "Choose a template", Write));
+                    () => ChoiceList.Templates(_ctx!.Package), "Choose a template", Write,
+                    templates: true));
 
                 if (value.Length > 0 && value != "none"
                     && _ctx is not null && !_ctx.Package.ByNameLc.ContainsKey(value))
@@ -782,7 +796,8 @@ public sealed class PropertyEditor : UserControl
         string template = Xml.Tx(def, "TemplateName");
         Row(g, "Template", Combo(template,
             () => ChoiceList.Templates(pkg), "Choose a template",
-            v => { XmlEdit.SetOrRemove(def, v, "TemplateName"); Edited(); }));
+            v => { XmlEdit.SetOrRemove(def, v, "TemplateName"); Edited(); },
+            templates: true));
 
         if (template.Length > 0 && template != "none" && !pkg.ByNameLc.ContainsKey(template))
         {

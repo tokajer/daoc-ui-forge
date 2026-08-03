@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
@@ -77,6 +78,21 @@ public sealed class ElementTreeView : ListBox
             NodePicked?.Invoke(this, entry?.Node);
             if (entry?.Def is XElement def) ElementPicked?.Invoke(this, def);
         };
+    }
+
+    /// <summary>
+    /// Move the selection on a right press as well. Avalonia's
+    /// <see cref="ListBox"/> selects on the left button only, so the context
+    /// menu would act on whatever was picked last rather than on the row the
+    /// pointer is over — and delete is on that menu.
+    /// </summary>
+    protected override void OnPointerPressed(Avalonia.Input.PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+
+        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed) return;
+        if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is { } row)
+            SelectedItem = row.DataContext;
     }
 
     private static Control Row(Entry e)

@@ -81,6 +81,11 @@ The ported counterparts in the current repository:
 | `StaticFileImageDef` (no branch in the HTML) | `ElementRenderer.StaticFileImage`      | done, tested |
 | `SettingsDialog` (DAoCEd)           | `Core/Settings/AppSettings.cs`, `App/SettingsDialog.cs` | done, tested |
 | template preview (neither has one)  | `Core/Render/TemplatePreview.cs`, `App/TemplateEditor.cs` | done, tested |
+| `fillPreviewPopup` (DAoCEd)         | `App/ElementMenu.cs`                            | done |
+| `AdapterEditDialog` (DAoCEd)        | `Core/Reference/TestValues.cs`, `App/TestValueDialog.cs` | done, tested |
+| Textureeditor (DAoCEd)              | `Core/Editing/TextureCoordinates.cs`, `App/TextureCoordinateDialog.cs` | done, tested |
+| Ressourcen change/delete (DAoCEd)   | `TextureCatalog.Edit`/`Delete`, `App/TextureFileDialog.cs` | done, tested |
+| include chain (DAoCEd's window list)| `Core/Inspection/IncludeChain.cs`               | done, tested |
 | `ClientLoadAction` (game folder)    | newly possible on the desktop                   | **open** |
 | `CreateFontAction` (create a TTF)   | newly possible on the desktop                   | **open** |
 
@@ -135,8 +140,16 @@ checklist.
   `OffsetBottom` always measures from the bottom edge. Apply `OffsetRight`
   **only** without `TopLeft`, otherwise button rows tip over.
 - `TitleHeight` is a **drag zone**, not a visible bar. Do not paint it.
-- `GrowWidth`/`GrowHeight`: the element fills the window. In the content
-  calculation only the **starting point** counts, otherwise the size ratchets up.
+- `GrowWidth`/`GrowHeight`: the element grows **by what the window gained**, it
+  does not stretch to the window edge. At the declared window size a growing
+  control is exactly as large as it declares. DAoCEd's
+  `ControlNode.getAlignedBounds` handles centring and the two offsets and does
+  not look at the flags at all, and all 102 growing elements of the reference
+  package declare a size on the axis they grow on — nothing relies on being
+  stretched. Reading it the other way made the three text areas of
+  `community_window` 593 x 347 instead of 583 x 95 and laid them on top of one
+  another. In the content calculation only the **starting point** counts,
+  otherwise the size ratchets up.
 - Content extent only from **visible** elements (hidden tabs would stretch the
   window).
 - A label's `<Height>` is a **clipping frame**, not a layout size. Overlaps are
@@ -152,6 +165,17 @@ checklist.
 ### Textures
 - TGA/DDS are decoded by us (done). Nine-slice backgrounds (`FullResizeImage`) are
   **tiled, not stretched**.
+- **A template named by another template must be drawn by its own shape**
+  (`NineSlice.ShapeOf`/`DrawTemplate`). A `<BackgroundTemplate>` name may lead
+  to any of the four shapes, and the caller cannot know which. Guessing
+  `DrawArea` asks for one slice as large as the whole control — and Skia clamps
+  a source rectangle to the bitmap and shrinks the destination with it, so the
+  result is a small stamp rather than nothing, which is far harder to spot.
+- **Which files the client actually reads is the `<Include>` chain from
+  `uimain.xml`** (`Core/Inspection/IncludeChain.cs`), and DAoCEd builds its
+  window list from it. Loading here stays on the root-depth rule above, because
+  the chain hides 58 of the reference package's 105 files; the difference is
+  reported, not enforced.
 - Textures referring into the Atlantis game folder
   (`atlantis/emoticons.tga`, `atlantis/smallarrows.dds`) are **correct**, merely
   unloadable without the game folder → mark the element with hatching and report
@@ -363,6 +387,14 @@ checklist.
   something whose tag ends in Template" silently takes every window with it.
   Found while writing a counter-check that then passed when it should have
   failed — which is the counter-check earning its keep in the other direction.
+- **A source rectangle outside the bitmap does not draw nothing — it draws
+  something smaller.** `SKCanvas.DrawBitmap(bmp, src, dst)` clamps `src` to the
+  bitmap and shrinks `dst` in proportion. Asking a 128 px texture for a
+  593 x 347 slice therefore produced a neat little 112 x 20 panel in the right
+  place, which reads as a deliberate small control rather than as a fault: the
+  community window looked odd for a whole session before anyone measured it.
+  Whenever a drawn box comes out smaller than the numbers say, suspect the
+  source rectangle before the layout.
 - **Drive the real app before calling app work done.** Both faults above pass every
   unit test and every build: they only show up on screen. The two that were caught
   this way had been invisible for a full feature.
@@ -370,7 +402,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 306/306.
+.NET 10 under Linux. Current state: 345/345.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:
@@ -463,11 +495,17 @@ in `Core/Editing/` for exactly that reason.
    `ElementRenderer.StaticFileImage`, and `Core/Settings/AppSettings.cs` plus
    `App/SettingsDialog.cs`. A created window is announced in the include list
    (§5) and laid out like the file beside it.
-6. **Localisation**: English is the primary language, German a selectable second
+6. ~~**Test values, the texture editor, the resource dialog, the context menu**~~
+   — done 2026-08-04: `Core/Reference/TestValues.cs`,
+   `Core/Editing/TextureCoordinates.cs`, `TextureCatalog.Edit`/`Delete`,
+   `App/ElementMenu.cs`, plus `Core/Inspection/IncludeChain.cs`. The same
+   session fixed the two geometry rules in §4 that made `community_window` come
+   out unlike the game's.
+7. **Localisation**: English is the primary language, German a selectable second
    one. Collect user-visible strings while doing so instead of scattering them
    further. Note that this needs `InvariantGlobalization` off, which arms the
    decimal-separator trap — see §5.
-7. **New functions the desktop makes possible**: `ClientLoadAction` (load from
+8. **New functions the desktop makes possible**: `ClientLoadAction` (load from
    the game folder), `CreateFontAction` (create a TTF), and copying a texture
    file into the package rather than only declaring a path to one.
 

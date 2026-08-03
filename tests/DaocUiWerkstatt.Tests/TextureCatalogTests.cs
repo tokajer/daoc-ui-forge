@@ -289,4 +289,89 @@ public class TextureCatalogTests
         TextureCatalog.Create(pkg, pkg.Docs["base.xml"], "nowhere", "Assets/Textures/nowhere.tga");
         Assert.True(pkg.Textures.ContainsKey("nowhere"));
     }
+
+    // -----------------------------------------------------------------
+    // Changing and removing one (DAoCEd: Ressourcen -> Ändern / Löschen)
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// The fault this avoids: DAoCEd renames the declaration and leaves the
+    /// references, so every template that named the texture draws nothing —
+    /// the same shape as its template rename (SKILL §5).
+    /// </summary>
+    [Fact]
+    public void A_rename_carries_every_reference_with_it()
+    {
+        var pkg = Sample();
+
+        var (entry, renamed) = TextureCatalog.Edit(pkg, "ui_main", "ui_main2", "Assets/Textures/x.tga");
+
+        Assert.Equal("ui_main2", entry.Name);
+        Assert.Equal(4, renamed);
+        Assert.Equal(4, entry.Uses);
+
+        Assert.False(pkg.Textures.ContainsKey("ui_main"));
+        Assert.Equal("Assets/Textures/x.tga", pkg.Textures["ui_main2"]);
+        Assert.DoesNotContain("<TextureName>ui_main</TextureName>", Text(pkg, "base.xml"));
+    }
+
+    [Fact]
+    public void Changing_only_the_file_touches_no_reference()
+    {
+        var pkg = Sample();
+
+        var (entry, renamed) = TextureCatalog.Edit(pkg, "ui_main", "ui_main", "Assets/other.tga");
+
+        Assert.Equal(0, renamed);
+        Assert.Equal("Assets/other.tga", entry.Path);
+        Assert.Contains("<TextureName>ui_main</TextureName>", Text(pkg, "base.xml"));
+    }
+
+    [Fact]
+    public void A_rename_onto_a_name_that_is_taken_is_refused()
+    {
+        var pkg = Sample();
+
+        // Case-insensitive, because that is how every lookup of the name asks.
+        Assert.Throws<ArgumentException>(() =>
+            TextureCatalog.Edit(pkg, "ui_main", "ICONS", "Assets/Textures/ui_main.tga"));
+
+        Assert.True(pkg.Textures.ContainsKey("ui_main"));
+    }
+
+    /// <summary>
+    /// The declaration goes, the references stay — and how many now dangle is
+    /// the answer, because that is what the inspection report will list.
+    /// </summary>
+    [Fact]
+    public void Delete_removes_the_declaration_and_says_what_now_dangles()
+    {
+        var pkg = Sample();
+
+        int dangling = TextureCatalog.Delete(pkg, "ui_main");
+
+        Assert.Equal(4, dangling);
+        Assert.False(pkg.Textures.ContainsKey("ui_main"));
+
+        string text = Text(pkg, "base.xml");
+        Assert.DoesNotContain("<Name>ui_main</Name>", text);
+        Assert.Contains("<TextureName>ui_main</TextureName>", text);   // left behind on purpose
+    }
+
+    /// <summary>
+    /// The &lt;Texture&gt; BLOCK inside a template has the same tag as a
+    /// declaration and is a different thing: it carries a &lt;TextureName&gt;,
+    /// not a &lt;Name&gt;. Confusing the two would delete a template's insides.
+    /// </summary>
+    [Fact]
+    public void NodeOf_finds_the_declaration_not_a_templates_texture_block()
+    {
+        var pkg = Sample();
+
+        var node = TextureCatalog.NodeOf(pkg, "ui_main");
+
+        Assert.NotNull(node);
+        Assert.Equal("Assets/Textures/ui_main.tga", Xml.Tx(node, "File"));
+        Assert.Null(TextureCatalog.NodeOf(pkg, "no_such_texture"));
+    }
 }

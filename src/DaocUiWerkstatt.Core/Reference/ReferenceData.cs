@@ -44,6 +44,42 @@ public sealed class ReferenceData
         Colors = colors; Events = events; Buffers = buffers;
     }
 
+    /// <summary>
+    /// The same tables with some entries replaced — what a test value is
+    /// (DAoCEd's <c>AdapterEditDialog</c>). A copy rather than a mutation:
+    /// <see cref="Default"/> is shared by every render context there is, and a
+    /// value typed for one preview must not leak into the inspection report
+    /// running beside it.
+    /// </summary>
+    /// <param name="current">Adapter → value, for the bars.</param>
+    /// <param name="max">Adapter → maximum. Left alone where nothing is given.</param>
+    /// <param name="texts">Adapter → sample text.</param>
+    public ReferenceData With(
+        IReadOnlyDictionary<string, string>? current = null,
+        IReadOnlyDictionary<string, string>? max = null,
+        IReadOnlyDictionary<string, string>? texts = null)
+    {
+        if ((current?.Count ?? 0) == 0 && (max?.Count ?? 0) == 0 && (texts?.Count ?? 0) == 0)
+            return this;
+
+        return new ReferenceData(
+            Merge(Current, current), Merge(Max, max), Merge(Texts, texts),
+            Colors, Events, Buffers);
+    }
+
+    private static IReadOnlyDictionary<string, string> Merge(
+        IReadOnlyDictionary<string, string> baseline, IReadOnlyDictionary<string, string>? over)
+    {
+        if (over is null || over.Count == 0) return baseline;
+
+        // Ordinal, because that is how the tables are read: RefValue asks for
+        // the exact spelling first and the lower-cased one after, and a
+        // case-insensitive copy here would answer a question nobody asked.
+        var merged = new Dictionary<string, string>(baseline, StringComparer.Ordinal);
+        foreach (var (k, v) in over) merged[k] = v;
+        return merged;
+    }
+
     private static readonly Lazy<ReferenceData> _default = new(Load);
 
     /// <summary>The shared instance, loaded once.</summary>

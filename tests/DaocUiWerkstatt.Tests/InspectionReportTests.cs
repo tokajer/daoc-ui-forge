@@ -213,4 +213,78 @@ public class InspectionReportTests
         var report = InspectionReport.Build(pkg);
         Assert.NotEmpty(report.UndeclaredTextures);
     }
+
+    // ---------------------------------------------------------------
+    // The include chain (why this editor lists windows DAoCEd does not)
+    // ---------------------------------------------------------------
+
+    /// <summary>A package with a chain: uimain -> a.xml, and b.xml on its own.</summary>
+    private static Package WithChain()
+    {
+        byte[] B(string s) => Encoding.UTF8.GetBytes(s);
+
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["uimain.xml"] = B("<XML ID=\"DAOCUi\"><Include>a.xml</Include></XML>"),
+            ["a.xml"] = B("<Root_Element ID=\"DAOCUi\"><WindowTemplate><Name>reached</Name>" +
+                          "<Width>10</Width><Height>10</Height></WindowTemplate></Root_Element>"),
+            ["b.xml"] = B("<Root_Element ID=\"DAOCUi\"><WindowTemplate><Name>orphan</Name>" +
+                          "<Width>10</Width><Height>10</Height></WindowTemplate></Root_Element>"),
+        };
+        return PackageLoader.Load(files);
+    }
+
+    [Fact]
+    public void A_file_no_include_names_is_reported_with_the_windows_in_it()
+    {
+        var pkg = WithChain();
+
+        var orphan = Assert.Single(InspectionReport.Build(pkg).UnreachableFiles);
+        Assert.Equal("b.xml", orphan.Path);
+        Assert.Equal(new[] { "orphan" }, orphan.Windows);
+    }
+
+    [Fact]
+    public void The_root_and_what_it_includes_count_as_reached()
+    {
+        var reachable = IncludeChain.Reachable(WithChain());
+
+        Assert.Contains("uimain.xml", reachable);
+        Assert.Contains("a.xml", reachable);
+        Assert.DoesNotContain("b.xml", reachable);
+    }
+
+    /// <summary>
+    /// A package that ships only the files it changed has no uimain.xml, and
+    /// calling every one of its files unreachable would be noise, not a
+    /// finding.
+    /// </summary>
+    [Fact]
+    public void Without_a_uimain_nothing_is_called_unreachable()
+    {
+        Assert.Empty(InspectionReport.Build(Sample()).UnreachableFiles);
+    }
+
+    /// <summary>An include chain may go deeper than one level, and may loop.</summary>
+    [Fact]
+    public void The_chain_is_followed_through_and_survives_a_cycle()
+    {
+        byte[] B(string s) => Encoding.UTF8.GetBytes(s);
+
+        var pkg = PackageLoader.Load(new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["uimain.xml"] = B("<XML ID=\"DAOCUi\"><Include>assets.xml</Include></XML>"),
+            ["assets.xml"] = B("<XML ID=\"DAOCUi\"><Include>deep.xml</Include>" +
+                               "<Include>uimain.xml</Include></XML>"),
+            ["deep.xml"] = B("<Root_Element ID=\"DAOCUi\"><WindowTemplate><Name>deep</Name>" +
+                             "<Width>10</Width><Height>10</Height></WindowTemplate></Root_Element>"),
+            ["lost.xml"] = B("<Root_Element ID=\"DAOCUi\"><WindowTemplate><Name>lost</Name>" +
+                             "<Width>10</Width><Height>10</Height></WindowTemplate></Root_Element>"),
+        });
+
+        var reachable = IncludeChain.Reachable(pkg);
+
+        Assert.Contains("deep.xml", reachable);
+        Assert.DoesNotContain("lost.xml", reachable);
+    }
 }

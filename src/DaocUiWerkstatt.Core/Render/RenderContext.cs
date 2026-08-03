@@ -21,7 +21,14 @@ public sealed class RenderContext : IDisposable
     public Package Package { get; }
     public TextureCache Textures { get; }
     public FontProvider Fonts { get; }
-    public ReferenceData Reference { get; }
+    /// <summary>
+    /// The sample values the preview draws with. Settable, because test values
+    /// (DAoCEd's <c>AdapterEditDialog</c>) replace entries in these tables
+    /// between one pass and the next — see <see cref="TestValues"/>. Every
+    /// reader asks the context at draw time, so a new table takes effect on the
+    /// next redraw and nothing has to be told about it.
+    /// </summary>
+    public ReferenceData Reference { get; set; }
     public RenderOptions Options { get; }
 
     /// <summary>

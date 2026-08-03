@@ -93,6 +93,13 @@ public partial class MainWindow : Window
     /// <summary>What the editor remembers between runs (DAoCEd's Settings).</summary>
     private Core.Settings.AppSettings _settings = new();
 
+    /// <summary>
+    /// The XML files the client's include chain reaches. A window whose file is
+    /// not in here is in this editor and never in the game, and the list says
+    /// so on the row (<see cref="IncludeChain"/>).
+    /// </summary>
+    private HashSet<string> _reachable = new(StringComparer.Ordinal);
+
     public MainWindow() : this(null, null)
     {
     }
@@ -136,6 +143,7 @@ public partial class MainWindow : Window
         ExportZipButton.Click += OnExportZip;
         ReportButton.Click += OnReport;
         SettingsButton.Click += OnSettings;
+        TestValueButton.Click += OnTestValues;
 
         NewWindowButton.Click += OnNewWindow;
         NewTemplateButton.Click += OnNewTemplate;
@@ -188,6 +196,13 @@ public partial class MainWindow : Window
 
         Preview.SelectionChanged += (_, el) => SelectElement(el?.Def, fromPreview: true);
 
+        // The right mouse button, on the two places an element is visible.
+        // DAoCEd puts its control actions here (fillPreviewPopup); the HTML
+        // original has no context menu at all.
+        Preview.ContextRequested += (_, e) => OpenElementMenu(Preview, Preview.Selected?.Def, e);
+        ElementTree.ContextRequested += (_, e) =>
+            OpenElementMenu(ElementTree, ElementTree.SelectedNode as XElement, e);
+
         PropertiesTab.Click += (_, _) => ShowPane(properties: true);
         TreeTab.Click += (_, _) => ShowPane(properties: false);
         ElementTree.ElementPicked += (_, def) => SelectElement(def, fromPreview: false);
@@ -205,6 +220,8 @@ public partial class MainWindow : Window
         TemplateInspector.Changed += OnTemplateEdited;
         TemplateInspector.WindowRequested += (_, win) => GoToWindow(win);
         TextureInspector.TemplateRequested += (_, name) => GoToTemplate(name);
+        TextureInspector.EditRequested += async (_, t) => await EditTextureAsync(t);
+        TextureInspector.DeleteRequested += async (_, t) => await DeleteTextureAsync(t);
 
         ApplySettings();
 
@@ -319,6 +336,33 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// What an adapter reports while the preview draws (DAoCEd's
+    /// <c>AdapterEditDialog</c>). They belong to the session, not to the
+    /// package: a value typed to try a bar out is not a property of the UI.
+    /// </summary>
+    private readonly Core.Reference.TestValues _testValues = new();
+
+    /// <summary>
+    /// Open the test value editor. It stays open and redraws on every change —
+    /// a bar is judged by watching it move, not by closing a dialog first.
+    /// </summary>
+    private async void OnTestValues(object? sender, RoutedEventArgs e)
+    {
+        if (_context is null) return;
+
+        await TestValueDialog.ShowAsync(this, Core.Reference.ReferenceData.Default, _testValues,
+            () =>
+            {
+                _context.Reference = _testValues.Apply(Core.Reference.ReferenceData.Default);
+                RenderCurrent(Preview.Selected?.Def);
+            });
+
+        StatusText.Text = _testValues.IsEmpty
+            ? "No test values set — the preview is back on the reference data."
+            : $"{_testValues.Count} adapters carry a test value.";
+    }
+
+    /// <summary>
     /// The question in front of a deletion, which DAoCEd lets you turn off
     /// ("Warn before deleting nodes"). The guard against losing unsaved changes
     /// is deliberately not covered by it: that one is about work already done.
@@ -397,7 +441,12 @@ public partial class MainWindow : Window
             _context?.Dispose();
 
             _package = pkg;
-            _context = new RenderContext(pkg, _options);
+            _reachable = IncludeChain.Reachable(pkg);
+
+            // The test values belong to the session, not to the package: the
+            // adapters are the game's and are the same in every package.
+            _context = new RenderContext(pkg, _options,
+                _testValues.Apply(Core.Reference.ReferenceData.Default));
             _current = null;
             _currentTemplate = null;
             _lastFilter = null;          // a new package always rebuilds the list
@@ -460,6 +509,7 @@ public partial class MainWindow : Window
         SaveChangedButton.IsEnabled = changed;
         ExportZipButton.IsEnabled = loaded;
         ReportButton.IsEnabled = loaded && !_reportRunning;
+        TestValueButton.IsEnabled = loaded;
 
         // Creating needs a file to create in. The original asks whether any
         // window is loaded, which is not the same question — a package whose
@@ -517,6 +567,10 @@ public partial class MainWindow : Window
             var made = PackageEditor.CreateWindow(
                 pkg, answer.Name, answer.Width, answer.Height, answer.Background,
                 _settings.TagLine);
+
+            // The create announces the file in the include list, so the
+            // "not included" marks are out of date.
+            _reachable = IncludeChain.Reachable(pkg);
 
             FillWindowList(force: true);
             GoToWindow(made);
@@ -596,26 +650,16 @@ public partial class MainWindow : Window
         if (_package is null || TargetDoc() is not XDocument doc) return;
         var pkg = _package;
 
-        string? name = await PromptDialog.AskAsync(
-            this,
-            "Bind a texture",
-            "Name of the texture, as the XML refers to it.",
-            "my_texture",
-            v => TextureCatalog.NameTaken(pkg, v)
-                ? "A texture of that name is already declared."
-                : null);
-        if (name is null) return;
-
-        string? file = await PromptDialog.AskAsync(
-            this,
-            "Bind a texture",
-            "Path to the file inside the package.",
-            SuggestedTexturePath(pkg, name.Trim()));
-        if (file is null) return;
+        // One dialog for the name and the file, with a real file picker behind
+        // the "…" — DAoCEd's Ressourcen dialog. The original asks for both with
+        // a prompt(), because a browser cannot look at the disk.
+        var answer = await TextureFileDialog.AskAsync(
+            this, pkg, null, "my_texture", SuggestedTexturePath(pkg, "my_texture"), PackageRoot());
+        if (answer is null) return;
 
         try
         {
-            var made = TextureCatalog.Create(pkg, doc, name, file);
+            var made = TextureCatalog.Create(pkg, doc, answer.Name, answer.File);
 
             GoToTexture(made.Name);
             UpdateSaveButtons();
@@ -623,6 +667,82 @@ public partial class MainWindow : Window
                 ? $"Bound “{made.Name}” to {made.Path} — not saved yet."
                 : $"Bound “{made.Name}” to {made.Path}, but no such file is in the package — " +
                   "the element will stay empty in the game unless it comes from the game folder.";
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// The folder the package was loaded from, or null for a ZIP. It is what a
+    /// chosen file path is made relative to, and where the picker starts.
+    /// </summary>
+    private string? PackageRoot() =>
+        _settings.LastPackage is string p && Directory.Exists(p) ? p : null;
+
+    /// <summary>
+    /// Change a texture's name or the file behind it (DAoCEd's "Ressourcen ·
+    /// Ändern"). A rename carries every &lt;TextureName&gt; in the package with
+    /// it, and the count is said — renaming the declaration alone would leave
+    /// every template that named it drawing nothing.
+    /// </summary>
+    private async Task EditTextureAsync(TextureEntry? entry)
+    {
+        if (_package is null || entry is null) return;
+        var pkg = _package;
+
+        var answer = await TextureFileDialog.AskAsync(
+            this, pkg, entry.Name, entry.Name, entry.Path, PackageRoot());
+        if (answer is null) return;
+
+        try
+        {
+            var (now, renamed) = TextureCatalog.Edit(pkg, entry.Name, answer.Name, answer.File);
+
+            FillTextureList();
+            GoToTexture(now.Name);
+            RenderCurrent(Preview.Selected?.Def);
+            UpdateSaveButtons();
+
+            StatusText.Text = renamed > 0
+                ? $"“{entry.Name}” is now “{now.Name}” — {renamed} references followed it."
+                : $"“{now.Name}” now points at {now.Path}.";
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Remove a texture declaration. The references are left alone on purpose
+    /// (see <see cref="TextureCatalog.Delete"/>) and how many now dangle is
+    /// said, because that is what the inspection report will report.
+    /// </summary>
+    private async Task DeleteTextureAsync(TextureEntry? entry)
+    {
+        if (_package is null || entry is null) return;
+        var pkg = _package;
+
+        string what = entry.Uses > 0
+            ? $"Delete the texture “{entry.Name}”? {entry.Uses} references name it, and they "
+              + "will stay behind pointing at nothing."
+            : $"Delete the texture “{entry.Name}”?";
+        if (!await ConfirmDeleteAsync(what)) return;
+
+        try
+        {
+            int dangling = TextureCatalog.Delete(pkg, entry.Name);
+
+            TextureInspector.Show(_context, null);
+            FillTextureList();
+            RenderCurrent(Preview.Selected?.Def);
+            UpdateSaveButtons();
+
+            StatusText.Text = dangling > 0
+                ? $"Deleted “{entry.Name}”. {dangling} references now name an undeclared texture."
+                : $"Deleted “{entry.Name}”.";
         }
         catch (ArgumentException ex)
         {
@@ -822,27 +942,57 @@ public partial class MainWindow : Window
     }
 
     /// <summary>One row of the window list: the name, its file, a dot when it is dirty.</summary>
-    private static Control WindowRow(WindowDef w)
+    private Control WindowRow(WindowDef w)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        // A DockPanel, not a row of boxes: the file name is the part that may
+        // give way when the pane is narrow, and the two marks must not.
+        var panel = new DockPanel();
 
-        panel.Children.Add(new TextBlock
+        var dot = new TextBlock
         {
             Text = w.Dirty ? "•" : "",
             Foreground = Brush.Parse("#c8a04a"),
-            Width = 8,
+            Width = 10,
             VerticalAlignment = VerticalAlignment.Center,
-        });
-        panel.Children.Add(new TextBlock
+        };
+        DockPanel.SetDock(dot, Dock.Left);
+        panel.Children.Add(dot);
+
+        var id = new TextBlock
         {
             Text = w.Id,
+            Margin = new Thickness(0, 0, 6, 0),
             VerticalAlignment = VerticalAlignment.Center,
-        });
+        };
+        DockPanel.SetDock(id, Dock.Left);
+        panel.Children.Add(id);
+
+        /* The window is in this editor and not in the game: no <Include>
+           names its file, so the client never opens it (SKILL §4). DAoCEd
+           builds its list from the chain and therefore does not show these at
+           all — which is exactly the question base.xml raised. */
+        if (!IncludeChain.Reaches(_reachable, w))
+        {
+            var mark = new TextBlock
+            {
+                Text = "not included",
+                Foreground = Brush.Parse("#a8823c"),
+                FontSize = 10.5,
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            ToolTip.SetTip(mark, $"No <Include> names {System.IO.Path.GetFileName(w.File)}, " +
+                                 "so the game never loads this window.");
+            DockPanel.SetDock(mark, Dock.Right);
+            panel.Children.Add(mark);
+        }
+
         panel.Children.Add(new TextBlock
         {
             Text = System.IO.Path.GetFileName(w.File),
             Foreground = Brush.Parse("#6d6355"),
             FontSize = 10.5,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
         });
 
@@ -1299,6 +1449,41 @@ public partial class MainWindow : Window
     // -----------------------------------------------------------------
     // The Controls toolbar (DAoCEd: Add / Edit / Delete / Comment)
     // -----------------------------------------------------------------
+
+    /// <summary>
+    /// The right-click menu, built for whatever is under the pointer. Built
+    /// fresh every time rather than kept on the control: half its entries
+    /// depend on the element (Show against Hide, Paste against nothing in the
+    /// clipboard), and a stale menu is worse than no menu.
+    /// </summary>
+    private void OpenElementMenu(Control owner, XElement? def, ContextRequestedEventArgs e)
+    {
+        if (_current is null) return;
+
+        var host = new ElementMenu.Host(
+            Redraw: node =>
+            {
+                _current.Dirty = true;
+                RenderCurrent(node as XElement);
+                ElementTree.SelectNode(node);
+                Properties.Show(_context, _current, node as XElement);
+                FillWindowList(force: true);
+                UpdateSaveButtons();
+            },
+            Rebuild: picked =>
+            {
+                SelectElement(picked, fromPreview: false);
+                ShowPane(properties: true);
+            },
+            AddControl: () => OnAddControl(this, new RoutedEventArgs()),
+            AddComment: () => OnAddComment(this, new RoutedEventArgs()),
+            Settings: () => OnSettings(this, new RoutedEventArgs()),
+            ConfirmDelete: ConfirmDeleteAsync);
+
+        var menu = ElementMenu.Build(def, Properties, host);
+        menu.Open(owner);
+        e.Handled = true;
+    }
 
     private void UpdateControlButtons()
     {

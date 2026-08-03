@@ -124,7 +124,7 @@ public static partial class ElementRenderer
         string bgN = Xml.Tx(tpl, "BackgroundTemplate");
         var bgT = bgN.Length > 0 && bgN != "none" ? s.Find(bgN) : null;
 
-        bool drewBg = bgT is not null && NineSlice.DrawArea(c, s.Tex, bgT, s.W, s.H);
+        bool drewBg = bgT is not null && NineSlice.DrawTemplate(c, s.Tex, bgT, s.W, s.H);
         if (!drewBg)
         {
             Placeholders.Fill(c, s.Box, Placeholders.PanelDark);
@@ -229,7 +229,7 @@ public static partial class ElementRenderer
         var taBg = bgN.Length > 0 && bgN != "none" ? s.Find(bgN) : null;
 
         bool drewBg = taBg is not null && s.W != 0 && s.H != 0
-            && NineSlice.DrawArea(c, s.Tex, taBg, s.W, s.H);
+            && NineSlice.DrawTemplate(c, s.Tex, taBg, s.W, s.H);
         if (!drewBg)
         {
             Placeholders.Fill(c, s.Box, new SKColor(8, 10, 14, 128));

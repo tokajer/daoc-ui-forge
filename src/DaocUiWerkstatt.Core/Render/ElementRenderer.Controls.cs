@@ -255,7 +255,7 @@ public static partial class ElementRenderer
         var tpl = s.Tpl("VerticalSliderTemplate");
         var bg = s.Find(Xml.Tx(tpl, "BackgroundVResizeTemplate"),
             "VerticalResizeImageTemplate");
-        bool drew = bg is not null && NineSlice.DrawArea(c, s.Tex, bg, s.W, s.H);
+        bool drew = bg is not null && NineSlice.DrawTemplate(c, s.Tex, bg, s.W, s.H);
         if (!drew)
         {
             Placeholders.Fill(c, s.Box, Placeholders.Brass(31));
