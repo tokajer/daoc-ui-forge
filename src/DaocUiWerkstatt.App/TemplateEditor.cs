@@ -42,6 +42,7 @@ public sealed class TemplateEditEventArgs : EventArgs
 /// </summary>
 public sealed class TemplateEditor : UserControl
 {
+    private RenderContext? _ctx;
     private Package? _pkg;
     private TemplateEntry? _entry;
 
@@ -59,15 +60,20 @@ public sealed class TemplateEditor : UserControl
         Show(null, null);
     }
 
-    /// <summary>Rebuild the whole panel for this template.</summary>
-    public void Show(Package? pkg, TemplateEntry? entry)
+    /// <summary>
+    /// Rebuild the whole panel for this template. The context rather than the
+    /// package, because the preview draws through its texture cache: a texture
+    /// already decoded for the window is not decoded a second time.
+    /// </summary>
+    public void Show(RenderContext? ctx, TemplateEntry? entry)
     {
-        _pkg = pkg;
+        _ctx = ctx;
+        _pkg = ctx?.Package;
         _entry = entry;
 
         var stack = new StackPanel { Spacing = 8 };
 
-        if (pkg is null || entry is null)
+        if (ctx is null || entry is null)
         {
             stack.Children.Add(new TextBlock
             {
@@ -80,7 +86,9 @@ public sealed class TemplateEditor : UserControl
         }
         else
         {
+            var pkg = ctx.Package;
             stack.Children.Add(TypeTag(entry));
+            stack.Children.Add(PreviewGroup(ctx, entry));
             stack.Children.Add(PropertiesGroup(entry));
             stack.Children.Add(XmlGroup(pkg, entry));
             stack.Children.Add(UsageGroup(pkg, entry));
@@ -128,6 +136,128 @@ public sealed class TemplateEditor : UserControl
             FontSize = 12,
         },
     };
+
+    /// <summary>
+    /// What the template looks like. The HTML original has nothing of the kind:
+    /// its template pane is fields and nothing else, so the only way to see what
+    /// a name means there is to find a window that uses it.
+    ///
+    /// <para>The picture is not rebuilt while a field is typed into, for the
+    /// same reason the fields are not (the focus would leave the box). It
+    /// refreshes when the panel does.</para>
+    /// </summary>
+    private static Control PreviewGroup(RenderContext ctx, TemplateEntry t)
+    {
+        var g = NewRows();
+
+        var plan = TemplatePreview.Plan(ctx.Package, t.Node);
+        using var bmp = TemplatePreview.Render(ctx.Textures, plan);
+
+        if (bmp is null)
+        {
+            Wide(g, new TextBlock
+            {
+                Text = plan.Shape == TemplateShape.None
+                    ? "This template carries no texture of its own, and nothing it names "
+                      + "draws one either. There is nothing to show."
+                    : "Nothing was drawn. The texture is missing from the package or cannot "
+                      + "be read; a path into the game folder (atlantis/…) is correct but "
+                      + "only readable with the game installed.",
+                Foreground = plan.Shape == TemplateShape.None ? Faint : Warn,
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            return Group("Preview", g);
+        }
+
+        // Most templates are small: a 16 px icon at its own size says nothing.
+        // Magnify while the picture still fits a 240 x 120 box, which is the
+        // shape of the pane rather than a square - a status bar is 100 x 3 and
+        // would never grow under one bound for both sides. Whole-number steps
+        // and nearest neighbour, so the enlargement adds no pixel the texture
+        // does not have.
+        int zoom = 1;
+        while (zoom < 4
+               && bmp.Width * (zoom + 1) <= 240
+               && bmp.Height * (zoom + 1) <= 120) zoom++;
+
+        Row(g, "Size", new TextBlock
+        {
+            Text = $"{bmp.Width} × {bmp.Height} pixels"
+                   + (zoom > 1 ? $", shown at {zoom}×" : ""),
+            Foreground = Dim,
+            FontSize = 11.5,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        Row(g, "Drawn as", new TextBlock
+        {
+            Text = ShapeName(plan.Shape),
+            Foreground = Dim,
+            FontSize = 11.5,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        // Said rather than hidden: a status bar shows its foreground bar here,
+        // and mistaking that for the template itself would be a trap.
+        if (plan.Through.Length > 0)
+            Row(g, "Through", new TextBlock
+            {
+                Text = $"<{plan.Through}> · {Xml.NameOf(plan.Node)}",
+                Foreground = Faint,
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+        Wide(g, ImageBox(bmp, zoom));
+        return Group("Preview", g);
+    }
+
+    private static string ShapeName(TemplateShape shape) => shape switch
+    {
+        TemplateShape.Area => "one slice of a texture",
+        TemplateShape.HResize => "left · repeat · right, stretchable across",
+        TemplateShape.VResize => "top · repeat · bottom, stretchable down",
+        TemplateShape.FullResize => "nine fields, corners fixed and the rest tiled",
+        TemplateShape.IconSheet => "a sprite sheet, at its full level",
+        _ => "nothing",
+    };
+
+    /// <summary>
+    /// The picture over a checkerboard, so a transparent sprite reads as
+    /// transparent. Scrollable, because a template may be 659 px wide
+    /// (<c>g_rp_chart</c> in the reference package) and scaling it to fit would
+    /// defeat the point of looking at it.
+    /// </summary>
+    private static Control ImageBox(SKBitmap bmp, int zoom)
+    {
+        var image = new Image
+        {
+            Source = SkiaImage.ToAvalonia(bmp),
+            Width = bmp.Width * zoom,
+            Height = bmp.Height * zoom,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        Avalonia.Media.RenderOptions.SetBitmapInterpolationMode(
+            image, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
+
+        return new Border
+        {
+            BorderBrush = Brush.Parse("#3a332a"),
+            BorderThickness = new Thickness(1),
+            Background = Checkerboard,
+            MaxHeight = 260,
+            Margin = new Thickness(0, 4, 0, 0),
+            Child = new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                Content = image,
+            },
+        };
+    }
 
     /// <summary>
     /// Every direct field of the template, in the shape that suits it: a value,
@@ -382,7 +512,7 @@ public sealed class TemplateEditor : UserControl
             TemplateCatalog.Delete(pkg, t);
 
             _entry = null;
-            Show(pkg, null);
+            Show(_ctx, null);
             Changed?.Invoke(this, new TemplateEditEventArgs { Entry = null, ListChanged = true });
         });
         delete.Foreground = DangerBrush;

@@ -79,6 +79,18 @@ public sealed class AppSettings
 
     public bool ShowZones { get; set; }
 
+    // --- The panes, as they were left ---------------------------------
+
+    /// <summary>
+    /// Width of the list on the left. Both panes are draggable, and a width
+    /// that resets on every start is a width nobody drags twice. Not in the
+    /// settings dialog: it is set by dragging, not by typing.
+    /// </summary>
+    public int ListPaneWidth { get; set; } = 270;
+
+    /// <summary>Width of the properties pane on the right.</summary>
+    public int InspectorPaneWidth { get; set; } = 280;
+
     // --- Saving and editing -------------------------------------------
 
     /// <summary>

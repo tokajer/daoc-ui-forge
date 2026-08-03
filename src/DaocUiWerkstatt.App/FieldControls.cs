@@ -30,6 +30,34 @@ public static class FieldControls
     public static readonly IBrush GroupBrush = Brush.Parse("#221e19");
     public static readonly IBrush DangerBrush = Brush.Parse("#e08a6a");
 
+    /// <summary>
+    /// Squares behind an image, so a transparent sprite reads as transparent
+    /// rather than as black on black. The original's
+    /// <c>repeating-conic-gradient</c>, done with what Avalonia has.
+    /// </summary>
+    public static readonly IBrush Checkerboard = MakeCheckerboard();
+
+    private static IBrush MakeCheckerboard()
+    {
+        // Drawn with Skia rather than by poking at the pixels: the App is
+        // compiled without /unsafe, and SkiaImage already knows the way over.
+        using var tile = new SKBitmap(16, 16);
+        using (var c = new SKCanvas(tile))
+        {
+            c.Clear(new SKColor(0x1a, 0x17, 0x12));
+            using var light = new SKPaint { Color = new SKColor(0x22, 0x1e, 0x18) };
+            c.DrawRect(8, 0, 8, 8, light);
+            c.DrawRect(0, 8, 8, 8, light);
+        }
+
+        return new ImageBrush(SkiaImage.ToAvalonia(tile))
+        {
+            TileMode = TileMode.Tile,
+            Stretch = Stretch.None,
+            DestinationRect = new RelativeRect(0, 0, 16, 16, RelativeUnit.Absolute),
+        };
+    }
+
     // -----------------------------------------------------------------
     // Layout
     // -----------------------------------------------------------------

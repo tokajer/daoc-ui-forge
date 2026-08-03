@@ -30,12 +30,6 @@ public sealed class TextureView : UserControl
     private static readonly IBrush MarkFill = new SolidColorBrush(Color.FromArgb(26, 200, 160, 74));
     private static readonly IBrush MarkStroke = new SolidColorBrush(Color.FromArgb(191, 200, 160, 74));
 
-    /// <summary>
-    /// Squares behind the image, so a transparent sprite is visible as
-    /// transparent rather than as black on black.
-    /// </summary>
-    private static readonly IBrush Checkerboard = MakeCheckerboard();
-
     private RenderContext? _ctx;
 
     /// <summary>A frame was clicked — the host switches to that template.</summary>
@@ -227,31 +221,6 @@ public sealed class TextureView : UserControl
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Content = canvas,
             },
-        };
-    }
-
-    /// <summary>
-    /// A 16 × 16 tile of two dark squares, tiled behind the image. The
-    /// original's <c>repeating-conic-gradient</c>, done with what Avalonia has.
-    /// </summary>
-    private static IBrush MakeCheckerboard()
-    {
-        // Drawn with Skia rather than by poking at the pixels: the App is
-        // compiled without /unsafe, and SkiaImage already knows the way over.
-        using var tile = new SkiaSharp.SKBitmap(16, 16);
-        using (var c = new SkiaSharp.SKCanvas(tile))
-        {
-            c.Clear(new SkiaSharp.SKColor(0x1a, 0x17, 0x12));
-            using var light = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(0x22, 0x1e, 0x18) };
-            c.DrawRect(8, 0, 8, 8, light);
-            c.DrawRect(0, 8, 8, 8, light);
-        }
-
-        return new ImageBrush(SkiaImage.ToAvalonia(tile))
-        {
-            TileMode = TileMode.Tile,
-            Stretch = Stretch.None,
-            DestinationRect = new RelativeRect(0, 0, 16, 16, RelativeUnit.Absolute),
         };
     }
 }

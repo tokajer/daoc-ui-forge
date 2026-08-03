@@ -80,6 +80,7 @@ The ported counterparts in the current repository:
 | `AddWindowWizard` (DAoCEd)          | `Core/Editing/PackageEditor.CreateWindow`, `App/NewWindowDialog.cs` | done, tested |
 | `StaticFileImageDef` (no branch in the HTML) | `ElementRenderer.StaticFileImage`      | done, tested |
 | `SettingsDialog` (DAoCEd)           | `Core/Settings/AppSettings.cs`, `App/SettingsDialog.cs` | done, tested |
+| template preview (neither has one)  | `Core/Render/TemplatePreview.cs`, `App/TemplateEditor.cs` | done, tested |
 | `ClientLoadAction` (game folder)    | newly possible on the desktop                   | **open** |
 | `CreateFontAction` (create a TTF)   | newly possible on the desktop                   | **open** |
 

@@ -220,7 +220,15 @@ public partial class MainWindow : Window
             _settings.MarkMissing = MissingCheck.IsChecked == true;
         ZonesCheck.IsCheckedChanged += (_, _) => _settings.ShowZones = ZonesCheck.IsChecked == true;
 
-        Closed += (_, _) => _settings.Save();
+        // The pane widths are read back rather than watched: a GridSplitter
+        // writes straight into the column and raises nothing worth subscribing
+        // to, and only the width the window closes with is of interest.
+        Closed += (_, _) =>
+        {
+            _settings.ListPaneWidth = (int)Panes.ColumnDefinitions[0].ActualWidth;
+            _settings.InspectorPaneWidth = (int)Panes.ColumnDefinitions[4].ActualWidth;
+            _settings.Save();
+        };
 
         // Opening from the constructor would be too early: setting
         // ListBox.SelectedIndex before the control is attached to the visual
@@ -253,6 +261,13 @@ public partial class MainWindow : Window
         SampleDataCheck.IsChecked = _settings.ShowSampleData;
         MissingCheck.IsChecked = _settings.MarkMissing;
         ZonesCheck.IsChecked = _settings.ShowZones;
+
+        // Clamped rather than trusted: the file can be edited by hand, and a
+        // pane wider than the window would leave no stage at all.
+        Panes.ColumnDefinitions[0].Width =
+            new GridLength(Math.Clamp(_settings.ListPaneWidth, 170, 600));
+        Panes.ColumnDefinitions[4].Width =
+            new GridLength(Math.Clamp(_settings.InspectorPaneWidth, 200, 700));
 
         ApplyLook();
     }
@@ -1006,7 +1021,7 @@ public partial class MainWindow : Window
 
         _currentTemplate = t;
         _inspector = Inspector.Template;
-        TemplateInspector.Show(_package, t);
+        TemplateInspector.Show(_context, t);
         ShowPane(properties: true);
     }
 

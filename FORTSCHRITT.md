@@ -10,27 +10,27 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-01
+**Last updated:** 2026-08-03
 **Current phase:** **The HTML port is complete; the measure is DAoCEd now.** A
 package can be loaded, drawn, edited, inspected and written back out; templates
 and textures can be created; a **control can be added, edited with the
 properties its type actually has, commented and deleted**; the **tabs of a
-window are editable**; and since session (7) **a window can be created in a file
-of its own and announced in the include list**, the **drawing layer knows every
-control type there is**, and the editor **remembers its settings between runs**.
-What remains open is what DAoCEd does and this does not — the list under "Open"
-says which, in order.
+window are editable**; a **window can be created in a file of its own and
+announced in the include list**, the **drawing layer knows every control type
+there is**, and the editor **remembers its settings between runs**; and since
+session (8) the **two side panes are draggable** and a **template shows what it
+looks like**. What remains open is what DAoCEd does and this does not — the list
+under "Open" says which, in order.
 **Language:** the project switched to **English** on 2026-07-30 — code, comments,
 documentation and the interface. German is planned as a selectable second language.
 **Style:** `CLAUDE.MD` in the repository root sets the house rules (code first,
 comments only where the logic is not obvious, no em dashes or decorative
 characters in new code). It arrived on 2026-08-01 and applies to what is written
 from then on; the files before it were not reformatted.
-**Branch:** main. The last commit is `a73e75b fix ci`. **Not committed:** the
-control editing of session (5), the tabs of session (6) and the three features
-of session (7); the user commits themselves.
+**Branch:** main. The last commit is `fab2d86 Update FORTSCHRITT.md`. **Not
+committed:** the two features of session (8); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 306/306, .NET 10 on Linux. That includes six integration tests
+`dotnet test` 319/319, .NET 10 on Linux. That includes seven integration tests
 against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
 
@@ -355,6 +355,40 @@ do it at all — a browser has no file to create.
       this port writes a file from scratch
 - [x] Tests: `AppSettingsTests` (8), `PackageEditorTests` +3 for the tag line
 
+## The panes are draggable and a template has a picture (2026-08-03)
+
+- [x] **The two side panes are draggable.** `MainWindow.axaml` had
+      `ColumnDefinitions="270,*,280"`, and 280 px is not a width that suits
+      every package: a `StatusBarTemplate` puts "ForegroundHResizeTemplate" in
+      the label column and leaves the box a strip. Two `GridSplitter`s and a
+      `MinWidth` per pane
+- [x] The widths are **remembered** (`AppSettings.ListPaneWidth` /
+      `InspectorPaneWidth`). Not in the settings dialog: they are set by
+      dragging, not by typing. Read back in `Closed` and clamped on the way in,
+      because the file can be edited by hand
+- [x] **`Core/Render/TemplatePreview.cs`** — what a template looks like, outside
+      any window. The HTML original has nothing of the kind: its template pane
+      is fields and nothing else, so the only way to see what a name means there
+      is to find a window that uses it
+- [x] **The shape is read off the XML, not off the type name** (see
+      "decisions"): which point names the `<Texture>` block carries decides
+      between `DrawArea`, `DrawHResize`, `DrawVResize`, `DrawFullResize` and the
+      sprite sheet of a `StatusIconTemplate`
+- [x] **One level of indirection.** 261 of the reference package's 1089 rows
+      carry no texture at all and only name other templates — 146 of them status
+      bars. Following the first named template that draws leaves 40 without a
+      picture, and the row says which tag it came through
+- [x] `App/TemplateEditor.cs` — a "Preview" group with the picture over the
+      shared checkerboard, the natural size, how it is drawn, and the whole-number
+      zoom for the small ones. `Show` takes the `RenderContext` now, so the
+      preview goes through the texture cache the window already filled
+- [x] `FieldControls.Checkerboard` — moved out of `TextureView`, which is where
+      it was; both panels draw a sprite over it now
+- [x] Tests: `TemplatePreviewTests.cs` (12), `RealPackageTests` +1 (every
+      template of the real package planned and drawn: 947 of 1089 come out with
+      a picture), `AppSettingsTests` extended. Counter-checked by breaking four
+      rules on purpose — each fired
+
 ## Fixed along the way
 
 - [x] **`PackageWriter` rewrote every line ending on Windows.** `XNode.ToString`
@@ -376,9 +410,13 @@ do it at all — a browser has no file to create.
 
 ## Open (in the recommended order)
 
-- [ ] Properties and element window should be scaleabl atm it has a fixes width.
-      Also the templates has no preview 
-- [ ] Choose a template has no Preview.
+- [x] ~~Properties and element window should be scaleabl atm it has a fixes width.
+      Also the templates has no preview~~ — **done 2026-08-03**, see the section
+      above.
+- [ ] Choose a template has no Preview. (`App/PickerDialog.cs`. The picture
+      itself is there now: `TemplatePreview.Plan`/`Render` in Core is what the
+      template pane draws through, and the picker only has to call it for the
+      row under the cursor.)
 - [ ] Richtklick for Settings or add controls would be good.
 - [ ] Test Value Editor that values can be change to have diffrent values for testing 
       health and other bars see /references-daoced/Teast_Value_Editor.png
@@ -387,6 +425,8 @@ do it at all — a browser has no file to create.
 - [ ] Community Window looks not the same as in daoced /references-daoced/community_Windows_left_daoced_right_ui-forge.png and /references-daoced/community_windows_ingame.png for the ingame reference
 - [ ] Base.xml  is not in daoced but in our tool  doe we need it?
 - [ ] Train.xml is not in daoced but in our tool  doe we need it ?
+
+
 Everything below is DAoCEd, not the HTML original — the HTML port is complete.
 
 - [ ] Localisation: English primary, German as a selectable second language.
@@ -936,10 +976,99 @@ Everything below is DAoCEd, not the HTML original — the HTML port is complete.
   else to put a long text. Having to open a download to learn what is wrong with
   the package in front of you is a detour; the text is on screen, selectable, and
   can still be saved.
+- **A template preview reads its shape off the XML, not off the type name.**
+  There are around forty template types and no list of them anywhere (SKILL §4),
+  which is why the loader collects them generically in the first place — a table
+  keyed by type would be right for this package and wrong for the next. Which
+  point names the `<Texture>` block carries says the same thing and says it for
+  types nobody has seen yet: `MiddleMiddle` means nine fields, `Left`+`Right`
+  means the horizontal three, `Top`+`Bottom` the vertical three, a bare
+  `TextureStart` with `MaxLevels` a sprite sheet, anything else one slice. Those
+  are exactly the tags `NineSlice` reads, so the preview and the window cannot
+  come apart. Measured against the reference package the split is clean: no type
+  lands in two shapes.
+- **The preview follows one level of indirection and says so.** 261 of the
+  1089 rows carry no texture at all and only name other templates — 146 of them
+  `StatusBarTemplate`s naming a pair of horizontal bars, the rest list boxes,
+  tabs, combo boxes and scrollbars naming a background or a button. Drawing the
+  first named template that does draw leaves 40 rows without a picture instead
+  of 261. It stops at one level on purpose: a chain would need the composition
+  rules of the drawing layer, and those belong to the element that assembles the
+  parts, not to a thumbnail. The row names the tag it came through, because a
+  status bar showing its foreground bar would otherwise be mistaken for the
+  template itself.
+- **A sprite sheet previews its full level, not level 0.** Level 0 is the empty
+  one on most of these, and `ChooseLevel` shows the full one without sample data
+  — so this is what the window shows too.
+- **The preview magnifies in whole-number steps, inside a 240 x 120 box.** Most
+  templates are small (a status bar is 100 x 3), and a picture at its own size
+  says nothing. The bound is the shape of the pane rather than a square, or a
+  bar three pixels high would never grow. Nearest neighbour, so the enlargement
+  adds no pixel the texture does not have, and the row says the natural size and
+  the factor.
+- **The pane widths are remembered but are not in the settings dialog.** They
+  are set by dragging, which is where they belong; a number field for them would
+  be a second way to do the same thing. They are read back when the window
+  closes rather than watched — a `GridSplitter` writes straight into the column
+  and only the width it is left at matters — and clamped on the way in, because
+  the file can be edited by hand.
 
 ---
 
 ## Session log (newest first)
+
+### 2026-08-03 (8) — draggable panes and a picture of a template
+
+**What was asked.** Do one item from the list under "Open" — the first, in the
+order this file recommends.
+
+**What was built.** The first item, both halves of it.
+
+**1. The two side panes are draggable and remember their width.** The layout
+was `ColumnDefinitions="270,*,280"`, and 280 px is not a width that suits every
+package: a `StatusBarTemplate` puts "ForegroundHResizeTemplate" in the label
+column and leaves the value box a strip. Two `GridSplitter`s, a `MinWidth` per
+pane, and two numbers in `AppSettings`. They are read back when the window
+closes rather than watched, and clamped on the way in.
+
+**2. A template shows what it looks like** (`Core/Render/TemplatePreview.cs`
+plus a "Preview" group in `App/TemplateEditor.cs`). The HTML original has
+nothing of the kind, and DAoCEd's template pane is fields too — so this is the
+first place a template can be judged without finding a window that uses it.
+
+The shape is **read off the XML rather than off the type name**: there are
+around forty types and no list of them anywhere (SKILL §4), so a table keyed by
+type would be right for this package and wrong for the next. Which point names
+the `<Texture>` block carries decides, and those are exactly the tags
+`NineSlice` reads. Measured against the reference package the split is clean:
+no type lands in two shapes.
+
+**One level of indirection**, because 261 of the 1089 rows carry no texture at
+all and only name other templates — 146 of them status bars. Following the
+first named template that draws leaves 40 rows without a picture, and the panel
+names the tag it came through, so a status bar showing its foreground bar
+cannot be mistaken for the template itself.
+
+**Verified.** 319/319 tests (13 new), build clean (0 warnings), smoke test
+unchanged at 107 windows / 3114 elements / 0 exceptions / 0 unknown types.
+Counter-checked by breaking four rules on purpose — the repeat tile in the
+natural width, the sprite level, the `none` texture name and the indirection —
+each fired. **Driven by hand** against `ui-files/custom` and looked at
+(`--template=` is the way in, there is still no way to click on this machine):
+a status bar at 100 × 3 shown at 2× with its `<ForegroundHResizeTemplate>` row,
+a nine-field background at 60 × 60 shown at 2×, and an `IconTemplate` correctly
+saying there is nothing to show. The remembered widths were proved by writing
+them into the settings file by hand and starting the app: 400 and 430 arrived,
+and the whole panel reflowed with them.
+
+**What is not proven:** the drag itself. XTEST is ignored on this machine, so
+the splitter cannot be pulled — what was checked is that the splitters are
+there, that the columns keep their `MinWidth`, and that a width put into the
+settings file arrives on screen.
+
+**What comes next.** "Choose a template has no Preview" is the next line of the
+list and is now mostly done: `TemplatePreview.Plan`/`Render` is in Core, and
+`App/PickerDialog.cs` has to call it for the row under the cursor.
 
 ### 2026-08-01 (7) — adding a window, the last control type, and settings
 

@@ -332,6 +332,48 @@ public class RealPackageTests
                 string.Equals(w.Id, name, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// Every template of a real package gets planned and drawn. Synthetic XML
+    /// cannot tell whether the shape is read off the right tags: it is written
+    /// from the same understanding the code is.
+    ///
+    /// <para>Package-independent, so no counts: nothing may throw, a plan must
+    /// never ask for a surface past the bound, and most templates must come out
+    /// with a picture. The reference package draws 947 of its 1089 rows; of the
+    /// rest, 40 name nothing that draws and the others point at a texture that
+    /// is not in the package (the Atlantis folder, SKILL §4).</para>
+    /// </summary>
+    [Fact]
+    public void Most_templates_of_the_real_package_draw_a_preview()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        using var ctx = new RenderContext(pkg);
+
+        var all = TemplateCatalog.All(pkg);
+        Assert.NotEmpty(all);
+
+        int drawn = 0;
+        foreach (var t in all)
+        {
+            var plan = TemplatePreview.Plan(pkg, t.Node);
+            Assert.InRange(plan.Width, 0, TemplatePreview.MaxSide);
+            Assert.InRange(plan.Height, 0, TemplatePreview.MaxSide);
+
+            using var bmp = TemplatePreview.Render(ctx.Textures, plan);
+            if (bmp is null) continue;
+
+            Assert.Equal((int)Math.Ceiling(plan.Width), bmp.Width);
+            Assert.Equal((int)Math.Ceiling(plan.Height), bmp.Height);
+            drawn++;
+        }
+
+        Assert.True(drawn > all.Count * 8 / 10,
+            $"only {drawn} of {all.Count} templates drew anything");
+    }
+
     private static string[] Lines(byte[] bytes) =>
         PackageLoader.XmlEncodingOf(bytes).GetString(bytes).Split('\n');
 

@@ -34,6 +34,8 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(100, s.Zoom);
         Assert.True(s.WarnBeforeDeleting);
         Assert.Null(s.StageColor);       // null keeps the gradient of the original
+        Assert.Equal(270, s.ListPaneWidth);
+        Assert.Equal(280, s.InspectorPaneWidth);
     }
 
     [Fact]
@@ -53,6 +55,8 @@ public class AppSettingsTests : IDisposable
             ShowSampleData = false,
             MarkMissing = false,
             ShowZones = true,
+            ListPaneWidth = 340,
+            InspectorPaneWidth = 420,
             TagLine = "Edited with DAoC UI Forge",
             WarnBeforeDeleting = false,
         };
@@ -72,6 +76,8 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(s.ShowSampleData, back.ShowSampleData);
         Assert.Equal(s.MarkMissing, back.MarkMissing);
         Assert.Equal(s.ShowZones, back.ShowZones);
+        Assert.Equal(s.ListPaneWidth, back.ListPaneWidth);
+        Assert.Equal(s.InspectorPaneWidth, back.InspectorPaneWidth);
         Assert.Equal(s.TagLine, back.TagLine);
         Assert.Equal(s.WarnBeforeDeleting, back.WarnBeforeDeleting);
     }

@@ -76,7 +76,20 @@
       </StackPanel>
     </Border>
 
-    <Grid ColumnDefinitions="270,*,280">
+    <!-- The two side panes are draggable. A property row is a label and a box,
+         and neither fits a fixed 280 px for every template in every package;
+         the widths are remembered between runs. -->
+    <Grid Name="Panes">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="270" MinWidth="170" />
+        <ColumnDefinition Width="5" />
+        <ColumnDefinition Width="*" MinWidth="260" />
+        <ColumnDefinition Width="5" />
+        <ColumnDefinition Width="280" MinWidth="200" />
+      </Grid.ColumnDefinitions>
+
+      <GridSplitter Grid.Column="1" Background="#2b2620" ResizeDirection="Columns" />
+      <GridSplitter Grid.Column="3" Background="#2b2620" ResizeDirection="Columns" />
 
       <!-- Left: the three lists of the original (#ptWin / #ptTpl / #ptTex).
            One filter box serves all three, as it does there. -->
@@ -100,7 +113,7 @@
       </DockPanel>
 
       <!-- Middle: stage bar, tab row, preview -->
-      <DockPanel Grid.Column="1" ClipToBounds="True">
+      <DockPanel Grid.Column="2" ClipToBounds="True">
 
         <!-- A WrapPanel, because the options do not fit on one line in a
              narrow window and must not spill into the next column. -->
@@ -153,7 +166,7 @@
 
       <!-- Right: the property editor, or the window's elements as a list.
            Same switch as in the original (#piProp / #piTree). -->
-      <DockPanel Grid.Column="2" Margin="4">
+      <DockPanel Grid.Column="4" Margin="4">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2"
                     Margin="0,0,0,6">
           <ToggleButton Name="PropertiesTab" Classes="tab" Content="Properties"
