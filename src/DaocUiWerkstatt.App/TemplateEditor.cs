@@ -10,6 +10,7 @@ using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
 using SkiaSharp;
 using static DaocUiWerkstatt.App.FieldControls;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -77,7 +78,7 @@ public sealed class TemplateEditor : UserControl
         {
             stack.Children.Add(new TextBlock
             {
-                Text = "Pick a template on the left.",
+                Text = T("Pick a template on the left."),
                 Foreground = Dim,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
@@ -131,7 +132,7 @@ public sealed class TemplateEditor : UserControl
         HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock
         {
-            Text = $"{t.ShortType} · template",
+            Text = T("{0} · template", t.ShortType),
             Foreground = Brush.Parse("#d8c9a4"),
             FontSize = 12,
         },
@@ -158,17 +159,14 @@ public sealed class TemplateEditor : UserControl
             Wide(g, new TextBlock
             {
                 Text = plan.Shape == TemplateShape.None
-                    ? "This template carries no texture of its own, and nothing it names "
-                      + "draws one either. There is nothing to show."
-                    : "Nothing was drawn. The texture is missing from the package or cannot "
-                      + "be read; a path into the game folder (atlantis/…) is correct but "
-                      + "only readable with the game installed.",
+                    ? T("This template carries no texture of its own, and nothing it names draws one either. There is nothing to show.")
+                    : T("Nothing was drawn. The texture is missing from the package or cannot be read; a path into the game folder (atlantis/…) is correct but only readable with the game installed."),
                 Foreground = plan.Shape == TemplateShape.None ? Faint : Warn,
                 FontSize = 11.5,
                 TextWrapping = TextWrapping.Wrap,
             });
             Wide(g, TextureButton());
-            return Group("Preview", g);
+            return Group(T("Preview"), g);
         }
 
         // Most templates are small: a 16 px icon at its own size says nothing.
@@ -182,16 +180,16 @@ public sealed class TemplateEditor : UserControl
                && bmp.Width * (zoom + 1) <= 240
                && bmp.Height * (zoom + 1) <= 120) zoom++;
 
-        Row(g, "Size", new TextBlock
+        Row(g, T("Size"), new TextBlock
         {
-            Text = $"{bmp.Width} × {bmp.Height} pixels"
-                   + (zoom > 1 ? $", shown at {zoom}×" : ""),
+            Text = T("{0} × {1} pixels", bmp.Width, bmp.Height)
+                   + (zoom > 1 ? T(", shown at {0}×", zoom) : ""),
             Foreground = Dim,
             FontSize = 11.5,
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        Row(g, "Drawn as", new TextBlock
+        Row(g, T("Drawn as"), new TextBlock
         {
             Text = ShapeName(plan.Shape),
             Foreground = Dim,
@@ -203,9 +201,9 @@ public sealed class TemplateEditor : UserControl
         // Said rather than hidden: a status bar shows its foreground bar here,
         // and mistaking that for the template itself would be a trap.
         if (plan.Through.Length > 0)
-            Row(g, "Through", new TextBlock
+            Row(g, T("Through"), new TextBlock
             {
-                Text = $"<{plan.Through}> · {Xml.NameOf(plan.Node)}",
+                Text = T("<{0}> · {1}", plan.Through, Xml.NameOf(plan.Node)),
                 Foreground = Faint,
                 FontSize = 11.5,
                 TextWrapping = TextWrapping.Wrap,
@@ -214,7 +212,7 @@ public sealed class TemplateEditor : UserControl
 
         Wide(g, ImageBox(bmp, zoom));
         Wide(g, TextureButton());
-        return Group("Preview", g);
+        return Group(T("Preview"), g);
     }
 
     /// <summary>
@@ -227,7 +225,7 @@ public sealed class TemplateEditor : UserControl
     {
         var button = new Button
         {
-            Content = "Texture editor…",
+            Content = T("Texture editor…"),
             FontSize = 11,
             Padding = new Thickness(8, 3),
             Margin = new Thickness(0, 6, 0, 0),
@@ -237,8 +235,8 @@ public sealed class TemplateEditor : UserControl
         bool has = _entry is not null && TextureCoordinates.Of(_entry.Node).Count > 0;
         button.IsEnabled = has;
         ToolTip.SetTip(button, has
-            ? "Drag the pieces this template takes out of its texture"
-            : "This template names no texture coordinates of its own.");
+            ? T("Drag the pieces this template takes out of its texture")
+            : T("This template names no texture coordinates of its own."));
 
         button.Click += async (_, _) =>
         {
@@ -256,11 +254,11 @@ public sealed class TemplateEditor : UserControl
 
     private static string ShapeName(TemplateShape shape) => shape switch
     {
-        TemplateShape.Area => "one slice of a texture",
-        TemplateShape.HResize => "left · repeat · right, stretchable across",
-        TemplateShape.VResize => "top · repeat · bottom, stretchable down",
-        TemplateShape.FullResize => "nine fields, corners fixed and the rest tiled",
-        TemplateShape.IconSheet => "a sprite sheet, at its full level",
+        TemplateShape.Area => T("one slice of a texture"),
+        TemplateShape.HResize => T("left · repeat · right, stretchable across"),
+        TemplateShape.VResize => T("top · repeat · bottom, stretchable down"),
+        TemplateShape.FullResize => T("nine fields, corners fixed and the rest tiled"),
+        TemplateShape.IconSheet => T("a sprite sheet, at its full level"),
         _ => "nothing",
     };
 
@@ -310,7 +308,7 @@ public sealed class TemplateEditor : UserControl
         // shown so the panel says which template this is, but renaming goes
         // through the XML box — every element referring to the old name would
         // have to be found and changed with it.
-        Row(g, "Name", new TextBlock
+        Row(g, T("Name"), new TextBlock
         {
             Text = t.Name,
             Foreground = Brush.Parse("#d8c9a4"),
@@ -321,7 +319,7 @@ public sealed class TemplateEditor : UserControl
         foreach (var field in TemplateCatalog.Fields(t.Node))
             AddField(g, field);
 
-        return Group("Properties", g);
+        return Group(T("Properties"), g);
     }
 
     private void AddField(Grid g, TemplateField field)
@@ -432,7 +430,7 @@ public sealed class TemplateEditor : UserControl
 
         var toggle = new Button
         {
-            Content = $"{rows.Count} field{(rows.Count == 1 ? "" : "s")} …",
+            Content = T("{0} field{1} …", rows.Count, (rows.Count == 1 ? "" : "s")),
             FontSize = 11.5,
             Padding = new Thickness(8, 3),
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -472,7 +470,7 @@ public sealed class TemplateEditor : UserControl
 
         var apply = new Button
         {
-            Content = "Apply XML",
+            Content = T("Apply XML"),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Margin = new Thickness(0, 4, 0, 0),
         };
@@ -492,7 +490,7 @@ public sealed class TemplateEditor : UserControl
             }
             catch (XmlException ex)
             {
-                status.Text = "The XML is broken: " + ex.Message;
+                status.Text = T("The XML is broken: ") + ex.Message;
                 status.IsVisible = true;
             }
         };
@@ -500,7 +498,7 @@ public sealed class TemplateEditor : UserControl
         Wide(g, apply);
         Wide(g, status);
 
-        return Group("XML of this template", g);
+        return Group(T("XML of this template"), g);
     }
 
     /// <summary>
@@ -516,35 +514,34 @@ public sealed class TemplateEditor : UserControl
         {
             Wide(g, new TextBlock
             {
-                Text = "No window uses this template.",
+                Text = T("No window uses this template."),
                 Foreground = Faint,
                 FontSize = 11.5,
                 TextWrapping = TextWrapping.Wrap,
             });
-            return Group("Used in no window", g);
+            return Group(T("Used in no window"), g);
         }
 
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var win in used)
         {
-            var b = Action(win.Id, "Show this window", () => WindowRequested?.Invoke(this, win));
+            var b = Action(win.Id, T("Show this window"), () => WindowRequested?.Invoke(this, win));
             b.Margin = new Thickness(0, 0, 4, 4);
             wrap.Children.Add(b);
         }
         Wide(g, wrap);
 
-        return Group($"Used in {used.Count} window{(used.Count == 1 ? "" : "s")}", g);
+        return Group(T("Used in {0} window{1}", used.Count, (used.Count == 1 ? "" : "s")), g);
     }
 
     private Control DeleteGroup(Package pkg, TemplateEntry t)
     {
         var g = NewRows();
 
-        var delete = Action("Delete template", "Remove the template from the package", async () =>
+        var delete = Action(T("Delete template"), T("Remove the template from the package"), async () =>
         {
             if (Confirm is not null && !await Confirm(
-                    $"Delete the template “{t.Name}”? " +
-                    "Every element using it then draws nothing.")) return;
+                    T("Delete the template “{0}”? Every element using it then draws nothing.", t.Name))) return;
 
             // Delete marks the file itself, before the node leaves the tree —
             // afterwards there is no way back to the file it came from.
@@ -558,6 +555,6 @@ public sealed class TemplateEditor : UserControl
         delete.HorizontalAlignment = HorizontalAlignment.Left;
         Row(g, "", delete);
 
-        return Group("Remove", g);
+        return Group(T("Remove"), g);
     }
 }

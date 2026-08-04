@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -144,7 +145,7 @@ public sealed class ElementTreeView : ListBox
         if (e.Tab.Length > 0) Tag(e.Tab, Faint);
         if (e.Hidden) Tag("off", Brush.Parse("#e08a6a"));
         // Not hidden and still not drawn: another tab, or nothing came out of it.
-        else if (!e.Drawn) Tag("not drawn", Faint);
+        else if (!e.Drawn) Tag(T("not drawn"), Faint);
 
         return panel;
     }

@@ -298,4 +298,75 @@ public class TabEditorTests
         var values = ChoiceList.Controls(window).Select(c => c.Value).ToList();
         Assert.Equal(new[] { "", "3", "20", "1002", "1100", "1101" }, values);
     }
+
+    // -----------------------------------------------------------------
+    // Moving an assignment to another tab
+    // -----------------------------------------------------------------
+
+    [Fact]
+    public void An_assignment_moves_to_another_tab_in_one_step()
+    {
+        /* DAoCEd has no such action: moving an element from one tab to another
+           there is a delete on one list and an add on the other, with the
+           control id typed a second time in between. And the first step on its
+           own leaves the element visible everywhere, so an interruption between
+           the two silently changes the window. */
+        var def = Tabs(Window());
+        var member = TabEditor.Members(def)[0];
+
+        Assert.True(TabEditor.MoveMember(member, "2"));
+
+        Assert.Equal("2", TabEditor.TabIdOf(member));
+        Assert.Equal("1100", TabEditor.ControlIdOf(member));
+        // One block still, not a delete plus an add.
+        Assert.Equal(2, TabEditor.Members(def).Count);
+    }
+
+    [Fact]
+    public void Moving_an_assignment_to_the_tab_it_is_on_changes_nothing()
+    {
+        var def = Tabs(Window());
+        var member = TabEditor.Members(def)[0];
+        string before = Flat(def);
+
+        Assert.False(TabEditor.MoveMember(member, "1"));
+        Assert.Equal(before, Flat(def));
+    }
+
+    [Fact]
+    public void The_moved_element_is_drawn_on_its_new_tab_and_not_on_the_old_one()
+    {
+        // The check that matters: the file says one thing and the drawing pass
+        // has to agree with it, since an assignment is only ever visible
+        // through what it hides.
+        var (pkg, win) = Loaded();
+        var def = win.Node.Element("TabsDef")!;
+
+        TabEditor.MoveMember(TabEditor.Members(def)[0], "2");
+
+        Assert.DoesNotContain("1100", Drawn(pkg, win));            // tab 1 is the active one
+        Assert.Contains("1100", DrawnOn(pkg, win, "2"));
+    }
+
+    [Fact]
+    public void AlreadyOn_finds_a_twin_before_one_is_made()
+    {
+        /* Moving an assignment onto a tab that already carries the same control
+           would leave two blocks saying one thing — noise in the file, and two
+           rows in the editor that cannot be told apart. */
+        var def = Tabs(Window());
+
+        Assert.False(TabEditor.AlreadyOn(def, "2", "1100"));
+
+        TabEditor.MoveMember(TabEditor.Members(def)[0], "2");
+        Assert.True(TabEditor.AlreadyOn(def, "2", "1100"));
+    }
+
+    /// <summary>The control ids drawn with a given tab active.</summary>
+    private static string[] DrawnOn(Package pkg, WindowDef win, string tab)
+    {
+        using var ctx = new RenderContext(pkg, new RenderOptions { ActiveTab = tab });
+        var rendered = WindowRenderer.Render(ctx, win);
+        return rendered.Elements.Select(e => Xml.Tx(e.Def, "ControlId")).ToArray();
+    }
 }

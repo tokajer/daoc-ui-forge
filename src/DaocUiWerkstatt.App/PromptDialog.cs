@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -41,8 +42,8 @@ public sealed class PromptDialog : Window
             IsVisible = false,
         };
 
-        var ok = new Button { Content = "OK", Margin = new Avalonia.Thickness(0, 0, 6, 0) };
-        var cancel = new Button { Content = "Cancel" };
+        var ok = new Button { Content = T("OK"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = T("Cancel") };
 
         void Judge()
         {

@@ -374,6 +374,98 @@ public class RealPackageTests
             $"only {drawn} of {all.Count} templates drew anything");
     }
 
+    /// <summary>The game installation beside the package, or null.</summary>
+    private static string? GamePath()
+    {
+        string? env = Environment.GetEnvironmentVariable("DAOC_GAME");
+        if (!string.IsNullOrWhiteSpace(env) && Directory.Exists(env)) return env;
+
+        if (PackagePath() is not string pkg) return null;
+        string sibling = Path.Combine(Path.GetDirectoryName(pkg)!, "atlantis");
+        return Directory.Exists(sibling) ? sibling : null;
+    }
+
+    [Fact]
+    public void TheGameFolderMakesTheAtlantisTexturesDraw()
+    {
+        /* The whole point of the setting. `atlantis/emoticons.tga` is a correct
+           reference to a file the game has and the package does not (SKILL §4),
+           and until the folder could be indexed those elements could only ever
+           be hatched. */
+        string? path = PackagePath();
+        string? game = GamePath();
+        if (path is null || game is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        int filesBefore = pkg.Files.Count;
+
+        using (var before = new RenderContext(pkg))
+        {
+            foreach (var win in pkg.Windows) WindowRenderer.Render(before, win).Dispose();
+        }
+
+        var unloadable = pkg.MissingTextures
+            .Where(t => pkg.Textures.ContainsKey(t))
+            .ToList();
+        Assert.NotEmpty(unloadable);          // the reference package has these
+
+        // Index the installation the same way the app does, and draw again.
+        Assert.True(GameFolder.Mount(pkg, game) > 0);
+        pkg.MissingTextures.Clear();
+
+        using (var after = new RenderContext(pkg))
+        {
+            foreach (var win in pkg.Windows) WindowRenderer.Render(after, win).Dispose();
+        }
+
+        var still = pkg.MissingTextures.Where(t => pkg.Textures.ContainsKey(t)).ToList();
+        Assert.True(still.Count < unloadable.Count,
+            $"the game folder resolved nothing: {unloadable.Count} before, {still.Count} after");
+        Assert.NotEmpty(pkg.GameFolderTextures);
+
+        /* And the condition the feature rests on: mounting added nothing to the
+           package, so an export still ships only the package's own files.
+           Checked as "the table did not grow" rather than "no game path is also
+           a package path" — the reference package really does carry its own
+           compass.bmp beside the game's, and that overriding is the point. */
+        Assert.Equal(filesBefore, pkg.Files.Count);
+    }
+
+    [Fact]
+    public void AnImportedFileSurvivesAZipRoundTrip()
+    {
+        /* The other half: a file copied into an open package has to reach the
+           disk. It has no document, so PackageWriter.ChangedFiles does not
+           know about it — Package.AddedFiles is what carries it. */
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+
+        string source = Path.Combine(Path.GetTempPath(), "daoc-import-" + Guid.NewGuid().ToString("N") + ".tga");
+        var tga = new byte[18 + 16 * 16 * 3];
+        tga[2] = 2; tga[12] = 16; tga[14] = 16; tga[16] = 24;
+        File.WriteAllBytes(source, tga);
+
+        try
+        {
+            var added = ResourceImport.Add(pkg, source, "custom/Assets/Textures/zzz_test.tga");
+            Assert.Contains(added.Key, PackageWriter.PendingFiles(pkg));
+
+            using var stream = new MemoryStream();
+            PackageWriter.WriteZip(pkg, stream);
+            stream.Position = 0;
+
+            var back = PackageLoader.LoadFromZip(stream);
+            Assert.True(back.Files.ContainsKey(added.Key));
+            Assert.Equal(tga.Length, back.Files[added.Key].Length);
+        }
+        finally
+        {
+            File.Delete(source);
+        }
+    }
+
     private static string[] Lines(byte[] bytes) =>
         PackageLoader.XmlEncodingOf(bytes).GetString(bytes).Split('\n');
 

@@ -1,3 +1,4 @@
+using DaocUiWerkstatt.Core.Diagnostics;
 using DaocUiWerkstatt.Core.Ingest;
 using DaocUiWerkstatt.Core.Model;
 using SkiaSharp;
@@ -90,18 +91,44 @@ public sealed class FontProvider : IDisposable
             SKFontStyleWidth.Normal, SKFontStyleSlant.Upright) ?? SKTypeface.Default;
     }
 
+    /// <summary>
+    /// The TTF from the package, or — when the package does not carry it — from
+    /// the game folder, whose <c>DAoC.ttf</c> and relatives every default window
+    /// names (<see cref="Ingest.GameFolder"/>). Without a game folder the second
+    /// half does nothing and a system font stands in, as it always did.
+    /// </summary>
     private SKTypeface? LoadTypeface(string file)
     {
         string? key = FileResolver.Find(_pkg.Files, file);
-        if (key is null) return null;
+        byte[]? bytes = key is not null ? _pkg.Files[key] : null;
+
+        if (bytes is null && Ingest.GameFolder.Find(_pkg, file) is string gameKey)
+        {
+            key = gameKey;
+            bytes = Ingest.GameFolder.Read(_pkg, gameKey);
+        }
+
+        if (bytes is null || key is null)
+        {
+            Log.Default.Warn("Font", $"{file} is not in the package; a system font stands in.");
+            return null;
+        }
+
         try
         {
-            using var data = SKData.CreateCopy(_pkg.Files[key]);
-            return SKTypeface.FromData(data);
+            using var data = SKData.CreateCopy(bytes);
+            var tf = SKTypeface.FromData(data);
+            if (tf is null)
+                Log.Default.Warn("Font", $"{key} is not a font Skia can read; a system font stands in.");
+            return tf;
         }
-        catch
+        catch (Exception ex)
         {
-            return null; // not loadable — the substitute font takes over
+            // Not loadable — the substitute font takes over. Said rather than
+            // swallowed: text drawn in the wrong face is the kind of difference
+            // that gets blamed on the renderer.
+            Log.Default.Warn("Font", $"{key} will not load: {ex.Message}");
+            return null;
         }
     }
 

@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
+using DaocUiWerkstatt.Core.Diagnostics;
 using DaocUiWerkstatt.Core.Formats;
 using DaocUiWerkstatt.Core.Model;
 
@@ -101,9 +102,14 @@ public static class PackageLoader
             {
                 doc = XDocument.Parse(text, LoadOptions.PreserveWhitespace);
             }
-            catch
+            catch (System.Xml.XmlException ex)
             {
-                continue; // parse error → skip the file (as the original does)
+                // The original skips the file without a word, which is how a
+                // package with one broken file comes up short by a window and
+                // nothing says why. Skipped it stays — one damaged file must not
+                // stop the other 104 — but it is said (Log, DAoCEd's ShowLogAction).
+                Log.Default.Error("Package", $"{key} will not parse and was skipped: {ex.Message}");
+                continue;
             }
             if (doc.Root == null) continue;
 
@@ -193,14 +199,28 @@ public static class PackageLoader
         }
     }
 
-    private static void ResolveFontMetrics(Package pkg)
+    /// <summary>
+    /// Read every declared font's line height out of its TTF (see
+    /// <see cref="TtfMetrics"/>).
+    ///
+    /// <para>Public and repeatable, because mounting a game folder can put a
+    /// font within reach that was not there at load time — and a font whose
+    /// metrics are unknown draws about a quarter too large (SKILL §4).</para>
+    /// </summary>
+    public static void ResolveFontMetrics(Package pkg)
     {
         foreach (var font in pkg.Fonts.Values)
         {
             if (string.IsNullOrEmpty(font.File)) continue;
-            string? key = FileResolver.Find(pkg.Files, font.File);
-            if (key == null) continue;
-            double lh = TtfMetrics.LineHeightEm(pkg.Files[key]);
+
+            byte[]? bytes = FileResolver.Find(pkg.Files, font.File) is string key
+                ? pkg.Files[key]
+                : GameFolder.Find(pkg, font.File) is string gameKey
+                    ? GameFolder.Read(pkg, gameKey)
+                    : null;
+
+            if (bytes is null) continue;
+            double lh = TtfMetrics.LineHeightEm(bytes);
             if (lh > 0) font.LineHeight = lh;
         }
     }

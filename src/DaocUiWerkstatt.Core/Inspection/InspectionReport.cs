@@ -4,6 +4,7 @@ using DaocUiWerkstatt.Core.Ingest;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Reference;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Inspection;
 
@@ -58,6 +59,14 @@ public sealed class InspectionReport
     /// </summary>
     public required IReadOnlyList<ExternalTexture> ExternalTextures { get; init; }
 
+    /// <summary>
+    /// Textures that were drawn out of the game folder rather than out of the
+    /// package (<see cref="Ingest.GameFolder"/>). Not a fault — the game has
+    /// those files — but the package does not carry them, so the same preview on
+    /// a machine without the installation shows the hatching instead.
+    /// </summary>
+    public required IReadOnlyList<ExternalTexture> GameFolderTextures { get; init; }
+
     /// <summary>Elements that threw. The original swallows these.</summary>
     public required IReadOnlyList<Failure> Failures { get; init; }
 
@@ -78,7 +87,11 @@ public sealed class InspectionReport
     /// <summary>A file the include chain does not reach, and what is in it.</summary>
     public readonly record struct UnreachableFile(string Path, IReadOnlyList<string> Windows);
 
-    /// <summary>Nothing to report.</summary>
+    /// <summary>
+    /// Nothing to report. <see cref="GameFolderTextures"/> is deliberately not
+    /// part of it: those drew correctly, and calling a package faulty for using
+    /// the game's own artwork would be wrong.
+    /// </summary>
     public bool IsClean =>
         MissingTemplates.Count == 0 && UndeclaredTextures.Count == 0
         && ExternalTextures.Count == 0 && Failures.Count == 0
@@ -88,16 +101,16 @@ public sealed class InspectionReport
     /// <summary>The one-line summary the original puts in its toast.</summary>
     public string Summary =>
         IsClean
-            ? "No faults found."
+            ? T("No faults found.")
             : string.Join(" · ", new[]
             {
-                MissingTemplates.Count > 0 ? $"{MissingTemplates.Count} missing templates" : null,
-                UndeclaredTextures.Count > 0 ? $"{UndeclaredTextures.Count} undeclared textures" : null,
-                ExternalTextures.Count > 0 ? $"{ExternalTextures.Count} from the game folder" : null,
-                Failures.Count > 0 ? $"{Failures.Count} failed elements" : null,
-                ClippedWindows.Count > 0 ? $"{ClippedWindows.Count} clipped windows" : null,
-                EncodingMismatches.Count > 0 ? $"{EncodingMismatches.Count} encoding mismatches" : null,
-                UnreachableFiles.Count > 0 ? $"{UnreachableFiles.Count} files no include names" : null,
+                MissingTemplates.Count > 0 ? T("{0} missing templates", MissingTemplates.Count) : null,
+                UndeclaredTextures.Count > 0 ? T("{0} undeclared textures", UndeclaredTextures.Count) : null,
+                ExternalTextures.Count > 0 ? T("{0} from the game folder", ExternalTextures.Count) : null,
+                Failures.Count > 0 ? T("{0} failed elements", Failures.Count) : null,
+                ClippedWindows.Count > 0 ? T("{0} clipped windows", ClippedWindows.Count) : null,
+                EncodingMismatches.Count > 0 ? T("{0} encoding mismatches", EncodingMismatches.Count) : null,
+                UnreachableFiles.Count > 0 ? T("{0} files no include names", UnreachableFiles.Count) : null,
             }.Where(s => s is not null));
 
     // -----------------------------------------------------------------
@@ -152,6 +165,10 @@ public sealed class InspectionReport
                 .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
                 .Select(t => new ExternalTexture(t, pkg.Textures[t]))
                 .ToList(),
+            GameFolderTextures = pkg.GameFolderTextures
+                .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
+                .Select(t => new ExternalTexture(t, pkg.Textures.GetValueOrDefault(t, t)))
+                .ToList(),
             Failures = failures,
             ClippedWindows = clipped,
             EncodingMismatches = FindEncodingMismatches(pkg),
@@ -202,7 +219,7 @@ public sealed class InspectionReport
 
                 if (!users.TryGetValue(name, out var list))
                     users[name] = list = new SortedSet<string>(StringComparer.Ordinal);
-                list.Add($"{win.Id}  [{win.File}]");
+                list.Add(T("{0}  [{1}]", win.Id, win.File));
             }
         }
 
@@ -263,23 +280,23 @@ public sealed class InspectionReport
     public string ToText()
     {
         var sb = new StringBuilder();
-        sb.Append("Inspection report\n\n");
-        sb.Append($"{WindowCount} windows, {ElementCount} elements drawn.\n\n");
+        sb.Append(T("Inspection report\n\n"));
+        sb.Append(T("{0} windows, {1} elements drawn.\n\n", WindowCount, ElementCount));
 
         if (IsClean)
         {
-            sb.Append("No missing templates, no unloadable textures, nothing that failed.\n");
+            sb.Append(T("No missing templates, no unloadable textures, nothing that failed.\n"));
+            AppendGameFolder(sb);
             return sb.ToString();
         }
 
         if (MissingTemplates.Count > 0)
         {
-            Section(sb, "MISSING TEMPLATES",
-                "These elements point at templates the package does not define.",
-                "They stay invisible in the game too.");
+            Section(sb, T("MISSING TEMPLATES"),
+                T("These elements point at templates the package does not define. They stay invisible in the game too."));
             foreach (var t in MissingTemplates)
             {
-                sb.Append($"{t.Name}  ({t.Users.Count}x)\n");
+                sb.Append(T("{0}  ({1}x)\n", t.Name, t.Users.Count));
                 foreach (string u in t.Users) sb.Append("    ").Append(u).Append('\n');
                 sb.Append('\n');
             }
@@ -287,20 +304,16 @@ public sealed class InspectionReport
 
         if (UndeclaredTextures.Count > 0)
         {
-            Section(sb, "UNDECLARED TEXTURES",
-                "These texture names are used but nowhere declared with",
-                "<Texture><Name>. The elements stay empty in the game too.");
+            Section(sb, T("UNDECLARED TEXTURES"),
+                T("These texture names are used but nowhere declared with <Texture><Name>. The elements stay empty in the game too."));
             foreach (string t in UndeclaredTextures) sb.Append("    ").Append(t).Append('\n');
             sb.Append('\n');
         }
 
         if (ExternalTextures.Count > 0)
         {
-            Section(sb, "TEXTURES FROM THE GAME FOLDER",
-                "These textures are declared correctly, but the file is not in the",
-                "package — it is in the game folder (Atlantis). The game shows them",
-                "normally; only this preview cannot load them. The elements are",
-                "hatched with a \"?\" in the preview.");
+            Section(sb, T("TEXTURES FROM THE GAME FOLDER"),
+                T("These textures are declared correctly, but the file is not in the package — it is in the game folder (Atlantis). The game shows them normally; only this preview cannot load them. The elements are hatched with a \"?\" in the preview. Point the editor at the game installation under Settings and they will draw."));
             foreach (var t in ExternalTextures)
                 sb.Append("    ").Append(t.Name).Append("   ->  ").Append(t.Path).Append('\n');
             sb.Append('\n');
@@ -308,49 +321,37 @@ public sealed class InspectionReport
 
         if (Failures.Count > 0)
         {
-            Section(sb, "ELEMENTS THAT FAILED",
-                "These elements threw while being drawn. The window is still shown,",
-                "the element is not. This has no counterpart in the HTML original,",
-                "which discards the error.");
+            Section(sb, T("ELEMENTS THAT FAILED"),
+                T("These elements threw while being drawn. The window is still shown, the element is not. This has no counterpart in the HTML original, which discards the error."));
             foreach (var f in Failures)
             {
-                string what = f.Name.Length > 0 ? $"{f.Tag} \"{f.Name}\"" : f.Tag;
-                sb.Append($"    {f.Window} / {what}: {f.Message}\n");
+                string what = f.Name.Length > 0 ? T("{0} \"{1}\"", f.Tag, f.Name) : f.Tag;
+                sb.Append(T("    {0} / {1}: {2}\n", f.Window, what, f.Message));
             }
             sb.Append('\n');
         }
 
         if (ClippedWindows.Count > 0)
         {
-            Section(sb, "CLIPPED WINDOWS",
-                "The image of these windows hit the upper size bound. Usually a",
-                "mistyped <Position> or <Width> — a five-digit value.");
+            Section(sb, T("CLIPPED WINDOWS"),
+                T("The image of these windows hit the upper size bound. Usually a mistyped <Position> or <Width> — a five-digit value."));
             foreach (string w in ClippedWindows) sb.Append("    ").Append(w).Append('\n');
             sb.Append('\n');
         }
 
         if (EncodingMismatches.Count > 0)
         {
-            Section(sb, "ENCODING DOES NOT MATCH THE DECLARATION",
-                "These files declare one encoding and are written in another, so",
-                "their umlauts arrive mangled in the game. It is what the HTML",
-                "editor leaves behind on every save. Saving here preserves the",
-                "bytes rather than repairing them, because a repair would rewrite",
-                "files you never opened — fix them deliberately, in one pass.");
+            Section(sb, T("ENCODING DOES NOT MATCH THE DECLARATION"),
+                T("These files declare one encoding and are written in another, so their umlauts arrive mangled in the game. It is what the HTML editor leaves behind on every save. Saving here preserves the bytes rather than repairing them, because a repair would rewrite files you never opened — fix them deliberately, in one pass."));
             foreach (var m in EncodingMismatches)
-                sb.Append($"    {m.File}   declares {m.Declared}, is {m.Actual}\n");
+                sb.Append(T("    {0}   declares {1}, is {2}\n", m.File, m.Declared, m.Actual));
             sb.Append('\n');
         }
 
         if (UnreachableFiles.Count > 0)
         {
-            Section(sb, "NO INCLUDE NAMES THESE FILES",
-                "The client starts at uimain.xml and follows the <Include> list.",
-                "These files are not in that chain, so the game never opens them,",
-                "however correct they are — and DAoCEd does not list them either,",
-                "because it builds its window list from the same chain. This editor",
-                "loads every root-level XML file on purpose (the chain hides 54 of",
-                "107 windows in a real package) and reports the difference instead.");
+            Section(sb, T("NO INCLUDE NAMES THESE FILES"),
+                T("The client starts at uimain.xml and follows the <Include> list. These files are not in that chain, so the game never opens them, however correct they are — and DAoCEd does not list them either, because it builds its window list from the same chain. This editor loads every root-level XML file on purpose (the chain hides 54 of 107 windows in a real package) and reports the difference instead."));
             foreach (var f in UnreachableFiles)
             {
                 sb.Append("    ").Append(f.Path);
@@ -361,13 +362,57 @@ public sealed class InspectionReport
             sb.Append('\n');
         }
 
+        AppendGameFolder(sb);
         return sb.ToString();
     }
 
-    private static void Section(StringBuilder sb, string title, params string[] lines)
+    /// <summary>
+    /// The textures that came out of the game folder. Its own method because it
+    /// belongs in the text whether or not there are faults — a clean package
+    /// that draws only because this machine has the game installed is exactly
+    /// the case worth knowing about.
+    /// </summary>
+    private void AppendGameFolder(StringBuilder sb)
+    {
+        if (GameFolderTextures.Count == 0) return;
+
+        sb.Append('\n');
+        Section(sb, T("DRAWN FROM THE GAME FOLDER"),
+                T("These drew out of the game installation, not out of the package. That is correct — every client has those files — but the package does not carry them, so the same window on a machine without the game shows the hatching instead. Import a copy if the package is meant to stand on its own."));
+        foreach (var t in GameFolderTextures)
+            sb.Append("    ").Append(t.Name).Append("   ->  ").Append(t.Path).Append('\n');
+        sb.Append('\n');
+    }
+
+    /// <summary>
+    /// A heading and the paragraph that says what the section means.
+    ///
+    /// <para>One string rather than a line per argument: the lines are one
+    /// sentence broken for the source's margin, and a translation has to be
+    /// free to break it somewhere else (<see cref="Localization.Strings"/>).
+    /// The wrapping happens here instead.</para>
+    /// </summary>
+    private static void Section(StringBuilder sb, string title, string what)
     {
         sb.Append(title).Append('\n');
-        foreach (string l in lines) sb.Append(l).Append('\n');
+        foreach (string line in Wrap(what)) sb.Append(line).Append('\n');
         sb.Append('\n');
+    }
+
+    /// <summary>Break a paragraph at the last space before the margin.</summary>
+    private static IEnumerable<string> Wrap(string text, int width = 72)
+    {
+        foreach (string paragraph in text.Split('\n'))
+        {
+            string rest = paragraph;
+            while (rest.Length > width)
+            {
+                int cut = rest.LastIndexOf(' ', width);
+                if (cut <= 0) cut = width;
+                yield return rest[..cut];
+                rest = rest[(cut + 1)..];
+            }
+            yield return rest;
+        }
     }
 }

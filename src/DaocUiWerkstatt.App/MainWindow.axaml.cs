@@ -13,6 +13,7 @@ using DaocUiWerkstatt.Core.Ingest;
 using DaocUiWerkstatt.Core.Inspection;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -28,14 +29,18 @@ namespace DaocUiWerkstatt.App;
 /// </summary>
 public partial class MainWindow : Window
 {
-    /// <summary>Simulated status effects, in the order of the drop-down.</summary>
-    private static readonly (string Label, int Value)[] States =
+    /// <summary>
+    /// Simulated status effects, in the order of the drop-down. Built rather
+    /// than stored in a field: a static one would freeze the labels in whatever
+    /// language was current when the class was first touched.
+    /// </summary>
+    private static (string Label, int Value)[] States() => new[]
     {
-        ("healthy", 0),
-        ("mesmerized (mez)", 1),
-        ("stunned (diz)", 2),
-        ("poisoned", 3),
-        ("nearsighted", 4),
+        (T("healthy"), 0),
+        (T("mesmerized (mez)"), 1),
+        (T("stunned (diz)"), 2),
+        (T("poisoned"), 3),
+        (T("nearsighted"), 4),
     };
 
     private Package? _package;
@@ -53,24 +58,28 @@ public partial class MainWindow : Window
     private WindowDef? _current;
     private RenderedWindow? _rendered;
 
-    /// <summary>Which of the three lists on the left is showing (<c>panelMode</c>).</summary>
+    /// <summary>Which of the lists on the left is showing (<c>panelMode</c>).</summary>
     private enum ListPane
     {
         Windows,
         Templates,
         Textures,
+        Fonts,
+        Files,
     }
 
     /// <summary>
-    /// Which panel takes the "Properties" side on the right. A template and a
-    /// texture are inspected in the same place an element is — the original
-    /// writes all three into <c>#insp</c>.
+    /// Which panel takes the "Properties" side on the right. A template, a
+    /// texture, a font and a file are inspected in the same place an element is
+    /// — the original writes all of them into <c>#insp</c>.
     /// </summary>
     private enum Inspector
     {
         Element,
         Template,
         Texture,
+        Font,
+        File,
     }
 
     private ListPane _listPane = ListPane.Windows;
@@ -79,6 +88,19 @@ public partial class MainWindow : Window
     /// <summary>The template the editor on the right is showing, if any.</summary>
     private TemplateEntry? _currentTemplate;
 
+    /// <summary>The font the panel on the right is showing, if any.</summary>
+    private FontEntry? _currentFont;
+
+    /// <summary>The package file the panel on the right is showing, if any.</summary>
+    private PackageFile? _currentFile;
+
+    /// <summary>
+    /// Which windows are open on the full-screen stage and where — DAoCEd's
+    /// <c>WindowStack</c>. Kept here rather than in the preview window, so
+    /// leaving it and coming back finds the same arrangement.
+    /// </summary>
+    private readonly WindowStack _stack = new();
+
     /// <summary>Which window to select once a package is loaded, if any.</summary>
     private string? _wantedWindow;
 
@@ -86,6 +108,10 @@ public partial class MainWindow : Window
     private string? _wantedTemplate;
 
     private string? _wantedTexture;
+
+    private string? _wantedFont;
+
+    private string? _wantedFile;
 
     /// <summary>The filter the list was last built with (see FillWindowList).</summary>
     private string? _lastFilter;
@@ -116,24 +142,36 @@ public partial class MainWindow : Window
     /// <paramref name="initialWindow"/>, one list further along.
     /// </param>
     /// <param name="initialTexture">Texture to show, on the texture pane.</param>
+    /// <param name="initialFont">Font to show, on the font pane.</param>
+    /// <param name="initialFile">File to show, on the file pane.</param>
     public MainWindow(string? initialPackage, string? initialWindow = null,
-        string? initialTemplate = null, string? initialTexture = null)
+        string? initialTemplate = null, string? initialTexture = null,
+        string? initialFont = null, string? initialFile = null)
     {
         _wantedWindow = initialWindow;
         _wantedTemplate = initialTemplate;
         _wantedTexture = initialTexture;
+        _wantedFont = initialFont;
+        _wantedFile = initialFile;
 
         InitializeComponent();
 
         _settings = Core.Settings.AppSettings.Load();
 
-        StateBox.ItemsSource = States.Select(s => s.Label).ToList();
+        // Before anything builds a label. Everything below this line asks the
+        // catalogue, and everything declared in the XAML is set by
+        // ApplyLanguage further down.
+        Core.Localization.Strings.Use(_settings.Language);
+
+        StateBox.ItemsSource = States().Select(s => s.Label).ToList();
 
         // The dirty mark of the original (.winitem.dirty .dot): a window with
         // unsaved changes is worth seeing without opening it.
         WindowList.ItemTemplate = new FuncDataTemplate<WindowDef>((w, _) => WindowRow(w), true);
         TemplateList.ItemTemplate = new FuncDataTemplate<TemplateEntry>((t, _) => TemplateRow(t), true);
         TextureList.ItemTemplate = new FuncDataTemplate<TextureEntry>((t, _) => TextureRow(t), true);
+        FontList.ItemTemplate = new FuncDataTemplate<FontEntry>((f, _) => FontRow(f), true);
+        FileList.ItemTemplate = new FuncDataTemplate<PackageFile>((f, _) => FileRow(f), true);
 
         OpenFolderButton.Click += OnOpenFolder;
         OpenZipButton.Click += OnOpenZip;
@@ -144,19 +182,27 @@ public partial class MainWindow : Window
         ReportButton.Click += OnReport;
         SettingsButton.Click += OnSettings;
         TestValueButton.Click += OnTestValues;
+        LogButton.Click += (_, _) => LogDialog.Open(this);
+        FullScreenButton.Click += async (_, _) => await OpenFullScreenAsync();
 
         NewWindowButton.Click += OnNewWindow;
         NewTemplateButton.Click += OnNewTemplate;
         NewTextureButton.Click += OnNewTexture;
+        NewFontButton.Click += OnNewFont;
+        ImportFileButton.Click += OnImportFile;
 
         FilterBox.TextChanged += (_, _) => FillCurrentList();
         WindowList.SelectionChanged += OnWindowSelected;
         TemplateList.SelectionChanged += OnTemplateSelected;
         TextureList.SelectionChanged += OnTextureSelected;
+        FontList.SelectionChanged += OnFontSelected;
+        FileList.SelectionChanged += OnFileSelected;
 
         WindowsTab.Click += (_, _) => ShowList(ListPane.Windows);
         TemplatesTab.Click += (_, _) => ShowList(ListPane.Templates);
         TexturesTab.Click += (_, _) => ShowList(ListPane.Textures);
+        FontsTab.Click += (_, _) => ShowList(ListPane.Fonts);
+        FilesTab.Click += (_, _) => ShowList(ListPane.Files);
 
         ZoomSlider.ValueChanged += (_, _) =>
         {
@@ -190,7 +236,7 @@ public partial class MainWindow : Window
         StateBox.SelectionChanged += (_, _) =>
         {
             int i = Math.Max(0, StateBox.SelectedIndex);
-            _options.SimulatedState = States[i].Value;
+            _options.SimulatedState = States()[i].Value;
             RenderCurrent(Preview.Selected?.Def);
         };
 
@@ -223,7 +269,24 @@ public partial class MainWindow : Window
         TextureInspector.EditRequested += async (_, t) => await EditTextureAsync(t);
         TextureInspector.DeleteRequested += async (_, t) => await DeleteTextureAsync(t);
 
+        FontInspector.EditRequested += async (_, f) => await EditFontAsync(f);
+        FontInspector.DeleteRequested += async (_, f) => await DeleteFontAsync(f);
+        FontInspector.SampleRequested += (_, name) => GoToFontUser(name);
+
+        FileInspector.ReplaceRequested += async (_, f) => await ReplaceFileAsync(f);
+        FileInspector.ExportRequested += async (_, f) => await ExportFileAsync(f);
+        FileInspector.TextureRequested += (_, name) => GoToTexture(name);
+
+        // F11 is what a full-screen preview is reached by everywhere else.
+        KeyDown += async (_, e) =>
+        {
+            if (e.Key != Avalonia.Input.Key.F11) return;
+            e.Handled = true;
+            await OpenFullScreenAsync();
+        };
+
         ApplySettings();
+        ApplyLanguage();
 
         // The stage bar is the settings, so it writes back to them. Attached
         // after ApplySettings, or setting the boxes would count as an edit.
@@ -289,6 +352,107 @@ public partial class MainWindow : Window
         ApplyLook();
     }
 
+    /// <summary>
+    /// Put the current language onto everything declared in the XAML.
+    ///
+    /// <para>The panels built in code ask the catalogue as they build, so they
+    /// follow by themselves on the next rebuild. These do not: a
+    /// <c>Content="Open folder…"</c> in the markup is set once. Rather than move
+    /// forty labels into code, they are named and written here — which also puts
+    /// the whole toolbar's wording in one readable place.</para>
+    /// </summary>
+    private void ApplyLanguage()
+    {
+        Title = T("DAoC UI Forge");
+
+        OpenFolderButton.Content = T("Open folder…");
+        OpenZipButton.Content = T("Open ZIP…");
+
+        SaveWindowButton.Content = T("Save window…");
+        ToolTip.SetTip(SaveWindowButton, T("Write the file this window lives in"));
+        SaveChangedButton.Content = T("Save changes…");
+        ToolTip.SetTip(SaveChangedButton, T("Write every changed file into a folder"));
+        ExportZipButton.Content = T("Export ZIP…");
+        ToolTip.SetTip(ExportZipButton, T("Write the complete package as a ZIP archive"));
+
+        NewWindowButton.Content = T("+ Window…");
+        NewTemplateButton.Content = T("+ Template");
+        ToolTip.SetTip(NewTemplateButton, T("Create a template in the current file"));
+        NewTextureButton.Content = T("+ Texture…");
+        ToolTip.SetTip(NewTextureButton, T("Declare a texture so the XML can refer to it by name"));
+        NewFontButton.Content = T("+ Font…");
+        ToolTip.SetTip(NewFontButton, T("Declare a TTF font so the XML can refer to it by name"));
+        ImportFileButton.Content = T("+ File…");
+        ToolTip.SetTip(ImportFileButton, T("Copy a texture or a font into the package"));
+
+        ReportButton.Content = T("Report…");
+        ToolTip.SetTip(ReportButton,
+            T("Look for missing templates, unloadable textures and faults"));
+        LogButton.Content = T("Log…");
+        ToolTip.SetTip(LogButton,
+            T("Loading warnings, unreadable files, everything the status line lost"));
+        FullScreenButton.Content = T("Preview");
+        ToolTip.SetTip(FullScreenButton,
+            T("Full-screen preview with several windows at once (F11)"));
+        TestValueButton.Content = T("Test values…");
+        ToolTip.SetTip(TestValueButton,
+            T("Set what an adapter reports, to try a bar out at any level"));
+        SettingsButton.Content = T("Settings…");
+        ToolTip.SetTip(SettingsButton,
+            T("Folders, the game installation, preview colours, the language"));
+
+        WindowsTab.Content = T("Windows");
+        TemplatesTab.Content = T("Templates");
+        TexturesTab.Content = T("Textures");
+        FontsTab.Content = T("Fonts");
+        FilesTab.Content = T("Files");
+
+        ZoomLabel.Text = T("Zoom");
+        GridCheck.Content = T("Grid");
+        BackgroundCheck.Content = T("Game backdrop");
+        SampleDataCheck.Content = T("Sample data");
+        MissingCheck.Content = T("Mark missing");
+        ZonesCheck.Content = T("Drag zone");
+        StateLabel.Text = T("State");
+
+        PropertiesTab.Content = T("Properties");
+        TreeTab.Content = T("Elements");
+
+        AddControlButton.Content = T("+ Control");
+        ToolTip.SetTip(AddControlButton, T("Add a control to this window"));
+        EditControlButton.Content = T("Edit");
+        ToolTip.SetTip(EditControlButton, T("Edit the selected entry"));
+        AddCommentButton.Content = T("Comment");
+        ToolTip.SetTip(AddCommentButton, T("Add a comment between the controls"));
+        DeleteControlButton.Content = T("Delete");
+        ToolTip.SetTip(DeleteControlButton, T("Remove the selected entry"));
+
+        // The watermark says which of the five lists is being filtered, and the
+        // "+ Window" tooltip depends on how many names are free.
+        ShowList(_listPane);
+        UpdateSaveButtons();
+
+        if (_package is null) StatusText.Text = T("No package loaded.");
+    }
+
+    /// <summary>
+    /// Build the panels on the right again. They ask the catalogue while they
+    /// build, so this is all a language change needs from them — and it is also
+    /// what keeps the selection, since every <c>Show</c> takes the node it was
+    /// showing.
+    /// </summary>
+    private void RebuildPanels()
+    {
+        Properties.Show(_context, _current, Preview.Selected?.Def);
+        TemplateInspector.Show(_context, _currentTemplate);
+        TextureInspector.Show(_context, TextureList.SelectedItem as TextureEntry);
+        FontInspector.Show(_context, _currentFont);
+        FileInspector.Show(_context, _currentFile);
+        ElementTree.Fill(_current, _rendered);
+        FillCurrentList();
+        if (_rendered is not null) DimsText.Text = Describe(_current!, _rendered);
+    }
+
     /// <summary>The colours and the backdrop picture — what the dialog changes.</summary>
     private void ApplyLook()
     {
@@ -317,22 +481,40 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
-            StatusText.Text = "Could not read the backdrop image: " + path;
+            StatusText.Text = T("Could not read the backdrop image: ") + path;
             return null;
         }
     }
 
     private async void OnSettings(object? sender, RoutedEventArgs e)
     {
+        string? gameWas = _settings.GameFolder;
+        string languageWas = Core.Localization.Strings.Current;
+
         if (await SettingsDialog.EditAsync(this, _settings) is not Core.Settings.AppSettings edited)
             return;
 
         _settings = edited;
         ApplyLook();
 
+        // The whole interface, not only the toolbar: the panels build their
+        // labels as they build, so they follow once they are rebuilt.
+        if (Core.Localization.Strings.Use(_settings.Language) != languageWas)
+        {
+            StateBox.ItemsSource = States().Select(s => s.Label).ToList();
+            ApplyLanguage();
+            RebuildPanels();
+        }
+
+        // Only when it really changed: re-indexing an installation walks tens of
+        // thousands of files, and throwing the texture cache away with it makes
+        // the next redraw decode everything again.
+        if (!string.Equals(gameWas, _settings.GameFolder, StringComparison.Ordinal))
+            RemountGameFolder();
+
         StatusText.Text = _settings.Save()
-            ? "Settings saved."
-            : $"Settings could not be written to {Core.Settings.AppSettings.DefaultPath}.";
+            ? T("Settings saved.")
+            : T("Settings could not be written to {0}.", Core.Settings.AppSettings.DefaultPath);
     }
 
     /// <summary>
@@ -358,8 +540,8 @@ public partial class MainWindow : Window
             });
 
         StatusText.Text = _testValues.IsEmpty
-            ? "No test values set — the preview is back on the reference data."
-            : $"{_testValues.Count} adapters carry a test value.";
+            ? T("No test values set — the preview is back on the reference data.")
+            : T("{0} adapters carry a test value.", _testValues.Count);
     }
 
     /// <summary>
@@ -378,7 +560,7 @@ public partial class MainWindow : Window
         else if (File.Exists(path))
             LoadPackage(() => PackageLoader.LoadFromZip(path), path);
         else
-            StatusText.Text = "Not found: " + path;
+            StatusText.Text = T("Not found: ") + path;
     }
 
     // -----------------------------------------------------------------
@@ -391,7 +573,7 @@ public partial class MainWindow : Window
 
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Choose a UI package folder",
+            Title = T("Choose a UI package folder"),
             AllowMultiple = false,
             SuggestedStartLocation = await StartFolderAsync(),
         });
@@ -406,12 +588,12 @@ public partial class MainWindow : Window
 
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Choose a UI package (ZIP)",
+            Title = T("Choose a UI package (ZIP)"),
             AllowMultiple = false,
             SuggestedStartLocation = await StartFolderAsync(),
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("ZIP archive") { Patterns = new[] { "*.zip" } },
+                new FilePickerFileType(T("ZIP archive")) { Patterns = new[] { "*.zip" } },
             },
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not string path) return;
@@ -443,21 +625,33 @@ public partial class MainWindow : Window
             _package = pkg;
             _reachable = IncludeChain.Reachable(pkg);
 
+            // Before the render context: the caches resolve through the
+            // package, and a texture asked for before the folder is indexed
+            // would be cached as missing.
+            MountGameFolder(pkg);
+
             // The test values belong to the session, not to the package: the
             // adapters are the game's and are the same in every package.
             _context = new RenderContext(pkg, _options,
                 _testValues.Apply(Core.Reference.ReferenceData.Default));
             _current = null;
             _currentTemplate = null;
+            _currentFont = null;
+            _currentFile = null;
+            _stack.Prune(pkg);
             _lastFilter = null;          // a new package always rebuilds the list
             WindowList.ItemsSource = null;
             TemplateList.ItemsSource = null;
             TextureList.ItemsSource = null;
+            FontList.ItemsSource = null;
+            FileList.ItemsSource = null;
             Preview.Show(null);
             ElementTree.Fill(null, null);
             Properties.Show(null, null, null);
             TemplateInspector.Show(null, null);
             TextureInspector.Show(null, null);
+            FontInspector.Show(null, null);
+            FileInspector.Show(null, null);
 
             _inspector = Inspector.Element;
             ShowList(ListPane.Windows);
@@ -472,22 +666,77 @@ public partial class MainWindow : Window
             // …unless the command line asked for one of the other two panes.
             if (_wantedTemplate is not null) GoToTemplate(_wantedTemplate);
             else if (_wantedTexture is not null) GoToTexture(_wantedTexture);
-            _wantedTemplate = _wantedTexture = null;
+            else if (_wantedFont is not null) GoToFont(_wantedFont);
+            else if (_wantedFile is not null) GoToFile(_wantedFile);
+            _wantedTemplate = _wantedTexture = _wantedFont = _wantedFile = null;
 
             StatusText.Text =
-                $"{pkg.Windows.Count} windows · {pkg.ByNameLc.Count} templates · " +
-                $"{pkg.Textures.Count} textures · {pkg.Fonts.Count} fonts — " +
-                $"{System.IO.Path.GetFileName(source.TrimEnd('/', '\\'))}";
+                T("{0} windows · {1} templates · {2} textures · {3} fonts — {4}", pkg.Windows.Count, pkg.ByNameLc.Count, pkg.Textures.Count, pkg.Fonts.Count, System.IO.Path.GetFileName(source.TrimEnd('/', '\\')));
+
+            Core.Diagnostics.Log.Default.Info("Package",
+                T("Loaded {0}: {1} windows, {2} XML files, {3} files.", source, pkg.Windows.Count, pkg.Docs.Count, pkg.Files.Count));
 
             // Only a package that really loaded is worth reopening next time.
             _settings.LastPackage = source;
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Could not load package: " + ex.Message;
+            StatusText.Text = T("Could not load package: ") + ex.Message;
+            Core.Diagnostics.Log.Default.Error("Package", T("{0} would not load: {1}", source, ex.Message));
         }
 
         UpdateSaveButtons();
+    }
+
+    // -----------------------------------------------------------------
+    // The game folder (DAoCEd's GameDir)
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Index the game installation, when one is set. That is what makes the
+    /// textures a package points at but does not contain — <c>atlantis/…</c>,
+    /// which are correct references (SKILL §4) — actually draw.
+    ///
+    /// <para>The folder is never part of the package: it is indexed, the bytes
+    /// are read on demand, and <see cref="PackageWriter"/> does not look at it.
+    /// That was the condition for having the setting at all.</para>
+    /// </summary>
+    private void MountGameFolder(Package pkg)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.GameFolder)) return;
+
+        if (!Directory.Exists(_settings.GameFolder))
+        {
+            StatusText.Text = T("The game folder in the settings is not there: ") + _settings.GameFolder;
+            return;
+        }
+
+        Core.Ingest.GameFolder.Mount(pkg, _settings.GameFolder);
+    }
+
+    /// <summary>
+    /// The game folder changed while a package was open. Re-indexing alone is
+    /// not enough: the texture cache remembers failures, so everything that was
+    /// unloadable a moment ago would stay unloadable.
+    /// </summary>
+    private void RemountGameFolder()
+    {
+        if (_package is null) return;
+
+        Core.Ingest.GameFolder.Unmount(_package);
+        MountGameFolder(_package);
+
+        // The whole cache rather than single entries: which paths failed
+        // because of the folder is not something the cache is asked.
+        _package.MissingTextures.Clear();
+        _context?.Dispose();
+        _context = new RenderContext(_package, _options,
+            _testValues.Apply(Core.Reference.ReferenceData.Default));
+
+        _rendered?.Dispose();
+        _rendered = null;
+        RenderCurrent(Preview.Selected?.Def);
+        FillCurrentList();
     }
 
     // -----------------------------------------------------------------
@@ -503,13 +752,16 @@ public partial class MainWindow : Window
     private void UpdateSaveButtons()
     {
         bool loaded = _package is not null;
-        bool changed = loaded && PackageWriter.ChangedFiles(_package!).Count > 0;
+        // Pending rather than changed: an imported file that never reaches the
+        // disk is unsaved work too, and it has no document to be counted by.
+        bool changed = loaded && PackageWriter.PendingFiles(_package!).Count > 0;
 
         SaveWindowButton.IsEnabled = loaded && _current is not null;
         SaveChangedButton.IsEnabled = changed;
         ExportZipButton.IsEnabled = loaded;
         ReportButton.IsEnabled = loaded && !_reportRunning;
         TestValueButton.IsEnabled = loaded;
+        FullScreenButton.IsEnabled = loaded && _package!.Windows.Count > 0;
 
         // Creating needs a file to create in. The original asks whether any
         // window is loaded, which is not the same question — a package whose
@@ -517,6 +769,8 @@ public partial class MainWindow : Window
         bool writable = loaded && _package!.Docs.Count > 0;
         NewTemplateButton.IsEnabled = writable;
         NewTextureButton.IsEnabled = writable;
+        NewFontButton.IsEnabled = writable;
+        ImportFileButton.IsEnabled = loaded;
 
         // The client knows twenty custom windows by name and no more. Once they
         // are all in the package there is nothing to offer, so the reason goes
@@ -525,8 +779,8 @@ public partial class MainWindow : Window
         int free = writable ? PackageEditor.FreeCustomNames(_package!).Count : 0;
         NewWindowButton.IsEnabled = writable && free > 0;
         ToolTip.SetTip(NewWindowButton, writable && free == 0
-            ? $"All {PackageEditor.MaxCustomWindows} custom windows the client knows are in this package."
-            : "Create a custom window in a file of its own");
+            ? T("All {0} custom windows the client knows are in this package.", PackageEditor.MaxCustomWindows)
+            : T("Create a custom window in a file of its own"));
     }
 
     // -----------------------------------------------------------------
@@ -577,10 +831,10 @@ public partial class MainWindow : Window
             UpdateSaveButtons();
 
             string host = PackageEditor.IncludeHost(pkg) is string h
-                ? $"announced in {System.IO.Path.GetFileName(pkg.PathOf(h))}"
-                : "NOT announced anywhere — the package has no include list, so the game will not load it";
+                ? T("announced in {0}", System.IO.Path.GetFileName(pkg.PathOf(h)))
+                : T("NOT announced anywhere — the package has no include list, so the game will not load it");
             StatusText.Text =
-                $"Created “{made.Id}” in {pkg.PathOf(made.File)}, {host} — not saved yet.";
+                T("Created “{0}” in {1}, {2} — not saved yet.", made.Id, pkg.PathOf(made.File), host);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -601,7 +855,7 @@ public partial class MainWindow : Window
         var pkg = _package;
 
         string? type = await PickerDialog.PickAsync(
-            this, "What kind of template?", ChoiceList.TemplateTypes(pkg), null);
+            this, T("What kind of template?"), ChoiceList.TemplateTypes(pkg), null);
         if (type is null) return;
 
         string shortType = type.EndsWith("Template", StringComparison.Ordinal)
@@ -610,11 +864,11 @@ public partial class MainWindow : Window
 
         string? name = await PromptDialog.AskAsync(
             this,
-            "New template",
-            $"Name for the new {shortType} template. It is what the XML will refer to it by.",
+            T("New template"),
+            T("Name for the new {0} template. It is what the XML will refer to it by.", shortType),
             "my_" + shortType.ToLowerInvariant(),
             v => TemplateCatalog.NameTaken(pkg, v)
-                ? "A template of that name is already in the package."
+                ? T("A template of that name is already in the package.")
                 : null);
         if (name is null) return;
 
@@ -625,9 +879,7 @@ public partial class MainWindow : Window
             GoToTemplate(made.Name);
             UpdateSaveButtons();
             StatusText.Text =
-                $"Created “{made.Name}” ({made.ShortType}) in " +
-                $"{System.IO.Path.GetFileName(pkg.PathOf(PackageEditor.FileOf(pkg, made.Node) ?? ""))} " +
-                "— not saved yet.";
+                T("Created “{0}” ({1}) in {2} — not saved yet.", made.Name, made.ShortType, System.IO.Path.GetFileName(pkg.PathOf(PackageEditor.FileOf(pkg, made.Node) ?? "")));
         }
         catch (ArgumentException ex)
         {
@@ -664,9 +916,8 @@ public partial class MainWindow : Window
             GoToTexture(made.Name);
             UpdateSaveButtons();
             StatusText.Text = TextureCatalog.FileInPackage(pkg, made.Path)
-                ? $"Bound “{made.Name}” to {made.Path} — not saved yet."
-                : $"Bound “{made.Name}” to {made.Path}, but no such file is in the package — " +
-                  "the element will stay empty in the game unless it comes from the game folder.";
+                ? T("Bound “{0}” to {1} — not saved yet.", made.Name, made.Path)
+                : T("Bound “{0}” to {1}, but no such file is in the package — the element will stay empty in the game unless it comes from the game folder.", made.Name, made.Path);
         }
         catch (ArgumentException ex)
         {
@@ -680,6 +931,274 @@ public partial class MainWindow : Window
     /// </summary>
     private string? PackageRoot() =>
         _settings.LastPackage is string p && Directory.Exists(p) ? p : null;
+
+    // -----------------------------------------------------------------
+    // Fonts (DAoCEd's CreateFontAction)
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Declare a font. DAoCEd's own action opens a tool that renders a system
+    /// font into <c>test.jpg</c> and has no route into the package at all; what
+    /// the format wants is a &lt;TTFFont&gt; declaration, and the TTF itself can
+    /// be copied in along the way (see <see cref="FontDialog"/>).
+    /// </summary>
+    private async void OnNewFont(object? sender, RoutedEventArgs e)
+    {
+        if (_package is null || TargetDoc() is not XDocument doc) return;
+        var pkg = _package;
+
+        var answer = await FontDialog.AskAsync(
+            this, pkg, null, "my_font", "", 11, PackageRoot());
+        if (answer is not { } picked) return;
+
+        try
+        {
+            if (picked.Binding.Import && picked.Source is not null)
+                ResourceImport.Add(pkg, picked.Source, picked.Binding.File, replace: true);
+
+            var made = FontCatalog.Create(
+                pkg, doc, picked.Binding.Name, picked.Binding.File, picked.Binding.Height);
+
+            GoToFont(made.Name);
+            UpdateSaveButtons();
+            StatusText.Text = made.Resolved
+                ? T("Declared “{0}” — {1:0.#} px line height, {2:0.#} px font size. Not saved yet.", made.Name, made.Height, made.SizePx)
+                : T("Declared “{0}”, but its TTF is not reachable — text in it will be drawn with a system face at a guessed size.", made.Name);
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Change a font: its name, its file, or its line height. A rename carries
+    /// every reference in the package with it (see <see cref="FontCatalog.Edit"/>).
+    /// </summary>
+    private async Task EditFontAsync(FontEntry? entry)
+    {
+        if (_package is null || entry is null) return;
+        var pkg = _package;
+
+        var answer = await FontDialog.AskAsync(
+            this, pkg, entry.Name, entry.Name, entry.File, entry.Height, PackageRoot());
+        if (answer is not { } picked) return;
+
+        try
+        {
+            if (picked.Binding.Import && picked.Source is not null)
+                ResourceImport.Add(pkg, picked.Source, picked.Binding.File, replace: true);
+
+            var (now, renamed) = FontCatalog.Edit(
+                pkg, entry.Name, picked.Binding.Name, picked.Binding.File, picked.Binding.Height);
+
+            FillFontList();
+            GoToFont(now.Name);
+            RenderCurrent(Preview.Selected?.Def);
+            UpdateSaveButtons();
+
+            StatusText.Text = renamed > 0
+                ? T("“{0}” is now “{1}” — {2} references followed it.", entry.Name, now.Name, renamed)
+                : T("“{0}”: {1:0.#} px line height, {2:0.#} px font size.", now.Name, now.Height, now.SizePx);
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    private async Task DeleteFontAsync(FontEntry? entry)
+    {
+        if (_package is null || entry is null) return;
+
+        string what = entry.Uses > 0
+            ? T("Delete the font “{0}”? {1} references name it, and they will fall back to a system face.", entry.Name, entry.Uses)
+            : T("Delete the font “{0}”?", entry.Name);
+        if (!await ConfirmDeleteAsync(what)) return;
+
+        try
+        {
+            int dangling = FontCatalog.Delete(_package, entry.Name);
+
+            _currentFont = null;
+            FontInspector.Show(_context, null);
+            FillFontList();
+            RenderCurrent(Preview.Selected?.Def);
+            UpdateSaveButtons();
+
+            StatusText.Text = dangling > 0
+                ? T("Deleted “{0}”. {1} references now name an undeclared font.", entry.Name, dangling)
+                : T("Deleted “{0}”.", entry.Name);
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Importing files (DAoCEd's ImportFileAction)
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Copy a file into the package — the other half of "bind a texture".
+    /// <see cref="TextureCatalog.Create"/> writes the name and the path; until
+    /// this existed the file itself still had to be put there by hand, and a
+    /// package opened from a ZIP had nowhere to put it at all.
+    /// </summary>
+    private async void OnImportFile(object? sender, RoutedEventArgs e) =>
+        await ImportAsync(null);
+
+    private async Task ReplaceFileAsync(PackageFile file) => await ImportAsync(file);
+
+    /// <param name="over">
+    /// The file to overwrite, or null to bring a new one in. Replacing keeps the
+    /// path, which is the point: every &lt;TextureName&gt; pointing at it keeps
+    /// working.
+    /// </param>
+    private async Task ImportAsync(PackageFile? over)
+    {
+        if (_package is null) return;
+        var pkg = _package;
+
+        var start = PackageRoot() is string root && Directory.Exists(root)
+            ? await StorageProvider.TryGetFolderFromPathAsync(root)
+            : null;
+
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = over is null ? T("Copy a file into the package") : T("Replace ") + over.Path,
+            AllowMultiple = false,
+            SuggestedStartLocation = start,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType(T("Textures and fonts"))
+                {
+                    Patterns = new[] { "*.tga", "*.dds", "*.bmp", "*.png", "*.jpg", "*.jpeg", "*.ttf" },
+                },
+                new FilePickerFileType(T("Every file")) { Patterns = new[] { "*" } },
+            },
+        });
+        if (picked.FirstOrDefault()?.TryGetLocalPath() is not string source) return;
+
+        // DAoCEd checks the same two things and then asks "Continue Importing?".
+        // Both are worth saying and neither is worth refusing over.
+        var warnings = ResourceImport.Inspect(source);
+        if (warnings.FirstOrDefault(w => w.Blocking) is { Blocking: true } stop)
+        {
+            StatusText.Text = stop.Message;
+            return;
+        }
+
+        if (warnings.Count > 0
+            && !await AskAsync(string.Join("\n\n", warnings.Select(w => w.Message))
+                               + T("\n\nImport it anyway?")))
+            return;
+
+        string target = over?.Path ?? await AskTargetAsync(pkg, source);
+        if (target.Length == 0) return;
+
+        try
+        {
+            bool replacing = over is not null || pkg.Files.ContainsKey(
+                Core.Ingest.FileResolver.NormPath(target));
+
+            if (replacing && over is null
+                && !await AskAsync(T("The package already has a file at {0}. Overwrite it?", target)))
+                return;
+
+            var added = ResourceImport.Add(pkg, source, target, replace: true);
+
+            // The cache remembers failures, so a texture that was missing a
+            // moment ago would stay missing until the package was reloaded.
+            _context?.Textures.Forget(added.Path);
+            pkg.MissingTextures.Clear();
+
+            FillFileList();
+            GoToFile(added.Key);
+            RenderCurrent(Preview.Selected?.Def);
+            UpdateSaveButtons();
+
+            StatusText.Text = added.Replaced
+                ? T("Replaced {0} ({1}) — not saved yet.", added.Path, FileCatalog.Size(added.Bytes))
+                : T("Copied {0} into the package ({1}) — not saved yet. Declare it as a texture to refer to it by name.", added.Path, FileCatalog.Size(added.Bytes));
+        }
+        catch (ArgumentException ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Where an imported file should go inside the package. Suggested from the
+    /// folder the package already keeps its textures in — a fixed
+    /// <c>custom/Assets/Textures/</c> is right for one package and wrong for the
+    /// next one.
+    /// </summary>
+    private async Task<string> AskTargetAsync(Package pkg, string source)
+    {
+        string folder = pkg.Textures.Values
+            .Select(p => p.Replace('\\', '/'))
+            .Select(p => p.LastIndexOf('/') is var i && i > 0 ? p[..(i + 1)] : "")
+            .FirstOrDefault(p => p.Length > 0) ?? "custom/Assets/Textures/";
+
+        string suggestion = folder + System.IO.Path.GetFileName(source);
+
+        return await PromptDialog.AskAsync(
+            this,
+            T("Copy into the package"),
+            T("Where the file goes, relative to the package root. Everything under it is carried in a ZIP export."),
+            suggestion) ?? "";
+    }
+
+    /// <summary>Write one file of the package out to disk.</summary>
+    private async Task ExportFileAsync(PackageFile file)
+    {
+        if (_package is null) return;
+
+        var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = T("Save a copy of ") + file.Path,
+            SuggestedFileName = System.IO.Path.GetFileName(file.Path),
+        });
+        if (target?.TryGetLocalPath() is not string path) return;
+
+        try
+        {
+            await File.WriteAllBytesAsync(path, _package.Files[file.Key]);
+            StatusText.Text = T("Wrote {0}.", System.IO.Path.GetFileName(path));
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = T("Could not write the file: ") + ex.Message;
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // The full-screen preview (DAoCEd's PreviewAction and WindowStack)
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// The screen at 1:1 with several windows on it. The editing preview
+    /// answers "is this window right"; this answers "does the interface fit",
+    /// which one window at a time cannot.
+    /// </summary>
+    private async Task OpenFullScreenAsync()
+    {
+        if (_context is null || _package is null || _package.Windows.Count == 0) return;
+
+        // Opening it with an empty stage would ask the user to pick a window
+        // they have already picked. The one on the editing preview is the one
+        // being worked on.
+        if (_stack.Count == 0 && _current is not null) _stack.Open(_current.Id);
+
+        await PreviewWindow.ShowAsync(this, _context, _stack,
+            Preview.Backdrop, Preview.StageOverride);
+
+        StatusText.Text = _stack.Count == 0
+            ? T("The full-screen stage is empty.")
+            : T("{0} window{1} on the full-screen stage.", _stack.Count, (_stack.Count == 1 ? "" : "s"));
+    }
 
     /// <summary>
     /// Change a texture's name or the file behind it (DAoCEd's "Ressourcen ·
@@ -706,8 +1225,8 @@ public partial class MainWindow : Window
             UpdateSaveButtons();
 
             StatusText.Text = renamed > 0
-                ? $"“{entry.Name}” is now “{now.Name}” — {renamed} references followed it."
-                : $"“{now.Name}” now points at {now.Path}.";
+                ? T("“{0}” is now “{1}” — {2} references followed it.", entry.Name, now.Name, renamed)
+                : T("“{0}” now points at {1}.", now.Name, now.Path);
         }
         catch (ArgumentException ex)
         {
@@ -726,9 +1245,8 @@ public partial class MainWindow : Window
         var pkg = _package;
 
         string what = entry.Uses > 0
-            ? $"Delete the texture “{entry.Name}”? {entry.Uses} references name it, and they "
-              + "will stay behind pointing at nothing."
-            : $"Delete the texture “{entry.Name}”?";
+            ? T("Delete the texture “{0}”? {1} references name it, and they will stay behind pointing at nothing.", entry.Name, entry.Uses)
+            : T("Delete the texture “{0}”?", entry.Name);
         if (!await ConfirmDeleteAsync(what)) return;
 
         try
@@ -741,8 +1259,8 @@ public partial class MainWindow : Window
             UpdateSaveButtons();
 
             StatusText.Text = dangling > 0
-                ? $"Deleted “{entry.Name}”. {dangling} references now name an undeclared texture."
-                : $"Deleted “{entry.Name}”.";
+                ? T("Deleted “{0}”. {1} references now name an undeclared texture.", entry.Name, dangling)
+                : T("Deleted “{0}”.", entry.Name);
         }
         catch (ArgumentException ex)
         {
@@ -787,7 +1305,7 @@ public partial class MainWindow : Window
         var pkg = _package;
         _reportRunning = true;
         UpdateSaveButtons();
-        StatusText.Text = "Inspecting the package…";
+        StatusText.Text = T("Inspecting the package…");
 
         try
         {
@@ -801,7 +1319,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Could not build the report: " + ex.Message;
+            StatusText.Text = T("Could not build the report: ") + ex.Message;
         }
         finally
         {
@@ -819,12 +1337,11 @@ public partial class MainWindow : Window
     {
         if (_package is null) return true;
 
-        int files = PackageWriter.ChangedFiles(_package).Count;
+        int files = PackageWriter.PendingFiles(_package).Count;
         if (files == 0) return true;
 
         return await AskAsync(
-            $"{files} changed {(files == 1 ? "file has" : "files have")} not been saved. " +
-            "Loading another package throws those changes away. Continue?");
+            T("{0} changed {1} not been saved. Loading another package throws those changes away. Continue?", files, (files == 1 ? "file has" : "files have")));
     }
 
     /// <summary>
@@ -840,12 +1357,12 @@ public partial class MainWindow : Window
         string suggested = System.IO.Path.GetFileName(_package.PathOf(_current.File));
         var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save the file of this window",
+            Title = T("Save the file of this window"),
             SuggestedFileName = suggested,
             DefaultExtension = "xml",
             FileTypeChoices = new[]
             {
-                new FilePickerFileType("XML file") { Patterns = new[] { "*.xml" } },
+                new FilePickerFileType(T("XML file")) { Patterns = new[] { "*.xml" } },
             },
         });
         if (target?.TryGetLocalPath() is not string path) return;
@@ -856,8 +1373,7 @@ public partial class MainWindow : Window
         Save(() =>
         {
             PackageWriter.SaveFileAs(_package, file, path);
-            return $"Saved: {System.IO.Path.GetFileName(path)} " +
-                   $"({windows} {(windows == 1 ? "window" : "windows")})";
+            return T("Saved: {0} ({1} {2})", System.IO.Path.GetFileName(path), windows, (windows == 1 ? "window" : "windows"));
         });
     }
 
@@ -872,7 +1388,7 @@ public partial class MainWindow : Window
 
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Where should the changed files go?",
+            Title = T("Where should the changed files go?"),
             AllowMultiple = false,
         });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is not string dir) return;
@@ -882,9 +1398,9 @@ public partial class MainWindow : Window
             var written = PackageWriter.SaveChanged(_package, dir);
             return written.Count switch
             {
-                0 => "Nothing to save.",
-                1 => $"Saved: {written[0]}",
-                _ => $"Saved {written.Count} files into {System.IO.Path.GetFileName(dir)}",
+                0 => T("Nothing to save."),
+                1 => T("Saved: {0}", written[0]),
+                _ => T("Saved {0} files into {1}", written.Count, System.IO.Path.GetFileName(dir)),
             };
         });
     }
@@ -900,12 +1416,12 @@ public partial class MainWindow : Window
 
         var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export the package",
+            Title = T("Export the package"),
             SuggestedFileName = "ui-package.zip",
             DefaultExtension = "zip",
             FileTypeChoices = new[]
             {
-                new FilePickerFileType("ZIP archive") { Patterns = new[] { "*.zip" } },
+                new FilePickerFileType(T("ZIP archive")) { Patterns = new[] { "*.zip" } },
             },
         });
         if (target?.TryGetLocalPath() is not string path) return;
@@ -913,8 +1429,7 @@ public partial class MainWindow : Window
         Save(() =>
         {
             PackageWriter.SaveZip(_package, path);
-            return $"Exported: {System.IO.Path.GetFileName(path)} " +
-                   $"({_package.Files.Count} files)";
+            return T("Exported: {0} ({1} files)", System.IO.Path.GetFileName(path), _package.Files.Count);
         });
     }
 
@@ -934,10 +1449,13 @@ public partial class MainWindow : Window
             // A full disk, a read-only folder, a path that vanished. Losing the
             // dirty marks over it would be the worse outcome, and the writer
             // only clears them once it is through.
-            StatusText.Text = "Could not save: " + ex.Message;
+            StatusText.Text = T("Could not save: ") + ex.Message;
+            Core.Diagnostics.Log.Default.Error("Save", ex.Message);
         }
 
         FillWindowList(force: true);
+        // The "new" marks on the file rows are cleared by the writer too.
+        if (_listPane == ListPane.Files) FillFileList();
         UpdateSaveButtons();
     }
 
@@ -975,14 +1493,13 @@ public partial class MainWindow : Window
         {
             var mark = new TextBlock
             {
-                Text = "not included",
+                Text = T("not included"),
                 Foreground = Brush.Parse("#a8823c"),
                 FontSize = 10.5,
                 Margin = new Thickness(6, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            ToolTip.SetTip(mark, $"No <Include> names {System.IO.Path.GetFileName(w.File)}, " +
-                                 "so the game never loads this window.");
+            ToolTip.SetTip(mark, T("No <Include> names {0}, so the game never loads this window.", System.IO.Path.GetFileName(w.File)));
             DockPanel.SetDock(mark, Dock.Right);
             panel.Children.Add(mark);
         }
@@ -1033,7 +1550,7 @@ public partial class MainWindow : Window
             .ToList();
 
         WindowList.ItemsSource = rows;
-        SetCount(rows.Count, _package.Windows.Count, "windows");
+        SetCount(rows.Count, _package.Windows.Count, T("windows"));
 
         if (keep is not null)
         {
@@ -1058,16 +1575,22 @@ public partial class MainWindow : Window
         WindowsTab.IsChecked = pane == ListPane.Windows;
         TemplatesTab.IsChecked = pane == ListPane.Templates;
         TexturesTab.IsChecked = pane == ListPane.Textures;
+        FontsTab.IsChecked = pane == ListPane.Fonts;
+        FilesTab.IsChecked = pane == ListPane.Files;
 
         WindowList.IsVisible = pane == ListPane.Windows;
         TemplateList.IsVisible = pane == ListPane.Templates;
         TextureList.IsVisible = pane == ListPane.Textures;
+        FontList.IsVisible = pane == ListPane.Fonts;
+        FileList.IsVisible = pane == ListPane.Files;
 
         FilterBox.Watermark = pane switch
         {
-            ListPane.Templates => "Filter templates…",
-            ListPane.Textures => "Filter textures…",
-            _ => "Filter windows…",
+            ListPane.Templates => T("Filter templates…"),
+            ListPane.Textures => T("Filter textures…"),
+            ListPane.Fonts => T("Filter fonts…"),
+            ListPane.Files => T("Filter files…"),
+            _ => T("Filter windows…"),
         };
 
         FillCurrentList();
@@ -1079,13 +1602,15 @@ public partial class MainWindow : Window
         {
             case ListPane.Templates: FillTemplateList(); break;
             case ListPane.Textures: FillTextureList(); break;
+            case ListPane.Fonts: FillFontList(); break;
+            case ListPane.Files: FillFileList(); break;
             default: FillWindowList(); break;
         }
     }
 
     /// <summary>"shown / all", the count of the original (<c>#wcount</c>).</summary>
     private void SetCount(int shown, int all, string what) =>
-        ListCount.Text = shown == all ? $"{all} {what}" : $"{shown} / {all} {what}";
+        ListCount.Text = shown == all ? T("{0} {1}", all, what) : T("{0} / {1} {2}", shown, all, what);
 
     /// <summary>One row of the template list: the name, and its type beside it.</summary>
     private static Control TemplateRow(TemplateEntry t) => Row(t.Name, t.ShortType);
@@ -1096,6 +1621,17 @@ public partial class MainWindow : Window
     /// texture is usually a leftover.
     /// </summary>
     private static Control TextureRow(TextureEntry t) => Row(t.Name, t.Uses > 0 ? $"{t.Uses}×" : "—");
+
+    /// <summary>
+    /// One row of the font list: the name, and the line height it declares. The
+    /// line height rather than the use count, because it is the field that gets
+    /// misread (SKILL §4) and two fonts of one family differ by nothing else.
+    /// </summary>
+    private static Control FontRow(FontEntry f) => Row(f.Name, T("{0:0.#} px", f.Height));
+
+    /// <summary>One row of the file list: the path, and how large it is.</summary>
+    private static Control FileRow(PackageFile f) =>
+        Row(f.Path, f.Added ? T("new · ") + FileCatalog.Size(f.Bytes) : FileCatalog.Size(f.Bytes));
 
     private static Control Row(string text, string note)
     {
@@ -1139,7 +1675,7 @@ public partial class MainWindow : Window
         var rows = TemplateCatalog.Filter(all, FilterBox.Text).ToList();
 
         TemplateList.ItemsSource = rows;
-        SetCount(rows.Count, all.Count, "templates");
+        SetCount(rows.Count, all.Count, T("templates"));
 
         if (keep is null) return;
         int back = rows.FindIndex(t => ReferenceEquals(t.Node, keep.Node));
@@ -1157,11 +1693,142 @@ public partial class MainWindow : Window
         var rows = TextureCatalog.Filter(all, FilterBox.Text).ToList();
 
         TextureList.ItemsSource = rows;
-        SetCount(rows.Count, all.Count, "textures");
+        SetCount(rows.Count, all.Count, T("textures"));
 
         if (keep is null) return;
         int back = rows.FindIndex(t => t.Name == keep.Name);
         if (back >= 0) TextureList.SelectedIndex = back;
+    }
+
+    /// <summary>The font list — the same shape as the texture list.</summary>
+    private void FillFontList()
+    {
+        if (_package is null) return;
+
+        var keep = FontList.SelectedItem as FontEntry;
+
+        var all = FontCatalog.All(_package);
+        var rows = FontCatalog.Filter(all, FilterBox.Text).ToList();
+
+        FontList.ItemsSource = rows;
+        SetCount(rows.Count, all.Count, T("fonts"));
+
+        if (keep is null) return;
+        int back = rows.FindIndex(f => f.Name == keep.Name);
+        if (back >= 0) FontList.SelectedIndex = back;
+    }
+
+    /// <summary>
+    /// The file list — every file in the package, not only the declared
+    /// textures. The difference between the two lists is where the leftovers of
+    /// a package edited over years become visible.
+    /// </summary>
+    private void FillFileList()
+    {
+        if (_package is null) return;
+
+        var keep = FileList.SelectedItem as PackageFile;
+
+        var all = FileCatalog.All(_package);
+        var rows = FileCatalog.Filter(all, FilterBox.Text).ToList();
+
+        FileList.ItemsSource = rows;
+        SetCount(rows.Count, all.Count, T("files"));
+
+        if (keep is null) return;
+        int back = rows.FindIndex(f => f.Key == keep.Key);
+        if (back >= 0) FileList.SelectedIndex = back;
+    }
+
+    private void OnFontSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_context is null || FontList.SelectedItem is not FontEntry f) return;
+
+        _currentFont = f;
+        _inspector = Inspector.Font;
+        FontInspector.Show(_context, f);
+        ShowPane(properties: true);
+    }
+
+    private void OnFileSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_context is null || FileList.SelectedItem is not PackageFile f) return;
+
+        _currentFile = f;
+        _inspector = Inspector.File;
+        FileInspector.Show(_context, f);
+        ShowPane(properties: true);
+    }
+
+    /// <summary>Go to a font by name.</summary>
+    private void GoToFont(string name)
+    {
+        if (_package is null) return;
+
+        ShowList(ListPane.Fonts);
+
+        if (FontList.ItemsSource is not IEnumerable<FontEntry> rows
+            || !rows.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            FilterBox.Text = "";
+            FillFontList();
+            rows = FontList.ItemsSource as IEnumerable<FontEntry> ?? Array.Empty<FontEntry>();
+        }
+
+        var hit = rows.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (hit is not null) FontList.SelectedItem = hit;
+    }
+
+    /// <summary>
+    /// Go to a file. The path is resolved the way the drawing layer resolves
+    /// one (<see cref="FileResolver"/>) rather than matched exactly: a package
+    /// refers to its own assets with and without a leading "custom/", and an
+    /// exact match would find neither spelling reliably.
+    /// </summary>
+    private void GoToFile(string path)
+    {
+        if (_package is null) return;
+        if (FileResolver.Find(_package.Files, path) is not string key) return;
+
+        ShowList(ListPane.Files);
+
+        if (FileList.ItemsSource is not IEnumerable<PackageFile> rows
+            || !rows.Any(f => f.Key == key))
+        {
+            FilterBox.Text = "";
+            FillFileList();
+            rows = FileList.ItemsSource as IEnumerable<PackageFile> ?? Array.Empty<PackageFile>();
+        }
+
+        var hit = rows.FirstOrDefault(f => f.Key == key);
+        if (hit is not null) FileList.SelectedItem = hit;
+    }
+
+    /// <summary>
+    /// The first window that names this font — the "show a window using it"
+    /// button on the font pane. Names in a package say nothing on their own;
+    /// seeing the font in place is what answers the question.
+    /// </summary>
+    private void GoToFontUser(string font)
+    {
+        if (_package is null) return;
+
+        foreach (var win in _package.Windows)
+        {
+            bool uses = win.Node.DescendantsAndSelf().Any(e =>
+                (e.Name.LocalName is "FontName" or "Font")
+                && string.Equals(
+                    (e.HasElements ? Xml.Tx(e, "Name") : e.Value ?? "").Trim(),
+                    font, StringComparison.OrdinalIgnoreCase));
+
+            if (!uses) continue;
+
+            GoToWindow(win);
+            StatusText.Text = T("“{0}” names the font “{1}”.", win.Id, font);
+            return;
+        }
+
+        StatusText.Text = T("No window names the font “{0}” directly — only templates do.", font);
     }
 
     private void OnTemplateSelected(object? sender, SelectionChangedEventArgs e)
@@ -1338,7 +2005,7 @@ public partial class MainWindow : Window
         ElementTree.Fill(_current, _rendered);
         ElementTree.SelectNode(keep);
         UpdateControlButtons();
-        ElementCount.Text = $"{_rendered.DefCount} elements";
+        ElementCount.Text = T("{0} elements", _rendered.DefCount);
 
         StatePanel.IsVisible = _rendered.HasEffects;
         DimsText.Text = Describe(_current, _rendered);
@@ -1351,21 +2018,21 @@ public partial class MainWindow : Window
     private static string Describe(WindowDef win, RenderedWindow r)
     {
         var sb = new StringBuilder();
-        sb.Append($"{win.Id} — {r.DeclaredWidth:0} × {r.DeclaredHeight:0} px");
+        sb.Append(T("{0} — {1:0} × {2:0} px", win.Id, r.DeclaredWidth, r.DeclaredHeight));
 
         if (r.Grows)
-            sb.Append($"  ·  content {r.ContentWidth:0} × {r.ContentHeight:0} px (grows)");
+            sb.Append(T("  ·  content {0:0} × {1:0} px (grows)", r.ContentWidth, r.ContentHeight));
 
         if (r.Bitmap.Width > r.DeclaredWidth || r.Bitmap.Height > r.DeclaredHeight)
-            sb.Append($"  ·  image {r.Bitmap.Width} × {r.Bitmap.Height} px");
+            sb.Append(T("  ·  image {0} × {1} px", r.Bitmap.Width, r.Bitmap.Height));
 
-        sb.Append($"  ·  {r.Elements.Count} of {r.DefCount} elements drawn");
+        sb.Append(T("  ·  {0} of {1} elements drawn", r.Elements.Count, r.DefCount));
 
         if (r.MissingTemplateCount > 0)
-            sb.Append($"  ·  {r.MissingTemplateCount} without template");
+            sb.Append(T("  ·  {0} without template", r.MissingTemplateCount));
 
         if (r.Failures.Count > 0)
-            sb.Append($"  ·  {r.Failures.Count} failed");
+            sb.Append(T("  ·  {0} failed", r.Failures.Count));
 
         return sb.ToString();
     }
@@ -1414,6 +2081,8 @@ public partial class MainWindow : Window
         Properties.IsVisible = properties && _inspector == Inspector.Element;
         TemplateInspector.IsVisible = properties && _inspector == Inspector.Template;
         TextureInspector.IsVisible = properties && _inspector == Inspector.Texture;
+        FontInspector.IsVisible = properties && _inspector == Inspector.Font;
+        FileInspector.IsVisible = properties && _inspector == Inspector.File;
 
         UpdateControlButtons();
     }
@@ -1504,7 +2173,7 @@ public partial class MainWindow : Window
             .Select(t => new Choice(t.Name, t.Tag, t.Tag))
             .ToList();
 
-        string? type = await PickerDialog.PickAsync(this, "What kind of control?", types, null);
+        string? type = await PickerDialog.PickAsync(this, T("What kind of control?"), types, null);
         if (string.IsNullOrEmpty(type)) return;
 
         var def = ElementEditor.Create(_current.Node, type, ElementTree.SelectedNode);
@@ -1512,8 +2181,7 @@ public partial class MainWindow : Window
 
         SelectElement(def, fromPreview: false);
         ShowPane(properties: true);
-        StatusText.Text = $"Added a {ControlSchema.NameOf(type)}. It has no size yet, " +
-                          "so it stays out of the preview until you give it one.";
+        StatusText.Text = T("Added a {0}. It has no size yet, so it stays out of the preview until you give it one.", ControlSchema.NameOf(type));
     }
 
     private async void OnAddComment(object? sender, RoutedEventArgs e)
@@ -1521,7 +2189,7 @@ public partial class MainWindow : Window
         if (_current is null) return;
 
         string? text = await PromptDialog.AskAsync(
-            this, "Add a comment", "Text of the comment.", "");
+            this, T("Add a comment"), T("Text of the comment."), "");
         if (text is null) return;
 
         AfterControlEdit(ElementEditor.CreateComment(_current.Node, text, ElementTree.SelectedNode));
@@ -1538,7 +2206,7 @@ public partial class MainWindow : Window
 
             case XComment comment:
                 string? text = await PromptDialog.AskAsync(
-                    this, "Edit the comment", "Text of the comment.",
+                    this, T("Edit the comment"), T("Text of the comment."),
                     ElementEditor.CommentText(comment));
                 if (text is null) return;
 
@@ -1553,10 +2221,10 @@ public partial class MainWindow : Window
         if (_current is null || ElementTree.SelectedNode is not XNode node) return;
 
         string what = node is XComment comment
-            ? $"the comment \"{ElementEditor.CommentText(comment)}\""
-            : $"this {ControlSchema.NameOf(((XElement)node).Name.LocalName)}";
+            ? T("the comment \"{0}\"", ElementEditor.CommentText(comment))
+            : T("this {0}", ControlSchema.NameOf(((XElement)node).Name.LocalName));
 
-        if (!await ConfirmDeleteAsync($"Delete {what}?")) return;
+        if (!await ConfirmDeleteAsync(T("Delete {0}?", what))) return;
 
         XmlEdit.RemoveWithIndent(node);
         _current.Dirty = true;
@@ -1618,12 +2286,12 @@ public partial class MainWindow : Window
     {
         bool answer = false;
 
-        var yes = new Button { Content = "Yes", Margin = new Thickness(0, 0, 6, 0) };
-        var no = new Button { Content = "Cancel" };
+        var yes = new Button { Content = T("Yes"), Margin = new Thickness(0, 0, 6, 0) };
+        var no = new Button { Content = T("Cancel") };
 
         var dialog = new Window
         {
-            Title = "DAoC UI Forge",
+            Title = T("DAoC UI Forge"),
             Width = 380,
             SizeToContent = SizeToContent.Height,
             CanResize = false,

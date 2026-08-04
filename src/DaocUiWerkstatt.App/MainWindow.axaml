@@ -32,53 +32,74 @@
 
   <DockPanel>
 
-    <!-- Toolbar -->
+    <!-- Toolbar. A WrapPanel, not a row: with the log, the full-screen preview
+         and the two new create buttons it no longer fits 1180 px, and a
+         StackPanel clips what sticks out — the settings button was simply gone
+         at the default width. The stage bar below wraps for the same reason. -->
     <Border DockPanel.Dock="Top" Padding="8" Background="#201c17">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Name="OpenFolderButton" Content="Open folder…" />
-        <Button Name="OpenZipButton" Content="Open ZIP…" />
+      <WrapPanel Orientation="Horizontal">
+        <Button Margin="0,0,8,4" Name="OpenFolderButton" Content="Open folder…" />
+        <Button Margin="0,0,8,4" Name="OpenZipButton" Content="Open ZIP…" />
 
-        <Border Width="1" Background="#3a332a" Margin="4,2" />
+        <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
 
         <!-- #bSave and #bZip of the original. "Save window" writes the one
              file, "Save changes" every changed file into a folder, and the
              export writes the whole package — which the browser could not. -->
-        <Button Name="SaveWindowButton" Content="Save window…" IsEnabled="False"
+        <Button Margin="0,0,8,4" Name="SaveWindowButton" Content="Save window…" IsEnabled="False"
                 ToolTip.Tip="Write the file this window lives in" />
-        <Button Name="SaveChangedButton" Content="Save changes…" IsEnabled="False"
+        <Button Margin="0,0,8,4" Name="SaveChangedButton" Content="Save changes…" IsEnabled="False"
                 ToolTip.Tip="Write every changed file into a folder" />
-        <Button Name="ExportZipButton" Content="Export ZIP…" IsEnabled="False"
+        <Button Margin="0,0,8,4" Name="ExportZipButton" Content="Export ZIP…" IsEnabled="False"
                 ToolTip.Tip="Write the complete package as a ZIP archive" />
 
-        <Border Width="1" Background="#3a332a" Margin="4,2" />
+        <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
 
         <!-- #bNewTpl and #mAsset of the original (DAoCEd's AddTemplateAction
              and AddAssetAction), plus DAoCEd's AddWindowAction, which the
              original has no counterpart for: a browser cannot create a file. -->
-        <Button Name="NewWindowButton" Content="+ Window…" IsEnabled="False"
+        <Button Margin="0,0,8,4" Name="NewWindowButton" Content="+ Window…" IsEnabled="False"
                 ToolTip.Tip="Create a custom window in a file of its own" />
-        <Button Name="NewTemplateButton" Content="+ Template" IsEnabled="False"
+        <Button Margin="0,0,8,4" Name="NewTemplateButton" Content="+ Template" IsEnabled="False"
                 ToolTip.Tip="Create a template in the current file" />
-        <Button Name="NewTextureButton" Content="+ Texture…" IsEnabled="False"
+        <Button Margin="0,0,8,4" Name="NewTextureButton" Content="+ Texture…" IsEnabled="False"
                 ToolTip.Tip="Declare a texture so the XML can refer to it by name" />
+        <!-- DAoCEd's CreateFontAction, done as the format needs it: a
+             &lt;TTFFont&gt; declaration rather than its unfinished JPEG tool. -->
+        <Button Margin="0,0,8,4" Name="NewFontButton" Content="+ Font…" IsEnabled="False"
+                ToolTip.Tip="Declare a TTF font so the XML can refer to it by name" />
+        <!-- DAoCEd's ImportFileAction: copy a file into the package. -->
+        <Button Margin="0,0,8,4" Name="ImportFileButton" Content="+ File…" IsEnabled="False"
+                ToolTip.Tip="Copy a texture or a font into the package" />
 
-        <Border Width="1" Background="#3a332a" Margin="4,2" />
+        <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
 
         <!-- #bReport of the original. -->
-        <Button Name="ReportButton" Content="Report…" IsEnabled="False"
+        <Button Margin="0,0,8,4" Name="ReportButton" Content="Report…" IsEnabled="False"
                 ToolTip.Tip="Look for missing templates, unloadable textures and faults" />
+
+        <!-- DAoCEd's ShowLogAction. Until this existed a loading warning went
+             to the status line, where the next message overwrote it. -->
+        <Button Margin="0,0,8,4" Name="LogButton" Content="Log…"
+                ToolTip.Tip="Loading warnings, unreadable files, everything the status line lost" />
+
+        <!-- DAoCEd's PreviewAction plus its WindowStack: the screen at 1:1,
+             several windows at once, dragged where the player would drag them. -->
+        <Button Margin="0,0,8,4" Name="FullScreenButton" Content="Preview" IsEnabled="False"
+                ToolTip.Tip="Full-screen preview with several windows at once (F11)" />
 
         <!-- DAoCEd's AdapterEditDialog: what an adapter reports while the
              preview draws, so a bar can be looked at empty and full. -->
-        <Button Name="TestValueButton" Content="Test values…" IsEnabled="False"
+        <Button Margin="0,0,8,4" Name="TestValueButton" Content="Test values…" IsEnabled="False"
                 ToolTip.Tip="Set what an adapter reports, to try a bar out at any level" />
 
         <!-- DAoCEd's SettingsAction. -->
-        <Button Name="SettingsButton" Content="Settings…"
-                ToolTip.Tip="Folders, preview colours, the tag line" />
+        <Button Margin="0,0,8,4" Name="SettingsButton" Content="Settings…"
+                ToolTip.Tip="Folders, the game installation, preview colours, the language" />
 
-        <TextBlock Name="StatusText" Classes="hint" Text="No package loaded." />
-      </StackPanel>
+        <TextBlock Name="StatusText" Classes="hint" Text="No package loaded."
+                   Margin="4,0,0,0" />
+      </WrapPanel>
     </Border>
 
     <!-- The two side panes are draggable. A property row is a label and a box,
@@ -103,17 +124,21 @@
           <ToggleButton Name="WindowsTab" Classes="tab" Content="Windows" IsChecked="True" />
           <ToggleButton Name="TemplatesTab" Classes="tab" Content="Templates" />
           <ToggleButton Name="TexturesTab" Classes="tab" Content="Textures" />
+          <ToggleButton Name="FontsTab" Classes="tab" Content="Fonts" />
+          <ToggleButton Name="FilesTab" Classes="tab" Content="Files" />
         </WrapPanel>
         <TextBox Name="FilterBox" DockPanel.Dock="Top" Margin="0,0,0,2"
                  Watermark="Filter windows…" />
         <TextBlock Name="ListCount" DockPanel.Dock="Top" Classes="hint"
                    Margin="2,0,0,4" Text="" />
 
-        <!-- All three fill the same space; only one is visible at a time. -->
+        <!-- All five fill the same space; only one is visible at a time. -->
         <Grid>
           <ListBox Name="WindowList" />
           <ListBox Name="TemplateList" IsVisible="False" />
           <ListBox Name="TextureList" IsVisible="False" />
+          <ListBox Name="FontList" IsVisible="False" />
+          <ListBox Name="FileList" IsVisible="False" />
         </Grid>
       </DockPanel>
 
@@ -125,7 +150,7 @@
         <Border DockPanel.Dock="Top" Background="#2b2620" Padding="8,6"
                 BorderBrush="#000" BorderThickness="0,0,0,1">
           <WrapPanel Orientation="Horizontal">
-            <TextBlock Classes="hint" Text="Zoom" Margin="0,0,6,0" />
+            <TextBlock Name="ZoomLabel" Classes="hint" Text="Zoom" Margin="0,0,6,0" />
             <Slider Name="ZoomSlider" Minimum="50" Maximum="300" Value="100"
                     Width="110" VerticalAlignment="Center" Margin="0,0,6,0" />
             <TextBlock Name="ZoomText" Classes="hint" Text="100%" Width="42"
@@ -141,7 +166,7 @@
             <CheckBox Name="ZonesCheck" Content="Drag zone" Margin="0,0,10,0" />
             <StackPanel Name="StatePanel" Orientation="Horizontal" Spacing="6"
                         IsVisible="False">
-              <TextBlock Classes="hint" Text="State" />
+              <TextBlock Name="StateLabel" Classes="hint" Text="State" />
               <ComboBox Name="StateBox" SelectedIndex="0" Width="150" />
             </StackPanel>
           </WrapPanel>
@@ -198,13 +223,15 @@
                   Foreground="#e08a6a" ToolTip.Tip="Remove the selected entry" />
         </WrapPanel>
 
-        <!-- All four fill the same space; only one is visible at a time. The
-             template and texture editors take the place of the properties,
-             exactly as they write into #insp in the original. -->
+        <!-- All six fill the same space; only one is visible at a time. The
+             template, texture, font and file editors take the place of the
+             properties, exactly as they write into #insp in the original. -->
         <Grid>
           <app:PropertyEditor Name="Properties" />
           <app:TemplateEditor Name="TemplateInspector" IsVisible="False" />
           <app:TextureView Name="TextureInspector" IsVisible="False" />
+          <app:FontView Name="FontInspector" IsVisible="False" />
+          <app:FileView Name="FileInspector" IsVisible="False" />
           <app:ElementTreeView Name="ElementTree" IsVisible="False" />
         </Grid>
       </DockPanel>

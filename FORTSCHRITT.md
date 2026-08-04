@@ -10,8 +10,18 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-04
-**Current phase:** **The HTML port is complete; the measure is DAoCEd now.** A
+**Last updated:** 2026-08-04 (session 10)
+**Current phase:** **Everything on the open list is done.** Session (10) closed
+the last eight items: a **log window**, the **game folder** (so the package's
+Atlantis textures finally draw), **importing a file into the package** with a
+**file pane** over all of them, a **font pane** with `<TTFFont>` create /
+change / delete, a **full-screen preview** with several windows on one stage,
+**moving a tab assignment** in one step, **tests of their own** for `NineSlice`
+and `TextureCache`, and the **interface in German** as a selectable second
+language. What is left is under "Still open" — no undo, and one finding about
+what a package folder is taken to contain.
+
+**Earlier phase:** **The HTML port is complete; the measure is DAoCEd now.** A
 package can be loaded, drawn, edited, inspected and written back out; templates
 and textures can be created; a **control can be added, edited with the
 properties its type actually has, commented and deleted**; the **tabs of a
@@ -33,11 +43,23 @@ comments only where the logic is not obvious, no em dashes or decorative
 characters in new code). It arrived on 2026-08-01 and applies to what is written
 from then on; the files before it were not reformatted.
 **Branch:** main. The last commit is `6de90d0 Panes are draggable now`. **Not
-committed:** the work of session (9); the user commits themselves.
+committed:** the work of sessions (9) and (10); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 345/345, .NET 10 on Linux. That includes seven integration tests
+`dotnet test` 417/417, .NET 10 on Linux. That includes nine integration tests
 against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
+
+> **`InvariantGlobalization` is off since session (10).** The interface can be
+> switched to German, and under invariant globalization `CurrentUICulture` is
+> always the invariant culture, so "use the system's language" could never find
+> it. That arms the decimal separator trap (SKILL §5b) — which is why every
+> number written into the XML goes through the invariant culture explicitly and
+> why the interface formats its numbers that way too, German or not.
+
+> **The test run is serial now** (`tests/…/AssemblyInfo.cs`). The interface
+> language is process-wide by design, so a test that switches it races with any
+> test asserting on an English message. 24 s to 49 s, and no lock every future
+> test has to remember to take.
 
 > **CI on Windows was red on commit `40849f9` and is fixed here.** Ten tests
 > failed there while all of them passed on Linux: `XNode.ToString()` rewrites
@@ -506,6 +528,91 @@ reconstruction rather than in the format.
       a "Change… / Delete" toolbar on the texture pane opens the same dialog
 - [x] Tests: `TextureCatalogTests` +5
 
+## The last eight items of the list (2026-08-04, session 10)
+
+Everything that stood under "Open" is done. Eight features, and the two that
+mattered most turned out to be one:
+
+- [x] **`Core/Diagnostics/Log.cs` + `App/LogDialog.cs`** — DAoCEd's
+      `ShowLogAction`. Every place that logs was a silent `catch` before: a
+      broken XML file, a texture whose bytes will not decode, a TTF Skia
+      refuses. The status line only ever carried the last of them. Bounded at
+      2000 entries with the number dropped kept, thread-safe because the
+      inspection report writes it from its own thread, and the window follows
+      the sink live
+- [x] **`Core/Ingest/GameFolder.cs`** — the game installation, DAoCEd's
+      `GameDir`. **Indexed, not loaded**: a DAoC installation is gigabytes, and
+      reading it into `Package.Files` would both cost that much memory and make
+      every one of those files part of the package for `PackageWriter`. Only
+      the paths are kept, the bytes are read on demand, and the package's own
+      file always wins — the order the client uses. That was the condition for
+      having the setting at all, and it is now in the settings dialog
+- [x] **`Core/Editing/ResourceImport.cs`** — the other half. `TextureCatalog.Create`
+      binds a name to a path; this puts the file there. DAoCEd's two warnings
+      are kept (the client reads BMP/DDS/TGA; edges that are not powers of two)
+      and stay warnings. A path with `../` in it is refused outright
+- [x] **`Core/Editing/FileCatalog.cs` + `App/FileView.cs`** — a "Files" pane
+      over every file in the package, not only the declared textures. The two
+      lists differ in both directions and each difference is a finding
+- [x] **`Core/Editing/FontCatalog.cs` + `App/FontView.cs`/`FontDialog.cs`** —
+      `CreateFontAction`, done as the format needs it rather than as DAoCEd
+      does it (see below). `<Height>` is the line height and the panel shows
+      the font size beside it, because that is the field of this format most
+      often read wrong (SKILL §4)
+- [x] **`App/PreviewWindow.cs` + `App/WindowStack.cs`** — `PreviewAction` with
+      its `WindowStack` and `CloseAllAction`. The screen at 1:1, several windows
+      at once, dragged where the player would drag them. The arrangement is the
+      session's and never touches the XML: a `<WindowTemplate>` declares no
+      screen position, the client remembers where the player put it
+- [x] **`TabEditor.MoveMember`** — the one item that was blocked on layout.
+      A "→" button opening the picker costs one glyph of width where the
+      drop-down needed a hundred
+- [x] **`Core/Localization/`** — English primary, German second. 582 strings
+
+**Why DAoCEd's font tool was not copied.** Its `FontGeneratorDialog` picks a
+system font, a style and a size; its `FontGenerator` then renders the
+characters into a bitmap and writes the result to a file called `test.jpg` in
+the working directory. A hard-coded name, a format the client does not read, no
+route into the package: an unfinished experiment. What the format wants is a
+`<TTFFont>` declaration, and `ResourceImport` is what puts the TTF itself in.
+
+**The localisation, and why the English string is the key.** `T("Open folder…")`
+looks that sentence up and hands back the German when the catalogue has it, the
+sentence itself when it does not. So there is no `en.json` to keep in step,
+a missing translation degrades to English rather than to
+`MainWindow.OpenFolder.Label` on a button, and the code still reads as the
+sentence it shows. `InvariantGlobalization` had to come off — under it
+`CurrentUICulture` is always invariant and "use the system's language" could
+never find German — which arms the decimal separator trap (SKILL §5b).
+**Numbers therefore stay invariant in both languages**: every number in this
+editor is a number in the XML, and a field that showed "10,5" and wrote 10
+would be that trap with a translation layer over it.
+
+**Two faults the screenshots caught, and unit tests could not have.**
+The toolbar was a `StackPanel`: with five more buttons it no longer fit 1180 px
+and simply clipped — Settings, Test values, Preview and the log were gone at the
+default width. It is a `WrapPanel` now, like the stage bar below it. And the
+list count under the filter box still said "107 windows" in a German interface,
+because the noun was passed as a bare word with no space in it and the
+extraction pass keys on prose.
+
+**A finding in the reference package, straight out of the new file pane.**
+`ui-files/custom` carries a `.git` directory, and all of it is in
+`Package.Files` — so a ZIP export ships the repository. Reported under "Still
+open" rather than fixed: which files belong to a package is the loader's rule.
+
+**Verified.** 417/417 tests (72 new), build clean with 0 warnings, smoke test
+unchanged at **107 windows / 3114 elements / 0 exceptions / 0 unknown types**.
+Driven against `ui-files/custom` in German with `ui-files/atlantis` as the game
+folder, and screenshotted: the font pane shows `TokaFontRegular11` at 11 px line
+height / 8.5 px font size with its 26 uses; the **texture pane draws
+`atlantis/emoticons.tga` with all 66 slices framed**, which before this session
+said "could not be loaded"; the file pane shows a 256 × 256 TGA with the warning
+that no `<Texture>` declaration points at it. Clicking is still impossible on
+this machine (XTEST is ignored under XWayland), so the panes were reached
+through the command line — `--font=` and `--file=` were added for exactly the
+reason `--template=` exists.
+
 ## A template shows itself in the picker (2026-08-04)
 
 - [x] **`PickerDialog.ForTemplates`** — the row under the cursor drawn through
@@ -570,32 +677,53 @@ reconstruction rather than in the format.
 
 Everything below is DAoCEd, not the HTML original — the HTML port is complete.
 
-- [ ] Localisation: English primary, German as a selectable second language.
-      Collect the user-visible strings while doing it
-- [ ] Moving an assignment from one tab to another takes a remove and an add.
+- [x] ~~Localisation: English primary, German as a selectable second language.
+      Collect the user-visible strings while doing it~~ — **done 2026-08-04
+      (10).** 582 strings, `Core/Localization/`.
+- [x] ~~Moving an assignment from one tab to another takes a remove and an add.
       A drop-down on the row was built and taken out again: three controls plus
-      a picker do not fit the width of the pane (see the log of 2026-08-01 (6))
-- [ ] **Copy a texture file into the package** and **load from the game
-      folder** (`ClientLoadAction`) are the same missing piece from two sides.
-      The settings dialog deliberately has **no game directory** yet: a setting
-      that does nothing is worse than none, and honouring it means putting the
-      game folder's files where `FileResolver` can reach them without them
-      becoming part of the package on export. That is the feature, and the
-      setting belongs with it
-- [ ] **Log window** (`ShowLogAction`) — loading warnings and errors are
-      currently only in the status line
-- [ ] **Resource browser / import** (`ImportFileAction`), the other half of
-      "copy a texture file into the package". `TextureCatalog.Create` binds the
-      name; the file still has to be put there by hand, and
-      `Package.Files` + `OriginalPaths` + `SaveZip` would carry it already
-- [ ] Full-screen preview (`PreviewAction`), several windows at once
-      (`WindowStack`, `CloseAllAction`)
+      a picker do not fit the width of the pane (see the log of 2026-08-01 (6))~~
+      — **done 2026-08-04 (10)**: a "→" button opening the picker, which costs
+      one glyph of width instead of a drop-down's hundred.
+- [x] ~~**Copy a texture file into the package** and **load from the game
+      folder** (`ClientLoadAction`)~~ — **done 2026-08-04 (10).**
+      `Core/Ingest/GameFolder.cs` indexes the installation without it becoming
+      part of the package; `Core/Editing/ResourceImport.cs` copies a file in.
+      The settings dialog has the game directory now, because it finally does
+      something.
+- [x] ~~**Log window** (`ShowLogAction`)~~ — **done 2026-08-04 (10)**,
+      `Core/Diagnostics/Log.cs` plus `App/LogDialog.cs`.
+- [x] ~~**Resource browser / import** (`ImportFileAction`)~~ — **done
+      2026-08-04 (10)**: a "Files" pane over every file in the package, plus
+      import, replace and export.
+- [x] ~~Full-screen preview (`PreviewAction`), several windows at once
+      (`WindowStack`, `CloseAllAction`)~~ — **done 2026-08-04 (10)**,
+      `App/PreviewWindow.cs` and `App/WindowStack.cs`.
 - [x] ~~Adapter test values (`AdapterEditDialog`)~~ — **done 2026-08-04.**
 - [x] ~~Visual texture-coordinate editors (`*TextureDialog`)~~ — **done
       2026-08-04.**
-- [ ] `CreateFontAction` (create a TTF)
-- [ ] Tests of their own for `NineSlice` (`drawHResize`/`drawVResize`) and
-      `TextureCache` — so far covered only indirectly through the pixel tests
+- [x] ~~`CreateFontAction` (create a TTF)~~ — **done 2026-08-04 (10)** as the
+      format needs it: `Core/Editing/FontCatalog.cs` plus a "Fonts" pane. See
+      the log for why DAoCEd's own version was not copied.
+- [x] ~~Tests of their own for `NineSlice` (`drawHResize`/`drawVResize`) and
+      `TextureCache`~~ — **done 2026-08-04 (10)**, `NineSliceTests.cs` (9) and
+      `TextureCacheTests.cs` (12).
+
+**With that every item on this list is done.** What is left is in "Open
+questions" below.
+
+## Still open
+
+- [ ] The long explanatory notes in the property and template editors are
+      translated, but a **third language** would need the catalogue split per
+      area — one 43 KB JSON is fine for two and awkward for five
+- [ ] **`.git` in a package folder is loaded and exported.** The new file pane
+      makes it visible: `ui-files/custom` carries a `.git` directory and all
+      10,439 of its files are in `Package.Files`, so a ZIP export ships them.
+      Reported here rather than fixed, because "which files belong to a
+      package" is the loader's rule and changing it deserves its own session
+- [ ] **No undo.** It was bearable while every action was one field; with
+      import, replace and delete on files it is the next thing worth having
 
 ---
 

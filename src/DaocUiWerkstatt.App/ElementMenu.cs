@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using Avalonia.Controls;
 using DaocUiWerkstatt.Core.Editing;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -51,41 +52,41 @@ public static class ElementMenu
 
             items.Add(new MenuItem
             {
-                Header = "Drawing order",
+                Header = T("Drawing order"),
                 ItemsSource = new Control[]
                 {
-                    Item("Forward", () => { if (ElementEditor.MoveForward(def)) host.Redraw(def); }),
-                    Item("Back", () => { if (ElementEditor.MoveBackward(def)) host.Redraw(def); }),
-                    Item("To the front", () => { if (ElementEditor.MoveToFront(def)) host.Redraw(def); }),
-                    Item("To the back", () => { if (ElementEditor.MoveToBack(def)) host.Redraw(def); }),
+                    Item(T("Forward"), () => { if (ElementEditor.MoveForward(def)) host.Redraw(def); }),
+                    Item(T("Back"), () => { if (ElementEditor.MoveBackward(def)) host.Redraw(def); }),
+                    Item(T("To the front"), () => { if (ElementEditor.MoveToFront(def)) host.Redraw(def); }),
+                    Item(T("To the back"), () => { if (ElementEditor.MoveToBack(def)) host.Redraw(def); }),
                 },
             });
 
-            items.Add(Item("Position 0,0", () =>
+            items.Add(Item(T("Position 0,0"), () =>
             {
                 ElementEditor.ResetPosition(def);
                 host.Redraw(def);
             }));
 
-            items.Add(Item(ElementEditor.IsVisible(def) ? "Hide" : "Show", () =>
+            items.Add(Item(ElementEditor.IsVisible(def) ? T("Hide") : T("Show"), () =>
             {
                 ElementEditor.ToggleVisible(def);
                 host.Redraw(def);
             }));
 
             items.Add(new Separator());
-            items.Add(Item("Cut", () =>
+            items.Add(Item(T("Cut"), () =>
             {
                 properties.Clipboard = ElementEditor.Cut(def);
                 host.Redraw(null);
             }));
-            items.Add(Item("Copy", () => properties.Clipboard = ElementEditor.Copy(def)));
-            items.Add(Item("Duplicate", () => host.Redraw(ElementEditor.Duplicate(def))));
+            items.Add(Item(T("Copy"), () => properties.Clipboard = ElementEditor.Copy(def)));
+            items.Add(Item(T("Duplicate"), () => host.Redraw(ElementEditor.Duplicate(def))));
         }
 
         // Paste is offered with and without an element: behind the one under
         // the pointer, else at the end of the window.
-        var paste = Item("Paste", () =>
+        var paste = Item(T("Paste"), () =>
         {
             if (properties.Clipboard is null) return;
             host.Redraw(ElementEditor.Paste(def!, properties.Clipboard));
@@ -98,7 +99,7 @@ public static class ElementMenu
             items.Add(new Separator());
             var delete = Item("Delete", async () =>
             {
-                if (!await host.ConfirmDelete("Delete this element?")) return;
+                if (!await host.ConfirmDelete(T("Delete this element?"))) return;
                 ElementEditor.Delete(def);
                 host.Redraw(null);
             });
@@ -106,10 +107,10 @@ public static class ElementMenu
         }
 
         items.Add(new Separator());
-        items.Add(Item("Add control…", host.AddControl));
-        items.Add(Item("Add comment…", host.AddComment));
+        items.Add(Item(T("Add control…"), host.AddControl));
+        items.Add(Item(T("Add comment…"), host.AddComment));
         items.Add(new Separator());
-        items.Add(Item("Settings…", host.Settings));
+        items.Add(Item(T("Settings…"), host.Settings));
 
         menu.ItemsSource = items;
         return menu;

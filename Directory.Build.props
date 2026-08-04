@@ -6,7 +6,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Off since the interface became translatable: under invariant
+         globalization CurrentUICulture is always the invariant culture, so
+         "use the system's language" could never find German
+         (Core/Localization/Strings.cs). It arms the decimal separator trap
+         (SKILL §5b) — which is why every number written into the XML goes
+         through the invariant culture explicitly, and why the interface
+         formats its numbers that way too. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
     <Version>0.1.0</Version>
     <Authors>DAoC UI Werkstatt Mitwirkende</Authors>
     <Product>DAoC UI Werkstatt</Product>

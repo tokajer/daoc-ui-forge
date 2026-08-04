@@ -10,6 +10,7 @@ using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
 using SkiaSharp;
 using static DaocUiWerkstatt.App.FieldControls;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -95,8 +96,8 @@ public sealed class PropertyEditor : UserControl
             stack.Children.Add(new TextBlock
             {
                 Text = win is null
-                    ? "Open a package and pick a window on the left."
-                    : "Click an element in the preview, or pick one from the tree.",
+                    ? T("Open a package and pick a window on the left.")
+                    : T("Click an element in the preview, or pick one from the tree."),
                 Foreground = Dim,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
@@ -108,7 +109,7 @@ public sealed class PropertyEditor : UserControl
             stack.Children.Add(TypeTag(def));
             stack.Children.Add(Toolbar(def));
             stack.Children.Add(GeometryGroup(def));
-            stack.Children.Add(AlignGroup(def, "Alignment", "Alignment"));
+            stack.Children.Add(AlignGroup(def, "Alignment", T("Alignment")));
 
             if (ControlSchema.Knows(def))
             {
@@ -210,7 +211,7 @@ public sealed class PropertyEditor : UserControl
             Padding = new Thickness(9, 2),
             Margin = new Thickness(4, 0, 0, 0),
         };
-        ToolTip.SetTip(button, "Choose from a list");
+        ToolTip.SetTip(button, T("Choose from a list"));
         button.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this) is not Window owner) return;
@@ -258,50 +259,50 @@ public sealed class PropertyEditor : UserControl
         void Add(string label, string tip, Action onClick) =>
             bar.Children.Add(Action(label, tip, onClick));
 
-        Add("Copy", "Copy the element to the clipboard",
+        Add(T("Copy"), T("Copy the element to the clipboard"),
             () => Clipboard = ElementEditor.Copy(def));
 
-        Add("Cut", "Cut the element out", () =>
+        Add(T("Cut"), T("Cut the element out"), () =>
         {
             Clipboard = ElementEditor.Cut(def);
             Edited(structure: true, select: null);
         });
 
-        Add("Paste", "Insert the copied element", () =>
+        Add(T("Paste"), T("Insert the copied element"), () =>
         {
             if (Clipboard is null) return;
             var fresh = ElementEditor.Paste(def, Clipboard);
             Edited(structure: true, select: fresh);
         });
 
-        Add("Duplicate", "Make a copy right beside it", () =>
+        Add(T("Duplicate"), T("Make a copy right beside it"), () =>
         {
             var copy = ElementEditor.Duplicate(def);
             Edited(structure: true, select: copy);
         });
 
-        Add("▲ forward", "One place later, so it is drawn on top",
+        Add(T("▲ forward"), T("One place later, so it is drawn on top"),
             () => { if (ElementEditor.MoveForward(def)) Edited(structure: true); });
 
-        Add("▼ back", "One place earlier, so it is drawn underneath",
+        Add(T("▼ back"), T("One place earlier, so it is drawn underneath"),
             () => { if (ElementEditor.MoveBackward(def)) Edited(structure: true); });
 
-        Add("Front", "Drawn last of all",
+        Add(T("Front"), T("Drawn last of all"),
             () => { if (ElementEditor.MoveToFront(def)) Edited(structure: true); });
 
-        Add("Back", "Drawn first of all",
+        Add(T("Back"), T("Drawn first of all"),
             () => { if (ElementEditor.MoveToBack(def)) Edited(structure: true); });
 
-        Add("Position 0", "Back to 0,0",
+        Add(T("Position 0"), T("Back to 0,0"),
             () => { ElementEditor.ResetPosition(def); Edited(structure: true); });
 
         bool visible = ElementEditor.IsVisible(def);
-        Add(visible ? "Hide" : "Show", "Toggle <Visible>",
+        Add(visible ? T("Hide") : T("Show"), T("Toggle <Visible>"),
             () => { ElementEditor.ToggleVisible(def); Edited(structure: true); });
 
-        var delete = Action("Delete", "Remove the element", async () =>
+        var delete = Action(T("Delete"), T("Remove the element"), async () =>
         {
-            if (Confirm is not null && !await Confirm("Delete this element?")) return;
+            if (Confirm is not null && !await Confirm(T("Delete this element?"))) return;
             ElementEditor.Delete(def);
             Edited(structure: true, select: null);
         });
@@ -319,13 +320,13 @@ public sealed class PropertyEditor : UserControl
         var g = NewRows();
         var pos = Xml.Sub(def, "Position");
 
-        Row(g, "X", NumField(Xml.Tx(pos, "X"),
+        Row(g, T("X"), NumField(Xml.Tx(pos, "X"),
             v => { XmlEdit.SetSub(def, v, "Position", "X"); Edited(); }));
-        Row(g, "Y", NumField(Xml.Tx(pos, "Y"),
+        Row(g, T("Y"), NumField(Xml.Tx(pos, "Y"),
             v => { XmlEdit.SetSub(def, v, "Position", "Y"); Edited(); }));
-        Row(g, "Width", NumField(Xml.Tx(def, "Width"),
+        Row(g, T("Width"), NumField(Xml.Tx(def, "Width"),
             v => { XmlEdit.SetSub(def, v, "Width"); Edited(); }));
-        Row(g, "Height", NumField(Xml.Tx(def, "Height"),
+        Row(g, T("Height"), NumField(Xml.Tx(def, "Height"),
             v => { XmlEdit.SetSub(def, v, "Height"); Edited(); }));
 
         // Nudging by a pixel. Because these change the value the fields show,
@@ -336,15 +337,15 @@ public sealed class PropertyEditor : UserControl
                      ("◄", -1d, 0d), ("►", 1d, 0d), ("▲", 0d, -1d), ("▼", 0d, 1d),
                  })
         {
-            nudge.Children.Add(Action(label, "Move by one pixel", () =>
+            nudge.Children.Add(Action(label, T("Move by one pixel"), () =>
             {
                 ElementEditor.Nudge(def, dx, dy);
                 Edited(structure: true);
             }));
         }
-        Row(g, "Nudge", nudge);
+        Row(g, T("Nudge"), nudge);
 
-        return Group("Position & size", g);
+        return Group(T("Position & size"), g);
     }
 
     /// <summary>
@@ -363,7 +364,7 @@ public sealed class PropertyEditor : UserControl
             SchemaField(g, def, field);
         }
 
-        return Group($"{ControlSchema.NameOf(def.Name.LocalName)} properties", g);
+        return Group(T("{0} properties", ControlSchema.NameOf(def.Name.LocalName)), g);
     }
 
     private void SchemaField(Grid g, XElement def, ControlField field)
@@ -410,9 +411,9 @@ public sealed class PropertyEditor : UserControl
                 break;
 
             case FieldKind.Point:
-                Row(g, field.Label + " X", NumField(Xml.Tx(Xml.Sub(def, tag), "X"),
+                Row(g, field.Label + T(" X"), NumField(Xml.Tx(Xml.Sub(def, tag), "X"),
                     v => { XmlEdit.SetSub(def, v, tag, "X"); Edited(); }));
-                Row(g, field.Label + " Y", NumField(Xml.Tx(Xml.Sub(def, tag), "Y"),
+                Row(g, field.Label + T(" Y"), NumField(Xml.Tx(Xml.Sub(def, tag), "Y"),
                     v => { XmlEdit.SetSub(def, v, tag, "Y"); Edited(); }));
                 break;
 
@@ -420,13 +421,13 @@ public sealed class PropertyEditor : UserControl
             {
                 string value = Xml.Tx(def, tag);
                 Row(g, field.Label, Combo(value,
-                    () => ChoiceList.Templates(_ctx!.Package), "Choose a template", Write,
+                    () => ChoiceList.Templates(_ctx!.Package), T("Choose a template"), Write,
                     templates: true));
 
                 if (value.Length > 0 && value != "none"
                     && _ctx is not null && !_ctx.Package.ByNameLc.ContainsKey(value))
                 {
-                    Note(g, $"The template \"{value}\" is not defined in this package.", Warn);
+                    Note(g, T("The template \"{0}\" is not defined in this package.", value), Warn);
                 }
                 break;
             }
@@ -435,13 +436,13 @@ public sealed class PropertyEditor : UserControl
             {
                 string value = Xml.Tx(def, tag);
                 Row(g, field.Label, Combo(value,
-                    () => ChoiceList.Adapters(_ctx!.Reference), "Choose an adapter", Write));
+                    () => ChoiceList.Adapters(_ctx!.Reference), T("Choose an adapter"), Write));
 
                 if (value.Length > 0 && _ctx is not null)
                 {
                     string? sample = SampleData.For(
                         value, (int)RenderMath.Num(Xml.Tx(def, "MaxCharacters")), _ctx.Reference);
-                    if (sample is not null) Note(g, $"Sample value: \"{sample}\"", Faint);
+                    if (sample is not null) Note(g, T("Sample value: \"{0}\"", sample), Faint);
                 }
                 break;
             }
@@ -450,7 +451,7 @@ public sealed class PropertyEditor : UserControl
             {
                 string value = Xml.Tx(def, tag);
                 Row(g, field.Label, Combo(value,
-                    () => ChoiceList.Events(_ctx!.Reference), "Choose an event", Write));
+                    () => ChoiceList.Events(_ctx!.Reference), T("Choose an event"), Write));
 
                 if (value.Length > 0 && _ctx is not null
                     && _ctx.Reference.Events.TryGetValue(value, out string? description))
@@ -462,19 +463,19 @@ public sealed class PropertyEditor : UserControl
 
             case FieldKind.Font:
                 Row(g, field.Label, Combo(Xml.Tx(def, tag),
-                    () => ChoiceList.Fonts(_ctx!.Package), "Choose a font", Write));
+                    () => ChoiceList.Fonts(_ctx!.Package), T("Choose a font"), Write));
                 break;
 
             case FieldKind.Texture:
             {
                 string value = Xml.Tx(def, tag);
                 Row(g, field.Label, Combo(value,
-                    () => ChoiceList.Textures(_ctx!.Package), "Choose a texture", Write));
+                    () => ChoiceList.Textures(_ctx!.Package), T("Choose a texture"), Write));
 
                 if (value.Length > 0 && _ctx is not null
                     && !_ctx.Package.Textures.ContainsKey(value))
                 {
-                    Note(g, $"No texture \"{value}\" is declared in this package.", Warn);
+                    Note(g, T("No texture \"{0}\" is declared in this package.", value), Warn);
                 }
                 break;
             }
@@ -521,13 +522,13 @@ public sealed class PropertyEditor : UserControl
     /// are anchors, not mirrored positions (SKILL 4).</summary>
     private static readonly Dictionary<string, string> Hints = new(StringComparer.Ordinal)
     {
-        ["TopLeft"] = "Anchor at the window's top left corner",
-        ["OffsetRight"] = "Measure the position from the right edge, not the left",
-        ["OffsetBottom"] = "Measure the position from the bottom edge, not the top",
-        ["GrowWidth"] = "Fill the window's width",
-        ["GrowHeight"] = "Fill the window's height",
-        ["CenterHorizontally"] = "Center between the left and right edges",
-        ["CenterVertically"] = "Center between the top and bottom edges",
+        ["TopLeft"] = T("Anchor at the window's top left corner"),
+        ["OffsetRight"] = T("Measure the position from the right edge, not the left"),
+        ["OffsetBottom"] = T("Measure the position from the bottom edge, not the top"),
+        ["GrowWidth"] = T("Fill the window's width"),
+        ["GrowHeight"] = T("Fill the window's height"),
+        ["CenterHorizontally"] = T("Center between the left and right edges"),
+        ["CenterVertically"] = T("Center between the top and bottom edges"),
     };
 
     // -----------------------------------------------------------------
@@ -549,10 +550,10 @@ public sealed class PropertyEditor : UserControl
             var t = tab;
             var row = new DockPanel();
 
-            var remove = Action("Remove", "Remove the tab and the assignments naming it", async () =>
+            var remove = Action(T("Remove"), T("Remove the tab and the assignments naming it"), async () =>
             {
                 string what = TabEditor.NameOf(t) is { Length: > 0 } n ? n : TabEditor.IdOf(t);
-                if (Confirm is not null && !await Confirm($"Remove the tab \"{what}\"?")) return;
+                if (Confirm is not null && !await Confirm(T("Remove the tab \"{0}\"?", what))) return;
                 TabEditor.RemoveTab(def, t);
                 Edited(structure: true);
             });
@@ -563,7 +564,7 @@ public sealed class PropertyEditor : UserControl
 
             var id = Field(TabEditor.IdOf(t), v => { TabEditor.SetId(def, t, v); Edited(); });
             id.Width = 54;
-            ToolTip.SetTip(id, "The id the assignments name. Changing it carries them along.");
+            ToolTip.SetTip(id, T("The id the assignments name. Changing it carries them along."));
             DockPanel.SetDock(id, Dock.Left);
             row.Children.Add(id);
 
@@ -571,13 +572,13 @@ public sealed class PropertyEditor : UserControl
             name.Margin = new Thickness(4, 0, 0, 0);
             row.Children.Add(name);
 
-            Row(g, "Id / name", row);
+            Row(g, T("Id / name"), row);
         }
 
         if (tabs.Count == 0)
-            Note(g, "No tabs yet. Without one the window draws every element at once.", Faint);
+            Note(g, T("No tabs yet. Without one the window draws every element at once."), Faint);
 
-        var add = Action("+ Tab", "Add a tab at the end of the row", () =>
+        var add = Action(T("+ Tab"), T("Add a tab at the end of the row"), () =>
         {
             TabEditor.AddTab(def);
             Edited(structure: true);
@@ -585,7 +586,7 @@ public sealed class PropertyEditor : UserControl
         add.HorizontalAlignment = HorizontalAlignment.Left;
         Row(g, "", add);
 
-        return Group("Tabs", g);
+        return Group(T("Tabs"), g);
     }
 
     /// <summary>
@@ -618,7 +619,7 @@ public sealed class PropertyEditor : UserControl
             var mine = byTab.TryGetValue(tabId, out var list) ? list : new List<XElement>();
             var expander = new Expander
             {
-                Header = $"{TabLabel(tabs, tabId)}  ({mine.Count})",
+                Header = T("{0}  ({1})", TabLabel(tabs, tabId), mine.Count),
                 FontSize = 12,
                 Margin = new Thickness(0, 2, 0, 0),
                 IsExpanded = tabId.Length > 0 && tabId == _ctx?.ActiveTab,
@@ -635,20 +636,20 @@ public sealed class PropertyEditor : UserControl
             Wide(g, expander);
         }
 
-        Note(g, "An element without an assignment shows on every tab.", Faint);
+        Note(g, T("An element without an assignment shows on every tab."), Faint);
 
-        return Group("Tab contents", g);
+        return Group(T("Tab contents"), g);
     }
 
     private static string TabLabel(IReadOnlyList<XElement> tabs, string id)
     {
-        if (id.Length == 0) return "Without a tab id";
+        if (id.Length == 0) return T("Without a tab id");
 
         var tab = tabs.FirstOrDefault(t => TabEditor.IdOf(t) == id);
-        if (tab is null) return $"{id} (no such tab)";
+        if (tab is null) return T("{0} (no such tab)", id);
 
         string name = TabEditor.NameOf(tab);
-        return name.Length == 0 ? id : $"{id} - {name}";
+        return name.Length == 0 ? id : T("{0} - {1}", id, name);
     }
 
     private Control TabMemberRows(XElement def, string tabId, List<XElement> members)
@@ -663,7 +664,7 @@ public sealed class PropertyEditor : UserControl
 
             // "x" rather than "Remove": the row already carries a text field
             // and a picker, and the panel is a column, not a page.
-            var remove = Action("x", "Remove the assignment; the element shows on every tab again", () =>
+            var remove = Action("x", T("Remove the assignment; the element shows on every tab again"), () =>
             {
                 TabEditor.RemoveMember(m);
                 Edited(structure: true);
@@ -673,9 +674,50 @@ public sealed class PropertyEditor : UserControl
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
 
+            /* Moving an assignment to another tab. The first version of this
+               panel had a tab drop-down on the row, and four controls in a pane
+               270 px wide overlapped into an unreadable stripe — so it came out
+               again and moving meant a remove here and an add there, with the
+               control id typed a second time in between.
+
+               A button that opens the picker costs one glyph of width instead of
+               a drop-down's hundred, and the picker is what the rest of the app
+               uses for a list that does not fit. */
+            var move = Action("→", T("Move this assignment to another tab"), async () =>
+            {
+                var tabs = TabEditor.Tabs(def);
+                if (tabs.Count < 2)
+                {
+                    Edited();
+                    return;
+                }
+
+                var choices = tabs
+                    .Select(t => new Choice(TabLabel(tabs, TabEditor.IdOf(t)), TabEditor.IdOf(t)))
+                    .ToList();
+
+                string? picked = await PickerDialog.PickAsync(
+                    TopLevel.GetTopLevel(this) as Window ?? new Window(),
+                    T("Move to which tab?"), choices, tabId);
+                if (string.IsNullOrEmpty(picked)) return;
+
+                // Two blocks naming one control on one tab are noise in the
+                // file and two rows here that cannot be told apart.
+                if (TabEditor.AlreadyOn(def, picked, TabEditor.ControlIdOf(m)))
+                    TabEditor.RemoveMember(m);
+                else if (!TabEditor.MoveMember(m, picked))
+                    return;
+
+                Edited(structure: true);
+            });
+            move.Margin = new Thickness(4, 0, 0, 0);
+            ToolTip.SetTip(move, T("Move this assignment to another tab"));
+            DockPanel.SetDock(move, Dock.Right);
+            row.Children.Add(move);
+
             var pick = Combo(TabEditor.ControlIdOf(m),
                 () => window is null ? new List<Choice>() : ChoiceList.Controls(window),
-                "Choose a control",
+                T("Choose a control"),
                 v => { XmlEdit.SetSub(m, v, "ControlId"); Edited(); });
             pick.Width = 112;
             DockPanel.SetDock(pick, Dock.Left);
@@ -687,7 +729,7 @@ public sealed class PropertyEditor : UserControl
             var found = window is null ? null : Control(window, TabEditor.ControlIdOf(m));
             row.Children.Add(new TextBlock
             {
-                Text = found is null ? "no element with this id" : ControlSchema.NameOf(found.Name.LocalName),
+                Text = found is null ? T("no element with this id") : ControlSchema.NameOf(found.Name.LocalName),
                 Foreground = found is null ? Warn : Dim,
                 FontSize = 11.5,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -698,7 +740,7 @@ public sealed class PropertyEditor : UserControl
             Wide(g, row);
         }
 
-        var add = Action("+ Control", "Show one more element on this tab", () =>
+        var add = Action(T("+ Control"), T("Show one more element on this tab"), () =>
         {
             TabEditor.AddMember(def, tabId, "");
             Edited(structure: true);
@@ -719,14 +761,14 @@ public sealed class PropertyEditor : UserControl
     {
         var g = NewRows();
 
-        Row(g, "Control id", Field(Xml.Tx(def, "ControlId"),
+        Row(g, T("Control id"), Field(Xml.Tx(def, "ControlId"),
             v => { XmlEdit.SetSub(def, v, "ControlId"); Edited(); }));
-        Note(g, "Names the control for tabs and for the game's own lookups.", Faint);
+        Note(g, T("Names the control for tabs and for the game's own lookups."), Faint);
 
-        Row(g, "Tooltip id", Field(Xml.Tx(def, "ToolTipID"),
+        Row(g, T("Tooltip id"), Field(Xml.Tx(def, "ToolTipID"),
             v => { XmlEdit.SetOrRemove(def, v, "ToolTipID"); Edited(); }));
 
-        return Group("Identification", g);
+        return Group(T("Identification"), g);
     }
 
     /// <summary>
@@ -756,10 +798,9 @@ public sealed class PropertyEditor : UserControl
                 v => { XmlEdit.SetSub(def, v, tag); Edited(); }));
         }
 
-        Note(g, $"Not part of a {ControlSchema.NameOf(def.Name.LocalName)} as the editor knows it. " +
-                "Left alone, and editable here.", Faint);
+        Note(g, T("Not part of a {0} as the editor knows it. Left alone, and editable here.", ControlSchema.NameOf(def.Name.LocalName)), Faint);
 
-        return Group("Further tags", g);
+        return Group(T("Further tags"), g);
     }
 
     private Control TextGroup(XElement def)
@@ -777,15 +818,15 @@ public sealed class PropertyEditor : UserControl
         content.AcceptsReturn = true;
         content.TextWrapping = TextWrapping.Wrap;
         content.MinHeight = 56;
-        Row(g, "Content", content);
+        Row(g, T("Content"), content);
 
-        Row(g, "Font", Combo(Xml.Tx(def, "FontName"),
-            () => ChoiceList.Fonts(_ctx!.Package), "Choose a font",
+        Row(g, T("Font"), Combo(Xml.Tx(def, "FontName"),
+            () => ChoiceList.Fonts(_ctx!.Package), T("Choose a font"),
             v => { XmlEdit.SetOrRemove(def, v, "FontName"); Edited(); }));
 
-        Row(g, "Colour", ElementColorRow(def));
+        Row(g, T("Colour"), ElementColorRow(def));
 
-        return Group("Text & font", g);
+        return Group(T("Text & font"), g);
     }
 
     private Control TemplateGroup(XElement def)
@@ -794,37 +835,36 @@ public sealed class PropertyEditor : UserControl
         var pkg = _ctx!.Package;
 
         string template = Xml.Tx(def, "TemplateName");
-        Row(g, "Template", Combo(template,
-            () => ChoiceList.Templates(pkg), "Choose a template",
+        Row(g, T("Template"), Combo(template,
+            () => ChoiceList.Templates(pkg), T("Choose a template"),
             v => { XmlEdit.SetOrRemove(def, v, "TemplateName"); Edited(); },
             templates: true));
 
         if (template.Length > 0 && template != "none" && !pkg.ByNameLc.ContainsKey(template))
         {
-            Note(g, $"The template “{template}” is not defined in this package. " +
-                    "The element stays invisible in the game too — pick one that exists.", Warn);
+            Note(g, T("The template “{0}” is not defined in this package. The element stays invisible in the game too — pick one that exists.", template), Warn);
         }
 
-        Row(g, "ControlId", Field(Xml.Tx(def, "ControlId"),
+        Row(g, T("ControlId"), Field(Xml.Tx(def, "ControlId"),
             v => { XmlEdit.SetOrRemove(def, v, "ControlId"); Edited(); }));
 
         string adapterKey = XmlEdit.AdapterKey(def);
         string adapter = SampleData.AdapterOf(def);
-        Row(g, "Adapter", Combo(adapter,
-            () => ChoiceList.Adapters(_ctx.Reference), "Choose an adapter",
+        Row(g, T("Adapter"), Combo(adapter,
+            () => ChoiceList.Adapters(_ctx.Reference), T("Choose an adapter"),
             v => { XmlEdit.SetOrRemove(def, v, adapterKey); Edited(); }));
 
         if (adapter.Length > 0)
         {
             string? sample = SampleData.For(
                 adapter, (int)RenderMath.Num(Xml.Tx(def, "MaxCharacters")), _ctx.Reference);
-            if (sample is not null) Note(g, $"Sample value: “{sample}”", Faint);
+            if (sample is not null) Note(g, T("Sample value: “{0}”", sample), Faint);
         }
 
         string eventKey = XmlEdit.EventKey(def);
         string action = XmlEdit.EventOf(def);
-        Row(g, "Action", Combo(action,
-            () => ChoiceList.Events(_ctx.Reference), "Choose an event",
+        Row(g, T("Action"), Combo(action,
+            () => ChoiceList.Events(_ctx.Reference), T("Choose an event"),
             // Events have no visible effect, so no redraw is needed — but the
             // window still becomes dirty and the value has to be kept.
             v => { XmlEdit.SetOrRemove(def, v, eventKey); Edited(); }));
@@ -837,12 +877,12 @@ public sealed class PropertyEditor : UserControl
         // stay editable instead of being silently carried along.
         foreach (var (tag, label, hint, isEvent) in new[]
                  {
-                     ("OnHeaderClickEvent", "Header click",
-                      "Event fired when the column heading is clicked", true),
-                     ("StateAdapterName", "State adapter",
-                      "Supplies the element's state in the game", false),
-                     ("BaseAdapterName", "Base adapter",
-                      "Basis for picking the icon", false),
+                     ("OnHeaderClickEvent", T("Header click"),
+                      T("Event fired when the column heading is clicked"), true),
+                     ("StateAdapterName", T("State adapter"),
+                      T("Supplies the element's state in the game"), false),
+                     ("BaseAdapterName", T("Base adapter"),
+                      T("Basis for picking the icon"), false),
                  })
         {
             if (Xml.Sub(def, tag) is null) continue;
@@ -850,12 +890,12 @@ public sealed class PropertyEditor : UserControl
             string t = tag;
             Row(g, label, Combo(Xml.Tx(def, tag),
                 () => isEvent ? ChoiceList.Events(_ctx.Reference) : ChoiceList.Adapters(_ctx.Reference),
-                $"Choose {label.ToLowerInvariant()}",
+                T("Choose {0}", label.ToLowerInvariant()),
                 v => { XmlEdit.SetOrRemove(def, v, t); Edited(); }));
             Note(g, hint, Faint);
         }
 
-        return Group("Template & identification", g);
+        return Group(T("Template & identification"), g);
     }
 
     /// <summary>
@@ -887,7 +927,7 @@ public sealed class PropertyEditor : UserControl
 
         var apply = new Button
         {
-            Content = "Apply XML",
+            Content = T("Apply XML"),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Margin = new Thickness(0, 4, 0, 0),
         };
@@ -903,7 +943,7 @@ public sealed class PropertyEditor : UserControl
             }
             catch (XmlException ex)
             {
-                status.Text = "The XML is broken: " + ex.Message;
+                status.Text = T("The XML is broken: ") + ex.Message;
                 status.IsVisible = true;
             }
         };
@@ -911,30 +951,30 @@ public sealed class PropertyEditor : UserControl
         Wide(g, apply);
         Wide(g, status);
 
-        return Group("XML of this element", g);
+        return Group(T("XML of this element"), g);
     }
 
     private Control WindowGroup(WindowDef win)
     {
         var g = NewRows();
 
-        Row(g, "Width", NumField(Xml.Tx(win.Node, "Width"),
+        Row(g, T("Width"), NumField(Xml.Tx(win.Node, "Width"),
             v => { XmlEdit.SetSub(win.Node, v, "Width"); Edited(); }));
-        Row(g, "Height", NumField(Xml.Tx(win.Node, "Height"),
+        Row(g, T("Height"), NumField(Xml.Tx(win.Node, "Height"),
             v => { XmlEdit.SetSub(win.Node, v, "Height"); Edited(); }));
         // <TitleHeight> is a drag zone, not a visible bar (SKILL §4).
-        Row(g, "Title height", NumField(Xml.Tx(win.Node, "TitleHeight"),
+        Row(g, T("Title height"), NumField(Xml.Tx(win.Node, "TitleHeight"),
             v => { XmlEdit.SetSub(win.Node, v, "TitleHeight"); Edited(); }));
 
         // The id goes into the tag it was read from — see XmlEdit.WindowIdKey
         // for why the original's <WindowId> would be the wrong one.
-        Row(g, "Id", Field(win.Id, v =>
+        Row(g, T("Id"), Field(win.Id, v =>
         {
             if (!PackageEditor.Rename(win, v)) return;   // an empty name is refused
             Changed?.Invoke(this, new EditEventArgs { Select = _def, WindowList = true });
         }));
 
-        Row(g, "File", new TextBlock
+        Row(g, T("File"), new TextBlock
         {
             Text = win.File,
             Foreground = Faint,
@@ -943,9 +983,9 @@ public sealed class PropertyEditor : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        var delete = Action("Delete window", "Remove the window from the package", async () =>
+        var delete = Action(T("Delete window"), T("Remove the window from the package"), async () =>
         {
-            if (Confirm is not null && !await Confirm($"Delete the window “{win.Id}”?")) return;
+            if (Confirm is not null && !await Confirm(T("Delete the window “{0}”?", win.Id))) return;
             if (_ctx is null) return;
 
             PackageEditor.DeleteWindow(_ctx.Package, win);
@@ -955,6 +995,6 @@ public sealed class PropertyEditor : UserControl
         delete.HorizontalAlignment = HorizontalAlignment.Left;
         Row(g, "", delete);
 
-        return Group($"Window — {win.Id}", g);
+        return Group(T("Window — {0}", win.Id), g);
     }
 }

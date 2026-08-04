@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -277,7 +278,7 @@ public static class XmlEdit
     /// </summary>
     public static void SetSub(XElement node, string value, params string[] path)
     {
-        if (path.Length == 0) throw new ArgumentException("Path is empty.", nameof(path));
+        if (path.Length == 0) throw new ArgumentException(T("Path is empty."), nameof(path));
 
         var n = node;
         for (int i = 0; i < path.Length - 1; i++) n = Ensure(n, path[i]);

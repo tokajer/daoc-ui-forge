@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using DaocUiWerkstatt.Core.Render;
 using SkiaSharp;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -245,7 +246,7 @@ public static class FieldControls
                 Convert.ToByte(v.Substring(4, 2), 16), get().Alpha));
         });
         hex.Width = 92;
-        ToolTip.SetTip(hex, "Hex value, e.g. #c8a04a");
+        ToolTip.SetTip(hex, T("Hex value, e.g. #c8a04a"));
 
         var panel = new StackPanel { Orientation = Orientation.Horizontal };
         panel.Children.Add(swatch);
@@ -260,7 +261,7 @@ public static class FieldControls
         });
         opacity.Width = 56;
         opacity.Margin = new Thickness(6, 0, 0, 0);
-        ToolTip.SetTip(opacity, "Opacity (0–255)");
+        ToolTip.SetTip(opacity, T("Opacity (0–255)"));
 
         panel.Children.Add(opacity);
         return panel;

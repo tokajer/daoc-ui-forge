@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -297,13 +298,13 @@ public static class TemplateCatalog
         name = (name ?? "").Trim();
 
         if (name.Length == 0)
-            throw new ArgumentException("A template needs a name.");
+            throw new ArgumentException(T("A template needs a name."));
         if (!type.EndsWith("Template", StringComparison.Ordinal) || type == "WindowTemplate")
-            throw new ArgumentException($"“{type}” is not a template type.");
+            throw new ArgumentException(T("“{0}” is not a template type.", type));
         if (NameTaken(pkg, name))
-            throw new ArgumentException($"A template called “{name}” is already in the package.");
+            throw new ArgumentException(T("A template called “{0}” is already in the package.", name));
         if (doc.Root is null)
-            throw new ArgumentException("That file has no root element to put it in.");
+            throw new ArgumentException(T("That file has no root element to put it in."));
 
         var ns = doc.Root.Name.Namespace;
         var node = new XElement(ns + type,

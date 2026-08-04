@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -172,11 +173,11 @@ public static class PackageEditor
     {
         name = name?.Trim() ?? "";
         if (name.Length == 0)
-            throw new ArgumentException("A window needs a name.", nameof(name));
+            throw new ArgumentException(T("A window needs a name."), nameof(name));
         if (width < 0 || height < 0)
-            throw new ArgumentOutOfRangeException(nameof(width), "A window cannot be smaller than nothing.");
+            throw new ArgumentOutOfRangeException(nameof(width), T("A window cannot be smaller than nothing."));
         if (WindowNameTaken(pkg, name))
-            throw new InvalidOperationException($"'{name}' is already in the package.");
+            throw new InvalidOperationException(T("'{0}' is already in the package.", name));
 
         string key = FileKeyFor(pkg, name);
         var doc = NewWindowDocument(pkg, name, width, height, background?.Trim(), tagLine);
@@ -340,7 +341,7 @@ public static class PackageEditor
         // (see ElementEditor.CommentText).
         if (!string.IsNullOrWhiteSpace(tagLine))
         {
-            var comment = new XComment($" {tagLine.Replace("--", "-").Trim()} ");
+            var comment = new XComment(T(" {0} ", tagLine.Replace("--", "-").Trim()));
             if (XmlEdit.IndentOf(win) is XText indent) win.AddBeforeSelf(comment, new XText(indent.Value));
             else win.AddBeforeSelf(comment);
         }

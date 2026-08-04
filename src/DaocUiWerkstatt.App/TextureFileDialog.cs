@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Model;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -48,15 +49,15 @@ public sealed class TextureFileDialog : Window
         _pkg = pkg;
         _editing = editing;
 
-        Title = editing is null ? "Bind a texture" : "Texture: " + editing;
+        Title = editing is null ? T("Bind a texture") : T("Texture: ") + editing;
         Width = 520;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = Brush.Parse("#1b1713");
 
-        _name = new TextBox { Text = name, Watermark = "Name" };
-        _file = new TextBox { Text = file, Watermark = "custom/Assets/Textures/…" };
+        _name = new TextBox { Text = name, Watermark = T("Name") };
+        _file = new TextBox { Text = file, Watermark = T("custom/Assets/Textures/…") };
 
         _problem = new TextBlock
         {
@@ -73,8 +74,8 @@ public sealed class TextureFileDialog : Window
             TextWrapping = TextWrapping.Wrap,
         };
 
-        _ok = new Button { Content = "OK", Margin = new Avalonia.Thickness(0, 0, 6, 0) };
-        var cancel = new Button { Content = "Cancel" };
+        _ok = new Button { Content = T("OK"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = T("Cancel") };
 
         var browse = new Button
         {
@@ -82,7 +83,7 @@ public sealed class TextureFileDialog : Window
             Padding = new Avalonia.Thickness(9, 2),
             Margin = new Avalonia.Thickness(4, 0, 0, 0),
         };
-        ToolTip.SetTip(browse, "Choose the file on disk");
+        ToolTip.SetTip(browse, T("Choose the file on disk"));
         browse.Click += async (_, _) => await BrowseAsync(root);
 
         _name.TextChanged += (_, _) => Judge();
@@ -118,11 +119,11 @@ public sealed class TextureFileDialog : Window
             Spacing = 6,
             Children =
             {
-                new TextBlock { Text = "Name", Foreground = FieldControls.Dim, FontSize = 11.5 },
+                new TextBlock { Text = T("Name"), Foreground = FieldControls.Dim, FontSize = 11.5 },
                 _name,
                 new TextBlock
                 {
-                    Text = "File", Foreground = FieldControls.Dim, FontSize = 11.5,
+                    Text = T("File"), Foreground = FieldControls.Dim, FontSize = 11.5,
                     Margin = new Avalonia.Thickness(0, 6, 0, 0),
                 },
                 fileRow,
@@ -153,7 +154,7 @@ public sealed class TextureFileDialog : Window
 
         var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Choose a texture file",
+            Title = T("Choose a texture file"),
             AllowMultiple = false,
             SuggestedStartLocation = start,
             FileTypeFilter = new[]
@@ -162,7 +163,7 @@ public sealed class TextureFileDialog : Window
                 {
                     Patterns = new[] { "*.tga", "*.dds", "*.png", "*.bmp", "*.jpg", "*.jpeg" },
                 },
-                new FilePickerFileType("Every file") { Patterns = new[] { "*" } },
+                new FilePickerFileType(T("Every file")) { Patterns = new[] { "*" } },
             },
         });
 
@@ -193,21 +194,20 @@ public sealed class TextureFileDialog : Window
         string file = (_file.Text ?? "").Trim();
 
         string? said = null;
-        if (name.Length == 0) said = "A texture needs a name.";
+        if (name.Length == 0) said = T("A texture needs a name.");
         else if (!string.Equals(name, _editing, StringComparison.OrdinalIgnoreCase)
                  && TextureCatalog.NameTaken(_pkg, name))
-            said = $"A texture called “{name}” is already declared.";
+            said = T("A texture called “{0}” is already declared.", name);
 
         _problem.Text = said ?? "";
         _problem.IsVisible = said is not null;
         _ok.IsEnabled = said is null && file.Length > 0;
 
         _note.Text = file.Length == 0
-            ? "The path is relative to the package root."
+            ? T("The path is relative to the package root.")
             : TextureCatalog.FileInPackage(_pkg, file)
-                ? "The file is in the package."
-                : "No such file is in the package. That is correct for a texture from the "
-                  + "game folder (atlantis/…) and a mistake otherwise — the element stays empty.";
+                ? T("The file is in the package.")
+                : T("No such file is in the package. That is correct for a texture from the game folder (atlantis/…) and a mistake otherwise — the element stays empty.");
     }
 
     /// <summary>

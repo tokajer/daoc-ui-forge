@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using DaocUiWerkstatt.Core.Reference;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -51,13 +52,13 @@ public sealed class TestValueDialog : Window
         _values = values;
         _changed = changed;
 
-        Title = "Test values";
+        Title = T("Test values");
         Width = 520;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = Brush.Parse("#1b1713");
 
-        _filter = new TextBox { Watermark = "Filter adapters…", Margin = new Avalonia.Thickness(0, 0, 0, 4) };
+        _filter = new TextBox { Watermark = T("Filter adapters…"), Margin = new Avalonia.Thickness(0, 0, 0, 4) };
         _filter.TextChanged += (_, _) => Fill();
 
         _count = new TextBlock
@@ -78,16 +79,16 @@ public sealed class TestValueDialog : Window
             Margin = new Avalonia.Thickness(0, 6, 0, 4),
         };
 
-        _value = new TextBox { Watermark = "Value" };
+        _value = new TextBox { Watermark = T("Value") };
         _value.KeyDown += (_, e) => { if (e.Key == Key.Enter) Apply(); };
 
-        _maximum = new TextBox { Watermark = "Maximum" };
+        _maximum = new TextBox { Watermark = T("Maximum") };
         _maximum.KeyDown += (_, e) => { if (e.Key == Key.Enter) Apply(); };
 
-        _set = new Button { Content = "Set", Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        _set = new Button { Content = T("Set"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         _set.Click += (_, _) => Apply();
 
-        _reset = new Button { Content = "Back to normal", Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        _reset = new Button { Content = T("Back to normal"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         _reset.Click += (_, _) =>
         {
             if (Selected is not Row row) return;
@@ -95,14 +96,14 @@ public sealed class TestValueDialog : Window
             After(row.Name);
         };
 
-        var resetAll = new Button { Content = "Clear all" };
+        var resetAll = new Button { Content = T("Clear all") };
         resetAll.Click += (_, _) =>
         {
             _values.ClearAll();
             After((Selected as Row)?.Name);
         };
 
-        var close = new Button { Content = "Close", HorizontalAlignment = HorizontalAlignment.Right };
+        var close = new Button { Content = T("Close"), HorizontalAlignment = HorizontalAlignment.Right };
         close.Click += (_, _) => Close();
 
         var editor = new StackPanel { Spacing = 4 };
@@ -190,8 +191,8 @@ public sealed class TestValueDialog : Window
         _list.SelectedIndex = back >= 0 ? back : (rows.Count > 0 ? 0 : -1);
 
         int all = _baseline.Current.Count + _baseline.Texts.Keys.Count(k => !_baseline.Current.ContainsKey(k));
-        _count.Text = (rows.Count == all ? $"{all} adapters" : $"{rows.Count} / {all} adapters")
-                      + (_values.Count > 0 ? $"  ·  {_values.Count} set by hand" : "");
+        _count.Text = (rows.Count == all ? T("{0} adapters", all) : T("{0} / {1} adapters", rows.Count, all))
+                      + (_values.Count > 0 ? T("  ·  {0} set by hand", _values.Count) : "");
     }
 
     private static Control RowView(Row r)
@@ -223,7 +224,7 @@ public sealed class TestValueDialog : Window
     {
         if (Selected is not Row row)
         {
-            _what.Text = "Pick an adapter.";
+            _what.Text = T("Pick an adapter.");
             _value.Text = _maximum.Text = "";
             _value.IsEnabled = _maximum.IsEnabled = _set.IsEnabled = _reset.IsEnabled = false;
             return;
@@ -245,9 +246,8 @@ public sealed class TestValueDialog : Window
         _maximum.Text = row.IsText ? "" : live.Max.GetValueOrDefault(row.Name, "");
 
         _what.Text = row.IsText
-            ? $"{row.Name} — text. The preview shows this wherever the adapter is named."
-            : $"{row.Name} — a number. With a maximum beside it a bar fills to value / maximum; "
-              + "without one a value between 0 and 100 counts as a percentage.";
+            ? T("{0} — text. The preview shows this wherever the adapter is named.", row.Name)
+            : T("{0} — a number. With a maximum beside it a bar fills to value / maximum; without one a value between 0 and 100 counts as a percentage.", row.Name);
     }
 
     private void Apply()

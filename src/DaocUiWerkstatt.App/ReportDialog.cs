@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using DaocUiWerkstatt.Core.Inspection;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -25,7 +26,7 @@ public sealed class ReportDialog : Window
     {
         _report = report;
 
-        Title = "Inspection report";
+        Title = T("Inspection report");
         Width = 720;
         Height = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -60,10 +61,10 @@ public sealed class ReportDialog : Window
         ScrollViewer.SetHorizontalScrollBarVisibility(text, ScrollBarVisibility.Auto);
         ScrollViewer.SetVerticalScrollBarVisibility(text, ScrollBarVisibility.Auto);
 
-        var save = new Button { Content = "Save as text…", Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var save = new Button { Content = T("Save as text…"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         save.Click += async (_, _) => await SaveAsync();
 
-        var close = new Button { Content = "Close" };
+        var close = new Button { Content = T("Close") };
         close.Click += (_, _) => Close();
 
         var foot = new StackPanel
@@ -87,12 +88,12 @@ public sealed class ReportDialog : Window
     {
         var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save the report",
+            Title = T("Save the report"),
             SuggestedFileName = "inspection-report.txt",
             DefaultExtension = "txt",
             FileTypeChoices = new[]
             {
-                new FilePickerFileType("Text file") { Patterns = new[] { "*.txt" } },
+                new FilePickerFileType(T("Text file")) { Patterns = new[] { "*.txt" } },
             },
         });
         if (target?.TryGetLocalPath() is not string path) return;
@@ -100,11 +101,11 @@ public sealed class ReportDialog : Window
         try
         {
             await File.WriteAllTextAsync(path, _report.ToText());
-            Title = "Inspection report — saved to " + System.IO.Path.GetFileName(path);
+            Title = T("Inspection report — saved to ") + System.IO.Path.GetFileName(path);
         }
         catch (Exception ex)
         {
-            Title = "Inspection report — could not save: " + ex.Message;
+            Title = T("Inspection report — could not save: ") + ex.Message;
         }
     }
 

@@ -6,6 +6,7 @@ using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
 using SkiaSharp;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -58,7 +59,7 @@ public sealed class PickerDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = Brush.Parse("#1b1713");
 
-        _filter = new TextBox { Watermark = "Filter…", Margin = new Avalonia.Thickness(0, 0, 0, 6) };
+        _filter = new TextBox { Watermark = T("Filter…"), Margin = new Avalonia.Thickness(0, 0, 0, 6) };
         _filter.TextChanged += (_, _) => Fill();
 
         _list = new ListBox
@@ -67,10 +68,10 @@ public sealed class PickerDialog : Window
         };
         _list.DoubleTapped += (_, _) => Accept();
 
-        var cancel = new Button { Content = "Cancel", HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = new Button { Content = T("Cancel"), HorizontalAlignment = HorizontalAlignment.Right };
         cancel.Click += (_, _) => Close();
 
-        var ok = new Button { Content = "Choose", Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var ok = new Button { Content = T("Choose"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         ok.Click += (_, _) => Accept();
 
         var foot = new StackPanel
@@ -243,20 +244,20 @@ public sealed class PickerDialog : Window
     private static (SKBitmap?, string) TemplateShot(RenderContext ctx, string name)
     {
         if (string.Equals(name, "none", StringComparison.OrdinalIgnoreCase))
-            return (null, "none — the element stays invisible on purpose.");
+            return (null, T("none — the element stays invisible on purpose."));
 
         if (Core.Ingest.PackageLoader.FindTemplate(ctx.Package, name) is not { } tpl)
-            return (null, "No template of that name is in the package.");
+            return (null, T("No template of that name is in the package."));
 
         var plan = TemplatePreview.Plan(ctx.Package, tpl);
         var bmp = TemplatePreview.Render(ctx.Textures, plan);
 
         string note = bmp is not null
-            ? $"{bmp.Width} × {bmp.Height} px"
-              + (plan.Through.Length > 0 ? $" · through <{plan.Through}> · {Xml.NameOf(plan.Node)}" : "")
+            ? T("{0} × {1} px", bmp.Width, bmp.Height)
+              + (plan.Through.Length > 0 ? T(" · through <{0}> · {1}", plan.Through, Xml.NameOf(plan.Node)) : "")
             : plan.Shape == TemplateShape.None
-                ? "This template carries no texture of its own and nothing it names draws one."
-                : "Nothing was drawn — the texture is missing, unreadable, or in the game folder.";
+                ? T("This template carries no texture of its own and nothing it names draws one.")
+                : T("Nothing was drawn — the texture is missing, unreadable, or in the game folder.");
 
         return (bmp, note);
     }

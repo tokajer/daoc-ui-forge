@@ -2,6 +2,7 @@ using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Reference;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -27,7 +28,7 @@ public readonly record struct Choice(string Label, string Value, string Hint = "
 public static class ChoiceList
 {
     /// <summary>The empty entry every list starts with.</summary>
-    public static readonly Choice None = new("— none —", "");
+    public static readonly Choice None = new(T("— none —"), "");
 
     /// <summary>
     /// Every template in the package, sorted by name, with its type as the
@@ -51,7 +52,7 @@ public static class ChoiceList
 
         list.Sort(static (a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
         list.Insert(0, None);
-        list.Insert(1, new Choice("none", "none", "invisible on purpose"));
+        list.Insert(1, new Choice("none", "none", T("invisible on purpose")));
         return list;
     }
 
@@ -78,7 +79,7 @@ public static class ChoiceList
                     ? t.Key[..^"Template".Length]
                     : t.Key,
                 t.Key,
-                $"{t.Key} · {t.Value.Count}"))
+                T("{0} · {1}", t.Key, t.Value.Count)))
             .OrderBy(c => c.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -95,7 +96,7 @@ public static class ChoiceList
 
         if (pkg.Templates.TryGetValue("FullResizeImageTemplate", out var byName))
             foreach (string name in byName.Keys)
-                list.Add(new Choice(name, name, "full resize image"));
+                list.Add(new Choice(name, name, T("full resize image")));
 
         list.Sort(static (a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
         list.Insert(0, None);
@@ -106,7 +107,7 @@ public static class ChoiceList
     public static List<Choice> Fonts(Package pkg)
     {
         var list = pkg.Fonts
-            .Select(f => new Choice(f.Key, f.Key, $"{f.Value.Height:0} px line"))
+            .Select(f => new Choice(f.Key, f.Key, T("{0:0} px line", f.Value.Height)))
             .OrderBy(c => c.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -151,7 +152,7 @@ public static class ChoiceList
             string text = Xml.Tx(def, XmlEdit.TextKey(def));
             string type = ControlSchema.NameOf(def.Name.LocalName);
 
-            list.Add(new Choice(id, id, text.Length > 0 ? $"{type} - {Shorten(text, 24)}" : type));
+            list.Add(new Choice(id, id, text.Length > 0 ? T("{0} - {1}", type, Shorten(text, 24)) : type));
         }
 
         list.Sort(static (a, b) => Compare(a.Value, b.Value));

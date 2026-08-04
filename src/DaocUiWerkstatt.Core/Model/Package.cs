@@ -78,6 +78,42 @@ public sealed class Package
     /// </summary>
     public HashSet<string> DirtyFiles { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Files this session copied into the package that are not XML — an
+    /// imported texture or TTF (<see cref="Editing.ResourceImport"/>).
+    ///
+    /// <para><see cref="Editing.PackageWriter.ChangedFiles"/> answers with the
+    /// documents that have to be serialised again; a binary has no document, so
+    /// without this list an imported file would ride along in a ZIP export and
+    /// be missing from "save changes" — the one route people use when the
+    /// package folder is the game's own.</para>
+    /// </summary>
+    public HashSet<string> AddedFiles { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The game installation's folder, when one is set — DAoCEd's
+    /// <c>GameDir</c>. Null means textures under <c>atlantis/</c> stay
+    /// unloadable, which is what they were before this existed.
+    /// </summary>
+    public string? GameFolder { get; set; }
+
+    /// <summary>
+    /// The game folder's assets: normalised relative path → the file's place on
+    /// disk. Indexed rather than read in, and deliberately <b>not</b> part of
+    /// <see cref="Files"/>: those files belong to the game, not to the package,
+    /// and an export that carried them would ship gigabytes of somebody else's
+    /// artwork (see <see cref="Ingest.GameFolder"/>).
+    /// </summary>
+    public Dictionary<string, string> GameFiles { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Texture names the drawing layer resolved out of the game folder rather
+    /// than out of the package. They are correct — the game has those files —
+    /// but they are the reason a package can look complete here and empty on
+    /// somebody else's installation, so the report names them.
+    /// </summary>
+    public HashSet<string> GameFolderTextures { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The original spelling of a file path, or the key itself when unknown.</summary>
     public string PathOf(string key) =>
         OriginalPaths.TryGetValue(key, out var p) ? p : key;

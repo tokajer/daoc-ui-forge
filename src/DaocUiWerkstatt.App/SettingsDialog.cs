@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using DaocUiWerkstatt.Core.Settings;
 using SkiaSharp;
 using static DaocUiWerkstatt.App.FieldControls;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -31,7 +32,7 @@ public sealed class SettingsDialog : Window
     {
         var draft = settings.Copy();
 
-        Title = "Settings";
+        Title = T("Settings");
         Width = 560;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -39,12 +40,12 @@ public sealed class SettingsDialog : Window
         Background = Brush.Parse("#1b1713");
 
         var body = new StackPanel { Margin = new Avalonia.Thickness(16), Spacing = 10 };
-        body.Children.Add(Group("Program", ProgramRows(draft)));
-        body.Children.Add(Group("Preview", PreviewRows(draft)));
-        body.Children.Add(Group("Files", FileRows(draft)));
+        body.Children.Add(Group(T("Program"), ProgramRows(draft)));
+        body.Children.Add(Group(T("Preview"), PreviewRows(draft)));
+        body.Children.Add(Group(T("Files"), FileRows(draft)));
 
-        var ok = new Button { Content = "Save", Margin = new Avalonia.Thickness(0, 0, 6, 0) };
-        var cancel = new Button { Content = "Cancel" };
+        var ok = new Button { Content = T("Save"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = T("Cancel") };
 
         ok.Click += (_, _) => { _result = draft; Close(); };
         cancel.Click += (_, _) => Close();
@@ -72,16 +73,47 @@ public sealed class SettingsDialog : Window
     {
         var g = NewRows();
 
-        Row(g, "Package folder", Browse(
+        // English is the project's language and German the selectable second
+        // one. "Whatever the system says" is the first entry rather than a
+        // checkbox: it is a third answer, not a modifier on the other two.
+        var languages = new List<string> { T("Use the system's language") };
+        languages.AddRange(Core.Localization.Strings.Languages.Select(l => l.Name));
+
+        var language = new ComboBox
+        {
+            ItemsSource = languages,
+            SelectedIndex = s.Language is null
+                ? 0
+                : 1 + Math.Max(0, Core.Localization.Strings.Languages
+                    .ToList().FindIndex(l => l.Code == s.Language)),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        language.SelectionChanged += (_, _) =>
+            s.Language = language.SelectedIndex <= 0
+                ? null
+                : Core.Localization.Strings.Languages[language.SelectedIndex - 1].Code;
+
+        Row(g, T("Language"), language);
+        Note(g, T("English is the language this editor is written in; anything a translation does not cover falls back to it. Numbers stay as the XML writes them in either language."), Faint);
+
+        Row(g, T("Package folder"), Browse(
             s.PackageFolder ?? "",
             v => s.PackageFolder = Blank(v),
-            "Choose the folder your UI packages live in"));
-        Note(g, "Where “Open folder…” and the save pickers start. In a game "
-                + "installation that is ui/custom.", Faint);
+            T("Choose the folder your UI packages live in")));
+        Note(g, T("Where “Open folder…” and the save pickers start. In a game installation that is ui/custom."), Faint);
+
+        // DAoCEd's GameDir. It stayed out of this dialog until the loading
+        // existed, on the grounds that a setting which does nothing is worse
+        // than no setting (see AppSettings.GameFolder).
+        Row(g, T("Game folder"), Browse(
+            s.GameFolder ?? "",
+            v => s.GameFolder = Blank(v),
+            T("Choose the DAoC installation")));
+        Note(g, T("The installation itself, the folder holding atlantis/. A package may point at the game's own textures — atlantis/emoticons.tga is a correct reference — and without this they can only be hatched. The folder is read, never written, and never becomes part of your package."), Faint);
 
         var reopen = new CheckBox
         {
-            Content = "Reopen the last package at startup",
+            Content = T("Reopen the last package at startup"),
             IsChecked = s.ReopenLastPackage,
             FontSize = 12,
         };
@@ -105,7 +137,7 @@ public sealed class SettingsDialog : Window
 
         var gradient = new CheckBox
         {
-            Content = "Use the preview's own gradient",
+            Content = T("Use the preview's own gradient"),
             IsChecked = s.StageColor is null,
             FontSize = 12,
         };
@@ -117,21 +149,20 @@ public sealed class SettingsDialog : Window
         };
 
         Wide(g, gradient);
-        Row(g, "Stage colour", stage);
-        Note(g, "Behind the window.", Faint);
+        Row(g, T("Stage colour"), stage);
+        Note(g, T("Behind the window."), Faint);
 
-        Row(g, "Selection colour", ColorRow(
+        Row(g, T("Selection colour"), ColorRow(
             () => Parse(s.SelectionColor, new SKColor(255, 80, 60)),
             c => s.SelectionColor = Hex(c),
             alpha: false));
 
-        Row(g, "Backdrop image", Browse(
+        Row(g, T("Backdrop image"), Browse(
             s.BackdropImage ?? "",
             v => s.BackdropImage = Blank(v),
-            "Choose a picture to put behind the window",
+            T("Choose a picture to put behind the window"),
             file: true));
-        Note(g, "Shown when “Game backdrop” is ticked. Without one the backdrop is "
-                + "the painted stand-in: sky, grass, ground and no more.", Faint);
+        Note(g, T("Shown when “Game backdrop” is ticked. Without one the backdrop is the painted stand-in: sky, grass, ground and no more."), Faint);
 
         return g;
     }
@@ -140,24 +171,20 @@ public sealed class SettingsDialog : Window
     {
         var g = NewRows();
 
-        Row(g, "Tag line", Field(s.TagLine ?? "", v => s.TagLine = Blank(v)));
-        Note(g, "A comment put at the top of a file this editor creates — a new "
-                + "window, say. Files that were loaded keep their own bytes, so "
-                + "nothing is added to those.", Faint);
+        Row(g, T("Tag line"), Field(s.TagLine ?? "", v => s.TagLine = Blank(v)));
+        Note(g, T("A comment put at the top of a file this editor creates — a new window, say. Files that were loaded keep their own bytes, so nothing is added to those."), Faint);
 
         var warn = new CheckBox
         {
-            Content = "Ask before deleting",
+            Content = T("Ask before deleting"),
             IsChecked = s.WarnBeforeDeleting,
             FontSize = 12,
         };
         warn.IsCheckedChanged += (_, _) => s.WarnBeforeDeleting = warn.IsChecked == true;
         Wide(g, warn);
-        Note(g, "There is no undo yet, so this stays on unless you mean it.", Warn);
+        Note(g, T("There is no undo yet, so this stays on unless you mean it."), Warn);
 
-        Note(g, "Indentation, blank lines and the encoding are not settings here: a "
-                + "file keeps its own, and a created one is laid out like the file "
-                + "beside it.", Faint);
+        Note(g, T("Indentation, blank lines and the encoding are not settings here: a file keeps its own, and a created one is laid out like the file beside it."), Faint);
 
         return g;
     }

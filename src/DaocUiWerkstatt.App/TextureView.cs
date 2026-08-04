@@ -8,6 +8,7 @@ using Avalonia.Platform;
 using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Render;
 using static DaocUiWerkstatt.App.FieldControls;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -62,7 +63,7 @@ public sealed class TextureView : UserControl
         {
             stack.Children.Add(new TextBlock
             {
-                Text = "Pick a texture on the left.",
+                Text = T("Pick a texture on the left."),
                 Foreground = Dim,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
@@ -92,7 +93,7 @@ public sealed class TextureView : UserControl
         HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock
         {
-            Text = "Texture",
+            Text = T("Texture"),
             Foreground = Brush.Parse("#d8c9a4"),
             FontSize = 12,
         },
@@ -106,18 +107,18 @@ public sealed class TextureView : UserControl
     {
         var bar = new WrapPanel { Orientation = Orientation.Horizontal };
 
-        var change = new Button { Content = "Change…", FontSize = 11, Padding = new Thickness(7, 3) };
-        ToolTip.SetTip(change, "Rename it, or point it at another file");
+        var change = new Button { Content = T("Change…"), FontSize = 11, Padding = new Thickness(7, 3) };
+        ToolTip.SetTip(change, T("Rename it, or point it at another file"));
         change.Click += (_, _) => EditRequested?.Invoke(this, entry);
 
         var delete = new Button
         {
-            Content = "Delete",
+            Content = T("Delete"),
             FontSize = 11,
             Padding = new Thickness(7, 3),
             Foreground = Brush.Parse("#e08a6a"),
         };
-        ToolTip.SetTip(delete, "Remove the declaration from the package");
+        ToolTip.SetTip(delete, T("Remove the declaration from the package"));
         delete.Click += (_, _) => DeleteRequested?.Invoke(this, entry);
 
         bar.Children.Add(change);
@@ -130,7 +131,7 @@ public sealed class TextureView : UserControl
     {
         var g = NewRows();
 
-        Row(g, "File", new TextBlock
+        Row(g, T("File"), new TextBlock
         {
             Text = entry.Path.Length > 0 ? entry.Path : "—",
             Foreground = Faint,
@@ -139,11 +140,11 @@ public sealed class TextureView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        Row(g, "Used", new TextBlock
+        Row(g, T("Used"), new TextBlock
         {
             Text = entry.Uses == 0
-                ? "by nothing in this package"
-                : $"{entry.Uses} time{(entry.Uses == 1 ? "" : "s")}",
+                ? T("by nothing in this package")
+                : T("{0} time{1}", entry.Uses, (entry.Uses == 1 ? "" : "s")),
             Foreground = entry.Uses == 0 ? Warn : Dim,
             FontSize = 11.5,
             VerticalAlignment = VerticalAlignment.Center,
@@ -165,34 +166,32 @@ public sealed class TextureView : UserControl
         {
             Wide(g, new TextBlock
             {
-                Text = "The texture could not be loaded — the file is missing from the " +
-                       "package, or its format cannot be read. A path into the game folder " +
-                       "(atlantis/…) is correct but only readable with the game installed.",
+                Text = T("The texture could not be loaded — the file is missing from the package, or its format cannot be read. A path into the game folder (atlantis/…) is correct but only readable with the game installed."),
                 Foreground = Warn,
                 FontSize = 11.5,
                 TextWrapping = TextWrapping.Wrap,
             });
-            return Group("Preview", g);
+            return Group(T("Preview"), g);
         }
 
         var marks = TextureCatalog.SlicesOf(ctx.Package, entry.Name);
 
-        Row(g, "Size", new TextBlock
+        Row(g, T("Size"), new TextBlock
         {
-            Text = $"{tex.Width} × {tex.Height} pixels",
+            Text = T("{0} × {1} pixels", tex.Width, tex.Height),
             Foreground = Dim,
             FontSize = 11.5,
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        Row(g, "Slices", new TextBlock
+        Row(g, T("Slices"), new TextBlock
         {
             Text = marks.Count switch
             {
-                0 => "no template cuts a piece out of it",
-                1 => "1 template cuts a piece out of it",
-                _ => $"{marks.Count} templates cut pieces out of it"
-                     + (marks.Count > MaxMarks ? $" ({MaxMarks} framed)" : ""),
+                0 => T("no template cuts a piece out of it"),
+                1 => T("1 template cuts a piece out of it"),
+                _ => T("{0} templates cut pieces out of it", marks.Count)
+                     + (marks.Count > MaxMarks ? T(" ({0} framed)", MaxMarks) : ""),
             },
             Foreground = Dim,
             FontSize = 11.5,
@@ -201,7 +200,7 @@ public sealed class TextureView : UserControl
         });
 
         Wide(g, ImageBox(tex, marks));
-        return Group("Preview", g);
+        return Group(T("Preview"), g);
     }
 
     /// <summary>
@@ -239,7 +238,7 @@ public sealed class TextureView : UserControl
                 BorderThickness = new Thickness(1),
                 Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
             };
-            ToolTip.SetTip(frame, $"{m.Template}  ({m.X:0},{m.Y:0}) {m.Width:0}×{m.Height:0}");
+            ToolTip.SetTip(frame, T("{0}  ({1:0},{2:0}) {3:0}×{4:0}", m.Template, m.X, m.Y, m.Width, m.Height));
 
             string name = m.Template;
             frame.PointerPressed += (_, _) => TemplateRequested?.Invoke(this, name);

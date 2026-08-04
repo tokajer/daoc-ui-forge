@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -64,7 +65,7 @@ public sealed class TextureCoordinateDialog : Window
         _ctx = ctx;
         _tpl = tpl;
 
-        Title = "Texture editor — " + Xml.NameOf(tpl, tpl.Name.LocalName);
+        Title = T("Texture editor — ") + Xml.NameOf(tpl, tpl.Name.LocalName);
         Width = 900;
         Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -120,10 +121,10 @@ public sealed class TextureCoordinateDialog : Window
             Content = _canvas,
         };
 
-        var ok = new Button { Content = "OK", Margin = new Thickness(0, 0, 6, 0) };
+        var ok = new Button { Content = T("OK"), Margin = new Thickness(0, 0, 6, 0) };
         ok.Click += (_, _) => { _accepted = true; Close(); };
 
-        var cancel = new Button { Content = "Cancel" };
+        var cancel = new Button { Content = T("Cancel") };
         cancel.Click += (_, _) => Close();
 
         var head = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
@@ -188,7 +189,7 @@ public sealed class TextureCoordinateDialog : Window
 
         _quiet = true;
         _points.ItemsSource = _all
-            .Select(p => $"{p.Tag}  ({p.X:0},{p.Y:0})")
+            .Select(p => T("{0}  ({1:0},{2:0})", p.Tag, p.X, p.Y))
             .ToList();
         _points.SelectedIndex = _all.Count == 0 ? -1 : Math.Clamp(keep, 0, _all.Count - 1);
         _quiet = false;
@@ -211,8 +212,8 @@ public sealed class TextureCoordinateDialog : Window
             _x.Text = p.X.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             _y.Text = p.Y.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             _size.Text = p.Width > 0 && p.Height > 0
-                ? $"{p.Width:0} × {p.Height:0} px"
-                : "no size — the template does not say how much it takes";
+                ? T("{0:0} × {1:0} px", p.Width, p.Height)
+                : T("no size — the template does not say how much it takes");
             _x.IsEnabled = _y.IsEnabled = true;
         }
         else
@@ -259,14 +260,12 @@ public sealed class TextureCoordinateDialog : Window
         {
             _canvas.Width = _canvas.Height = 1;
             _note.Text = texName.Length == 0
-                ? "This template names no texture, so there is nothing to point into."
-                : $"The texture “{texName}” could not be loaded — it is missing from the "
-                  + "package, unreadable, or in the game folder (atlantis/…).";
+                ? T("This template names no texture, so there is nothing to point into.")
+                : T("The texture “{0}” could not be loaded — it is missing from the package, unreadable, or in the game folder (atlantis/…).", texName);
             return;
         }
 
-        _note.Text = $"{texName} — {tex.Width} × {tex.Height} px. "
-                     + "Drag a frame to move it; the arrow keys nudge the picked one by a pixel.";
+        _note.Text = T("{0} — {1} × {2} px. Drag a frame to move it; the arrow keys nudge the picked one by a pixel.", texName, tex.Width, tex.Height);
 
         _canvas.Width = tex.Width * _zoom;
         _canvas.Height = tex.Height * _zoom;

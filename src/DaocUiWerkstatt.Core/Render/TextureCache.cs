@@ -1,3 +1,4 @@
+using DaocUiWerkstatt.Core.Diagnostics;
 using DaocUiWerkstatt.Core.Formats;
 using DaocUiWerkstatt.Core.Ingest;
 using DaocUiWerkstatt.Core.Model;
@@ -31,7 +32,14 @@ public sealed class TextureCache : IDisposable
 
     public TextureCache(Package pkg) => _pkg = pkg;
 
-    /// <summary>Decoded texture for a file path (cached).</summary>
+    /// <summary>
+    /// Decoded texture for a file path (cached).
+    ///
+    /// <para>The package is asked first and the game folder second, which is the
+    /// order the client uses: <c>ui/custom</c> overrides the default interface.
+    /// Without a game folder the second half does nothing and the behaviour is
+    /// what it always was (<see cref="Ingest.GameFolder"/>).</para>
+    /// </summary>
     public SKBitmap? Load(string? path)
     {
         if (string.IsNullOrEmpty(path)) return null;
@@ -39,10 +47,23 @@ public sealed class TextureCache : IDisposable
         if (_cache.TryGetValue(key, out var hit)) return hit;
 
         SKBitmap? res = null;
+        byte[]? data = null;
         string? fileKey = FileResolver.Find(_pkg.Files, path);
+        bool fromGame = false;
+
         if (fileKey is not null)
         {
-            byte[] data = _pkg.Files[fileKey];
+            data = _pkg.Files[fileKey];
+        }
+        else if (GameFolder.Find(_pkg, path) is string gameKey)
+        {
+            fileKey = gameKey;
+            data = GameFolder.Read(_pkg, gameKey);
+            fromGame = true;
+        }
+
+        if (data is not null && fileKey is not null)
+        {
             try
             {
                 if (fileKey.EndsWith(".tga", StringComparison.OrdinalIgnoreCase))
@@ -52,13 +73,44 @@ public sealed class TextureCache : IDisposable
                 else
                     res = SKBitmap.Decode(data); // PNG/JPG/BMP through Skia
             }
-            catch
+            catch (Exception ex)
             {
-                res = null; // pass over a damaged file silently, as the original does
+                // The original passes over a damaged file silently. Drawing
+                // still carries on without it — one broken sprite must not take
+                // the window down — but the reason is said once, which is all
+                // the caching makes it worth saying.
+                Log.Default.Warn("Texture", $"{fileKey} will not decode: {ex.Message}");
+                res = null;
             }
+
+            if (res is null)
+                Log.Default.Warn("Texture", $"{fileKey} decoded to nothing.");
         }
+
         _cache[key] = res;
+        _fromGameFolder[key] = res is not null && fromGame;
         return res;
+    }
+
+    /// <summary>
+    /// Which cached paths were answered by the game folder. Kept per path
+    /// rather than per texture name, because that is the level the answer is
+    /// decided at — two names may point at one file.
+    /// </summary>
+    private readonly Dictionary<string, bool> _fromGameFolder = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Forget one path, so the next request goes back to disk. Needed after a
+    /// file is imported into the package: a failure is cached too, so a texture
+    /// that was missing a moment ago would otherwise stay missing until the
+    /// package is reloaded.
+    /// </summary>
+    public void Forget(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        string key = FileResolver.NormPath(path);
+        if (_cache.Remove(key, out var bmp)) bmp?.Dispose();
+        _fromGameFolder.Remove(key);
     }
 
     /// <summary>
@@ -70,7 +122,11 @@ public sealed class TextureCache : IDisposable
         if (string.IsNullOrEmpty(texName)) return null;
         string path = _pkg.Textures.TryGetValue(texName, out var p) ? p : texName;
         var tex = Load(path);
+
         if (tex is null) _pkg.MissingTextures.Add(texName);
+        else if (_fromGameFolder.GetValueOrDefault(FileResolver.NormPath(path)))
+            _pkg.GameFolderTextures.Add(texName);
+
         return tex;
     }
 
@@ -126,5 +182,6 @@ public sealed class TextureCache : IDisposable
     {
         foreach (var b in _cache.Values) b?.Dispose();
         _cache.Clear();
+        _fromGameFolder.Clear();
     }
 }

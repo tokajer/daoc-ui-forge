@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -218,7 +219,7 @@ public static class ElementEditor
     public static XElement Create(XElement parent, string type, XNode? after = null)
     {
         if (string.IsNullOrWhiteSpace(type))
-            throw new ArgumentException("A control needs a type.", nameof(type));
+            throw new ArgumentException(T("A control needs a type."), nameof(type));
 
         var def = new XElement(parent.Name.Namespace + type.Trim());
 
@@ -289,7 +290,7 @@ public static class ElementEditor
     private static string CommentText(string text)
     {
         string body = text.Replace("--", "-").Trim();
-        return body.Length == 0 ? " " : $" {body} ";
+        return body.Length == 0 ? " " : T(" {0} ", body);
     }
 
     /// <summary>

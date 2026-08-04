@@ -86,8 +86,14 @@ The ported counterparts in the current repository:
 | Textureeditor (DAoCEd)              | `Core/Editing/TextureCoordinates.cs`, `App/TextureCoordinateDialog.cs` | done, tested |
 | Ressourcen change/delete (DAoCEd)   | `TextureCatalog.Edit`/`Delete`, `App/TextureFileDialog.cs` | done, tested |
 | include chain (DAoCEd's window list)| `Core/Inspection/IncludeChain.cs`               | done, tested |
-| `ClientLoadAction` (game folder)    | newly possible on the desktop                   | **open** |
-| `CreateFontAction` (create a TTF)   | newly possible on the desktop                   | **open** |
+| `ShowLogAction`, `Log`, `LogDialog` | `Core/Diagnostics/Log.cs`, `App/LogDialog.cs`   | done, tested |
+| `GameDir` (`ClientLoadAction`)      | `Core/Ingest/GameFolder.cs`                     | done, tested |
+| `ImportFileAction`, `Importer`      | `Core/Editing/ResourceImport.cs`, `App/FileView.cs` | done, tested |
+| resource list (DAoCEd has none)     | `Core/Editing/FileCatalog.cs`                   | done, tested |
+| `CreateFontAction` (see §5c)        | `Core/Editing/FontCatalog.cs`, `App/FontDialog.cs` | done, tested |
+| `PreviewAction`, `WindowStack`, `CloseAllAction` | `App/PreviewWindow.cs`, `App/WindowStack.cs` | done |
+| tab assignment moved in one step    | `Core/Editing/TabEditor.MoveMember`             | done, tested |
+| the interface in a second language  | `Core/Localization/Strings.cs` + `de.json`      | done, tested |
 
 ## 3. Technical decisions (and why)
 
@@ -333,6 +339,25 @@ checklist.
   alignment has no effect. Clipping to 0 makes text fields vanish. For alignment
   `w = 0` nevertheless still applies (the original deliberately writes `w||0`).
 
+## 5c. Two of DAoCEd's own tools that are not worth copying
+
+- **`CreateFontAction` writes `test.jpg`.** Its `FontGeneratorDialog` picks a
+  system font, a style and a size, and its `FontGenerator` then renders the
+  characters into a bitmap and writes the result to a hard-coded `test.jpg` in
+  the working directory — a format the client does not read, with no route into
+  the package at all. It is an unfinished experiment, and porting it faithfully
+  would port something that has never been useful. What the format actually
+  wants is a `<TTFFont><Name><File><Height>` declaration, which is what
+  `Core/Editing/FontCatalog.cs` does; `ResourceImport` puts the TTF itself in.
+- **`ClientLoadAction` only starts `camelot.exe`.** It reads
+  `Settings.getProperty("GameDir")` and executes the client. The useful thing
+  about that setting is the folder itself: a package legitimately points at
+  `atlantis/emoticons.tga`, which the game has and the package does not (§4).
+  `Core/Ingest/GameFolder.cs` indexes it so those elements draw — **indexed,
+  never loaded**, because a DAoC installation is gigabytes and anything in
+  `Package.Files` becomes part of the package for `PackageWriter`. A ZIP export
+  must never ship the game's artwork.
+
 ## 5b. Traps of the port itself (found the hard way)
 
 - **`.ToString()` on a number is locale-dependent.** Where the decimal separator is
@@ -397,7 +422,27 @@ checklist.
   source rectangle before the layout.
 - **Drive the real app before calling app work done.** Both faults above pass every
   unit test and every build: they only show up on screen. The two that were caught
-  this way had been invisible for a full feature.
+  this way had been invisible for a full feature. Session (10) added two more of
+  the same kind: a toolbar that grew past the window width and **clipped** four
+  buttons away (a `StackPanel` does that silently — the stage bar is a
+  `WrapPanel` for exactly this reason), and a list count still reading "107
+  windows" in a German interface because the noun was a bare word with no space
+  in it.
+- **A translated interface needs `InvariantGlobalization` off, and that arms the
+  decimal separator trap.** Under it `CurrentUICulture` is always the invariant
+  culture, so "use the system's language" can never find anything. With it off,
+  `5.5.ToString()` on a German machine gives "5,5" — so **every number written
+  into the XML goes through the invariant culture explicitly**
+  (`XmlEdit.SetSub(node, double, …)`), and `Core/Localization/Strings.T` formats
+  with the invariant culture too. The words change, the numerals do not: a field
+  that showed "10,5" and wrote 10 would be that trap with a translation layer
+  over it.
+- **A process-wide language makes the test run serial.** `Strings` is global by
+  design — one program, one language, nothing has to be told which. That makes a
+  test switching it a test that changes global state, and xunit runs collections
+  in parallel, so a test asserting on an English message can read it mid-switch.
+  `tests/…/AssemblyInfo.cs` disables parallelisation rather than putting a lock
+  around the language that every future test would have to remember.
 
 ## 6. Building and testing
 
@@ -430,11 +475,12 @@ Checkpoints settled that way (do not reopen them):
 
 Still open:
 
-5. ~~**The drawing layer has not a single test.**~~ — `ElementRenderer` and
-   `WindowRenderer` have 46 cases between them, and the geometry rules from §4 are
-   pinned down. What stays open are tests of their own for `NineSlice`
-   (`drawHResize`/`drawVResize`) and `TextureCache`; so far those only run
-   indirectly through the pixel tests.
+5. ~~**The drawing layer has not a single test.**~~ — settled 2026-08-04:
+   `ElementRenderer` and `WindowRenderer` have 46 cases between them, and
+   `NineSliceTests.cs` (9) and `TextureCacheTests.cs` (12) now cover the two
+   that only ran indirectly through the pixel tests. The tiling rule of §4 is
+   pinned down by a two-colour repeat tile: tiled it alternates, stretched it
+   would be a gradient, so one pixel tells the two readings apart.
 
 ### Local means of inspection (both **gitignored**, not in the repository)
 
@@ -501,13 +547,21 @@ in `Core/Editing/` for exactly that reason.
    `App/ElementMenu.cs`, plus `Core/Inspection/IncludeChain.cs`. The same
    session fixed the two geometry rules in §4 that made `community_window` come
    out unlike the game's.
-7. **Localisation**: English is the primary language, German a selectable second
-   one. Collect user-visible strings while doing so instead of scattering them
-   further. Note that this needs `InvariantGlobalization` off, which arms the
-   decimal-separator trap — see §5.
-8. **New functions the desktop makes possible**: `ClientLoadAction` (load from
-   the game folder), `CreateFontAction` (create a TTF), and copying a texture
-   file into the package rather than only declaring a path to one.
+7. ~~**Localisation**~~ — done 2026-08-04: `Core/Localization/Strings.cs` plus
+   `de.json`, 582 strings. **The English sentence is the key**, so there is no
+   `en.json` to keep in step and a missing translation degrades to English
+   rather than to a symbolic key on a button. `InvariantGlobalization` came off
+   for it — see §5b for what that arms and how it is held off.
+8. ~~**New functions the desktop makes possible**~~ — done 2026-08-04:
+   `Core/Ingest/GameFolder.cs` (the installation, indexed not loaded),
+   `Core/Editing/ResourceImport.cs` (a file copied into the package),
+   `Core/Editing/FontCatalog.cs` (a `<TTFFont>` declaration — see §5c for why
+   DAoCEd's own font tool was not copied), plus the log window, the file and
+   font panes, and the full-screen preview with several windows on one stage.
+
+**Every item that stood under "Open" in `FORTSCHRITT.md` is done.** What is
+left is listed there under "Still open": no undo, and a `.git` folder inside a
+package folder being loaded and exported along with it.
 
 After every rendering change, run the ported checks (see
 `.claude/skills/daoc-format/pruefung.md`).

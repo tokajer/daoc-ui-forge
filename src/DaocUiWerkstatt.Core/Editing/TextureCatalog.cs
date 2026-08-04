@@ -2,6 +2,7 @@ using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Ingest;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -172,13 +173,13 @@ public static class TextureCatalog
         file = (file ?? "").Trim();
 
         if (name.Length == 0)
-            throw new ArgumentException("A texture needs a name.");
+            throw new ArgumentException(T("A texture needs a name."));
         if (file.Length == 0)
-            throw new ArgumentException("A texture needs a file to point at.");
+            throw new ArgumentException(T("A texture needs a file to point at."));
         if (NameTaken(pkg, name))
-            throw new ArgumentException($"A texture called “{name}” is already declared.");
+            throw new ArgumentException(T("A texture called “{0}” is already declared.", name));
         if (doc.Root is null)
-            throw new ArgumentException("That file has no root element to put it in.");
+            throw new ArgumentException(T("That file has no root element to put it in."));
 
         var ns = doc.Root.Name.Namespace;
         var node = new XElement(ns + "Texture",
@@ -251,16 +252,16 @@ public static class TextureCatalog
         newFile = (newFile ?? "").Trim();
 
         if (newName.Length == 0)
-            throw new ArgumentException("A texture needs a name.");
+            throw new ArgumentException(T("A texture needs a name."));
         if (newFile.Length == 0)
-            throw new ArgumentException("A texture needs a file to point at.");
+            throw new ArgumentException(T("A texture needs a file to point at."));
 
         if (NodeOf(pkg, oldName) is not { } node)
-            throw new ArgumentException($"No texture called “{oldName}” is declared.");
+            throw new ArgumentException(T("No texture called “{0}” is declared.", oldName));
 
         bool renaming = !string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase);
         if (renaming && NameTaken(pkg, newName))
-            throw new ArgumentException($"A texture called “{newName}” is already declared.");
+            throw new ArgumentException(T("A texture called “{0}” is already declared.", newName));
 
         int renamed = 0;
         if (renaming)
@@ -309,7 +310,7 @@ public static class TextureCatalog
         name = (name ?? "").Trim();
 
         if (NodeOf(pkg, name) is not { } node)
-            throw new ArgumentException($"No texture called “{name}” is declared.");
+            throw new ArgumentException(T("No texture called “{0}” is declared.", name));
 
         int uses = UseCounts(pkg).GetValueOrDefault(name);
 

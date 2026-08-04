@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
 using DaocUiWerkstatt.Core.Render;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -63,7 +64,7 @@ public static class TabEditor
 
         var fresh = new XElement(ns + "Tab",
             new XElement(ns + "Id", id),
-            new XElement(ns + "Name", string.IsNullOrWhiteSpace(name) ? "New tab" : name.Trim()));
+            new XElement(ns + "Name", string.IsNullOrWhiteSpace(name) ? T("New tab") : name.Trim()));
 
         // Behind the last tab, so the new one is drawn rightmost. Without tabs
         // yet, behind the last leaf tag rather than behind a <TabControl>: the
@@ -134,6 +135,38 @@ public static class TabEditor
     }
 
     public static void RemoveMember(XElement member) => XmlEdit.RemoveWithIndent(member);
+
+    /// <summary>
+    /// Put an assignment on a different tab.
+    ///
+    /// <para>DAoCEd has no such action: moving an element from one tab to
+    /// another there is a delete on one list and an add on the other, and the
+    /// control id has to be typed again in between. Two steps, and the first one
+    /// on its own leaves the element visible everywhere — so an interruption
+    /// between them is a silent change to the window.</para>
+    ///
+    /// <para><b>The element does not move with it.</b> A &lt;TabControl&gt; says
+    /// which tab shows which control id; the control itself sits in the window
+    /// and is not owned by a tab. Nothing else has to follow.</para>
+    /// </summary>
+    /// <returns>Whether anything changed.</returns>
+    public static bool MoveMember(XElement member, string tabId)
+    {
+        string now = TabIdOf(member);
+        if (now == tabId) return false;
+
+        XmlEdit.SetSub(member, tabId, "TabId");
+        return true;
+    }
+
+    /// <summary>
+    /// Whether an assignment for this control id is already on that tab. Two
+    /// blocks naming one control on one tab are not an error the game notices,
+    /// but they are noise in the file and a row that cannot be told from its
+    /// twin in the editor.
+    /// </summary>
+    public static bool AlreadyOn(XElement def, string tabId, string controlId) =>
+        Members(def).Any(m => TabIdOf(m) == tabId && ControlIdOf(m) == controlId);
 
     private static XElement Place(XElement def, XElement fresh, XElement? after) =>
         after is null ? XmlEdit.Append(def, fresh) : XmlEdit.InsertFreshAfter(after, fresh);

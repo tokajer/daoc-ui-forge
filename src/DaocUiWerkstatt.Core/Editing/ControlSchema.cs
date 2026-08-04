@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -64,22 +65,22 @@ public static class ControlSchema
     /// <summary>DAoCEd's ControlNode: what every control type carries.</summary>
     public static readonly ControlField[] Common =
     {
-        Str("ControlId", "Control id"),
+        Str("ControlId", T("Control id")),
         Pt("Position", "Position"),
         Aln("Alignment", "Alignment"),
-        Str("ToolTipID", "Tooltip id"),
+        Str("ToolTipID", T("Tooltip id")),
     };
 
     /// <summary>The flags inside an alignment block, in DAoCEd's AlignEditor order.</summary>
     public static readonly (string Tag, string Label)[] AlignmentFlags =
     {
-        ("TopLeft", "Top left"),
-        ("OffsetRight", "Offset right"),
-        ("OffsetBottom", "Offset bottom"),
-        ("GrowWidth", "Grow width"),
-        ("GrowHeight", "Grow height"),
-        ("CenterHorizontally", "Center horizontally"),
-        ("CenterVertically", "Center vertically"),
+        ("TopLeft", T("Top left")),
+        ("OffsetRight", T("Offset right")),
+        ("OffsetBottom", T("Offset bottom")),
+        ("GrowWidth", T("Grow width")),
+        ("GrowHeight", T("Grow height")),
+        ("CenterHorizontally", T("Center horizontally")),
+        ("CenterVertically", T("Center vertically")),
     };
 
     private static readonly Dictionary<string, ControlField[]> ByType =
@@ -89,19 +90,19 @@ public static class ControlSchema
             {
                 Tpl("TemplateName", "Template"),
                 Txt("Label", "Label"),
-                Evt("OnClickEvent", "On click"),
-                Evt("OnShiftClickEvent", "On shift-click"),
-                Ada("ColorAdapter", "Color adapter"),
+                Evt("OnClickEvent", T("On click")),
+                Evt("OnShiftClickEvent", T("On shift-click")),
+                Ada("ColorAdapter", T("Color adapter")),
                 Ada("Adapter", "Adapter"),
-                Aln("LabelAlignment", "Text alignment"),
+                Aln("LabelAlignment", T("Text alignment")),
             },
 
             ["ChatControlDef"] = new[]
             {
                 Tpl("TemplateName", "Template"),
-                Int("LinePadding", "Line padding"),
-                Str("BufferName", "Buffer name"),
-                Pt("TextOffset", "Text offset"),
+                Int("LinePadding", T("Line padding")),
+                Str("BufferName", T("Buffer name")),
+                Pt("TextOffset", T("Text offset")),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
             },
@@ -110,10 +111,10 @@ public static class ControlSchema
             {
                 Tpl("TemplateName", "Template"),
                 Ada("AdapterName", "Adapter"),
-                Ada("TextAdapterName", "Text adapter"),
+                Ada("TextAdapterName", T("Text adapter")),
                 Txt("Data", "Text"),
-                Int("LabelWidth", "Label width"),
-                Evt("OnClickEvent", "On click"),
+                Int("LabelWidth", T("Label width")),
+                Evt("OnClickEvent", T("On click")),
             },
 
             ["ClickableEditBoxDef"] = new[]
@@ -121,13 +122,13 @@ public static class ControlSchema
                 Tpl("TemplateName", "Template"),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
-                Int("MaxCharacters", "Max characters"),
+                Int("MaxCharacters", T("Max characters")),
             },
 
             ["ComboBoxDef"] = new[]
             {
                 Tpl("TemplateName", "Template"),
-                Evt("OnChangeEvent", "On change"),
+                Evt("OnChangeEvent", T("On change")),
                 Ada("AdapterName", "Adapter"),
             },
 
@@ -141,7 +142,7 @@ public static class ControlSchema
 
             ["DockableIconDef"] = new[]
             {
-                Tpl("IconTemplateName", "Icon template"),
+                Tpl("IconTemplateName", T("Icon template")),
                 Tpl("TemplateName", "Template"),
             },
 
@@ -149,7 +150,7 @@ public static class ControlSchema
             {
                 F("TextureName", "Texture", FieldKind.Texture),
                 Pt("Dimensions", "Size"),
-                Pt("TextureCoords", "Texture coords"),
+                Pt("TextureCoords", T("Texture coords")),
             },
 
             ["EditBoxDef"] = new[]
@@ -158,7 +159,7 @@ public static class ControlSchema
                 Ada("AdapterName", "Adapter"),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
-                Int("MaxCharacters", "Max characters"),
+                Int("MaxCharacters", T("Max characters")),
             },
 
             ["FullResizeImageDef"] = new[]
@@ -172,22 +173,22 @@ public static class ControlSchema
             {
                 Tpl("TemplateName", "Template"),
                 Int("Width", "Width"),
-                Evt("OnClickEvent", "On click"),
+                Evt("OnClickEvent", T("On click")),
                 Txt("Label", "Label"),
-                Int("LabelIndent", "Label indent"),
-                Aln("LabelAlignment", "Text alignment"),
+                Int("LabelIndent", T("Label indent")),
+                Aln("LabelAlignment", T("Text alignment")),
             },
 
             ["HorizontalResizeImageButtonDef"] = new[]
             {
-                Tpl("ImageAreaTemplateName", "Image template"),
-                Tpl("HRButtonTemplateName", "Button template"),
+                Tpl("ImageAreaTemplateName", T("Image template")),
+                Tpl("HRButtonTemplateName", T("Button template")),
                 Int("Width", "Width"),
-                Pt("ImageOffset", "Image offset"),
+                Pt("ImageOffset", T("Image offset")),
                 Txt("Label", "Label"),
-                Int("LabelIndent", "Label indent"),
-                Evt("OnClickEvent", "On click"),
-                Aln("LabelAlignment", "Text alignment"),
+                Int("LabelIndent", T("Label indent")),
+                Evt("OnClickEvent", T("On click")),
+                Aln("LabelAlignment", T("Text alignment")),
             },
 
             ["HorizontalResizeImageDef"] = new[]
@@ -201,29 +202,29 @@ public static class ControlSchema
                 Tpl("TemplateName", "Template"),
                 Int("Width", "Width"),
                 Int("NumTicks", "Ticks"),
-                Evt("OnClickEvent", "On click"),
+                Evt("OnClickEvent", T("On click")),
                 Ada("AdapterName", "Adapter"),
             },
 
             ["IconDef"] = new[]
             {
-                Int("IconId", "Icon id"),
+                Int("IconId", T("Icon id")),
                 Txt("Data", "Text"),
                 Tpl("TemplateName", "Template"),
                 Ada("AdapterName", "Adapter"),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
-                Evt("OnClickEvent", "On click"),
-                Ada("StateAdapterName", "State adapter"),
-                Ada("LabelAdapterName", "Label adapter"),
-                Yes("HideLabel", "Hide label"),
+                Evt("OnClickEvent", T("On click")),
+                Ada("StateAdapterName", T("State adapter")),
+                Ada("LabelAdapterName", T("Label adapter")),
+                Yes("HideLabel", T("Hide label")),
             },
 
             ["IconSetDef"] = new[]
             {
                 Int("Rows", "Rows"),
                 Int("Columns", "Columns"),
-                Ada("BaseAdapterName", "Base adapter"),
+                Ada("BaseAdapterName", T("Base adapter")),
                 Tpl("TemplateName", "Template"),
             },
 
@@ -235,7 +236,7 @@ public static class ControlSchema
             ["InvisibleButtonDef"] = new[]
             {
                 Txt("Label", "Label"),
-                Evt("OnClickEvent", "On click"),
+                Evt("OnClickEvent", T("On click")),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
             },
@@ -246,12 +247,12 @@ public static class ControlSchema
                 F("FontName", "Font", FieldKind.Font),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
-                Int("MaxCharacters", "Max characters"),
+                Int("MaxCharacters", T("Max characters")),
                 Txt("Data", "Text"),
                 Ada("Adapter", "Adapter"),
-                Ada("ColorAdapter", "Color adapter"),
-                Yes("TextCentered", "Text centered"),
-                Yes("EndAligned", "End aligned"),
+                Ada("ColorAdapter", T("Color adapter")),
+                Yes("TextCentered", T("Text centered")),
+                Yes("EndAligned", T("End aligned")),
             },
 
             ["ListBoxDef"] = new[]
@@ -262,32 +263,32 @@ public static class ControlSchema
                 Int("Columns", "Columns"),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
-                Yes("ShowDefaultToolTips", "Default tooltips"),
-                Yes("ShowIndicator", "Show indicator"),
-                Tpl("IconTemplate", "Icon template"),
-                Evt("OnClickEvent", "On click"),
-                Evt("OnHeaderClickEvent", "On header click"),
+                Yes("ShowDefaultToolTips", T("Default tooltips")),
+                Yes("ShowIndicator", T("Show indicator")),
+                Tpl("IconTemplate", T("Icon template")),
+                Evt("OnClickEvent", T("On click")),
+                Evt("OnHeaderClickEvent", T("On header click")),
             },
 
             ["ScalarLabelDef"] = new[]
             {
                 F("FontName", "Font", FieldKind.Font),
                 Ada("Adapter", "Adapter"),
-                Ada("ColorAdapter", "Color adapter"),
+                Ada("ColorAdapter", T("Color adapter")),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
-                Int("MaxCharacters", "Max characters"),
+                Int("MaxCharacters", T("Max characters")),
                 F("Color", "Color", FieldKind.Color),
                 Txt("Data", "Text"),
-                Yes("TextCentered", "Text centered"),
-                Yes("DontDrawWhenZero", "Hide when zero"),
-                Yes("DontDrawWhenNegOne", "Hide when -1"),
-                Yes("EndAligned", "End aligned"),
+                Yes("TextCentered", T("Text centered")),
+                Yes("DontDrawWhenZero", T("Hide when zero")),
+                Yes("DontDrawWhenNegOne", T("Hide when -1")),
+                Yes("EndAligned", T("End aligned")),
             },
 
             ["StaticFileImageDef"] = new[]
             {
-                Str("CanvasName", "Canvas name"),
+                Str("CanvasName", T("Canvas name")),
             },
 
             ["StatusBarDef"] = new[]
@@ -306,7 +307,7 @@ public static class ControlSchema
             ["TabsDef"] = new[]
             {
                 Tpl("TemplateName", "Template"),
-                Evt("OnClickEvent", "On click"),
+                Evt("OnClickEvent", T("On click")),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
             },
@@ -315,11 +316,11 @@ public static class ControlSchema
             {
                 Tpl("TemplateName", "Template"),
                 Ada("AdapterName", "Adapter"),
-                Yes("HasHotSpots", "Has hot spots"),
-                Int("MaxCharacters", "Max characters"),
+                Yes("HasHotSpots", T("Has hot spots")),
+                Int("MaxCharacters", T("Max characters")),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
-                Str("HotspotDelineator", "Hotspot delineator"),
+                Str("HotspotDelineator", T("Hotspot delineator")),
             },
 
             ["TreeControlDef"] = new[]
@@ -328,10 +329,10 @@ public static class ControlSchema
                 Ada("AdapterName", "Adapter"),
                 Int("Width", "Width"),
                 Int("Height", "Height"),
-                Int("Column1Width", "Column 1 width"),
-                Int("Column2Width", "Column 2 width"),
-                Int("Column1Offset", "Column 1 offset"),
-                Int("Column2Offset", "Column 2 offset"),
+                Int("Column1Width", T("Column 1 width")),
+                Int("Column2Width", T("Column 2 width")),
+                Int("Column1Offset", T("Column 1 offset")),
+                Int("Column2Offset", T("Column 2 offset")),
             },
 
             ["VerticalResizeImageDef"] = new[]
@@ -345,7 +346,7 @@ public static class ControlSchema
                 Tpl("TemplateName", "Template"),
                 Int("Height", "Height"),
                 Int("NumTicks", "Ticks"),
-                Evt("OnClickEvent", "On click"),
+                Evt("OnClickEvent", T("On click")),
                 Ada("AdapterName", "Adapter"),
             },
 
@@ -354,7 +355,7 @@ public static class ControlSchema
                 Tpl("TemplateName", "Template"),
                 Ada("AdapterName", "Adapter"),
                 Int("Height", "Height"),
-                Yes("DontDrawWhenZero", "Hide when zero"),
+                Yes("DontDrawWhenZero", T("Hide when zero")),
             },
         };
 
@@ -363,35 +364,35 @@ public static class ControlSchema
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["ButtonDef"] = "Button",
-            ["ChatControlDef"] = "Chat area",
+            ["ChatControlDef"] = T("Chat area"),
             ["CheckBoxDef"] = "Checkbox",
-            ["ClickableEditBoxDef"] = "Clickable edit box",
+            ["ClickableEditBoxDef"] = T("Clickable edit box"),
             ["ComboBoxDef"] = "Combobox",
             ["CompassControlDef"] = "Compass",
-            ["DockableIconDef"] = "Dockable icon",
-            ["DynamicImageDef"] = "Dynamic image",
+            ["DockableIconDef"] = T("Dockable icon"),
+            ["DynamicImageDef"] = T("Dynamic image"),
             ["EditBoxDef"] = "Editbox",
-            ["FullResizeImageDef"] = "Full resize image",
-            ["HorizontalResizeButtonDef"] = "Horizontal resize button",
-            ["HorizontalResizeImageButtonDef"] = "Horizontal resize image button",
-            ["HorizontalResizeImageDef"] = "Horizontal resize image",
-            ["HorizontalSliderDef"] = "Horizontal slider",
+            ["FullResizeImageDef"] = T("Full resize image"),
+            ["HorizontalResizeButtonDef"] = T("Horizontal resize button"),
+            ["HorizontalResizeImageButtonDef"] = T("Horizontal resize image button"),
+            ["HorizontalResizeImageDef"] = T("Horizontal resize image"),
+            ["HorizontalSliderDef"] = T("Horizontal slider"),
             ["IconDef"] = "Icon",
-            ["IconSetDef"] = "Icon set",
+            ["IconSetDef"] = T("Icon set"),
             ["ImageAreaDef"] = "Image",
-            ["InvisibleButtonDef"] = "Invisible button",
+            ["InvisibleButtonDef"] = T("Invisible button"),
             ["LabelDef"] = "Label",
             ["ListBoxDef"] = "Listbox",
-            ["ScalarLabelDef"] = "Scalar label",
-            ["StaticFileImageDef"] = "Static file image",
+            ["ScalarLabelDef"] = T("Scalar label"),
+            ["StaticFileImageDef"] = T("Static file image"),
             ["StatusBarDef"] = "Statusbar",
-            ["StatusIconDef"] = "Status icon",
+            ["StatusIconDef"] = T("Status icon"),
             ["TabsDef"] = "Tabs",
             ["TextAreaDef"] = "Textarea",
             ["TreeControlDef"] = "Tree",
-            ["VerticalResizeImageDef"] = "Vertical resize image",
-            ["VerticalSliderDef"] = "Vertical slider",
-            ["VerticalStatusbarDef"] = "Vertical statusbar",
+            ["VerticalResizeImageDef"] = T("Vertical resize image"),
+            ["VerticalSliderDef"] = T("Vertical slider"),
+            ["VerticalStatusbarDef"] = T("Vertical statusbar"),
         };
 
     public static IReadOnlyList<(string Tag, string Name)> Types =>

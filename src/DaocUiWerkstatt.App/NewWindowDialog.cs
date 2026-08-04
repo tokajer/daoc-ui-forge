@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using DaocUiWerkstatt.Core.Editing;
 using DaocUiWerkstatt.Core.Model;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.App;
 
@@ -35,7 +36,7 @@ public sealed class NewWindowDialog : Window
 
     private NewWindowDialog(IReadOnlyList<string> names, IReadOnlyList<Choice> backgrounds)
     {
-        Title = "Add window";
+        Title = T("Add window");
         Width = 460;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -69,14 +70,14 @@ public sealed class NewWindowDialog : Window
             IsVisible = false,
         };
 
-        var ok = new Button { Content = "Create", Margin = new Avalonia.Thickness(0, 0, 6, 0) };
-        var cancel = new Button { Content = "Cancel" };
+        var ok = new Button { Content = T("Create"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = T("Cancel") };
 
         void Judge()
         {
             string? said =
-                !Size(width.Text, out _) ? "The width has to be a whole number of pixels."
-                : !Size(height.Text, out _) ? "The height has to be a whole number of pixels."
+                !Size(width.Text, out _) ? T("The width has to be a whole number of pixels.")
+                : !Size(height.Text, out _) ? T("The height has to be a whole number of pixels.")
                 : null;
 
             problem.Text = said ?? "";
@@ -113,10 +114,10 @@ public sealed class NewWindowDialog : Window
         Judge();
 
         var rows = FieldControls.NewRows();
-        FieldControls.Row(rows, "Name", name);
-        FieldControls.Row(rows, "Width", width);
-        FieldControls.Row(rows, "Height", height);
-        FieldControls.Row(rows, "Background", background);
+        FieldControls.Row(rows, T("Name"), name);
+        FieldControls.Row(rows, T("Width"), width);
+        FieldControls.Row(rows, T("Height"), height);
+        FieldControls.Row(rows, T("Background"), background);
 
         Content = new StackPanel
         {
@@ -126,10 +127,7 @@ public sealed class NewWindowDialog : Window
             {
                 new TextBlock
                 {
-                    Text = "A new window goes into a file of its own and is announced in the " +
-                           "package's include list. The client knows " +
-                           $"{PackageEditor.MaxCustomWindows} custom windows by name, so the " +
-                           "name is picked from the ones still free.",
+                    Text = T("A new window goes into a file of its own and is announced in the package's include list. The client knows {0} custom windows by name, so the name is picked from the ones still free.", PackageEditor.MaxCustomWindows),
                     Foreground = FieldControls.Dim,
                     FontSize = 11.5,
                     TextWrapping = TextWrapping.Wrap,

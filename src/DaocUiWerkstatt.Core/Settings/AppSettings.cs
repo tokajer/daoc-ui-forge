@@ -44,6 +44,30 @@ public sealed class AppSettings
     /// <summary>The package last opened, folder or ZIP.</summary>
     public string? LastPackage { get; set; }
 
+    /// <summary>
+    /// The game installation — DAoCEd's <c>GameDir</c>, which it keeps in order
+    /// to start the client.
+    ///
+    /// <para>Here it is what makes a package's Atlantis textures draw:
+    /// <c>atlantis/emoticons.tga</c> is a correct reference to a file the game
+    /// has and the package does not (SKILL §4), and without this setting those
+    /// elements can only ever be hatched. The folder is <b>indexed, not
+    /// loaded</b>, and it never becomes part of the package on export — see
+    /// <see cref="Ingest.GameFolder"/>.</para>
+    ///
+    /// <para>It stayed out of this dialog until the loading existed, on the
+    /// grounds that a setting which does nothing is worse than no setting.</para>
+    /// </summary>
+    public string? GameFolder { get; set; }
+
+    /// <summary>
+    /// The interface language: a two-letter code
+    /// (<see cref="Localization.Strings.Languages"/>), or null for whatever the
+    /// system says. English is the project's own language and the fallback for
+    /// anything a catalogue does not answer.
+    /// </summary>
+    public string? Language { get; set; }
+
     // --- Preview ------------------------------------------------------
 
     /// <summary>

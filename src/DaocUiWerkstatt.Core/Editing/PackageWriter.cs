@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using DaocUiWerkstatt.Core.Model;
+using static DaocUiWerkstatt.Core.Localization.Strings;
 
 namespace DaocUiWerkstatt.Core.Editing;
 
@@ -133,7 +134,7 @@ public static class PackageWriter
     public static byte[] SerializeFile(Package pkg, string file)
     {
         if (!pkg.Docs.TryGetValue(file, out var doc))
-            throw new ArgumentException($"No XML document loaded for '{file}'.", nameof(file));
+            throw new ArgumentException(T("No XML document loaded for '{0}'.", file), nameof(file));
 
         return SerializeFile(doc, pkg.Files.TryGetValue(file, out var raw) ? raw : null);
     }
@@ -239,6 +240,24 @@ public static class PackageWriter
     }
 
     /// <summary>
+    /// Everything that would be lost by closing the package now: the changed
+    /// documents plus the files this session imported
+    /// (<see cref="Package.AddedFiles"/>).
+    ///
+    /// <para><see cref="ChangedFiles"/> deliberately answers with documents
+    /// only — it feeds the serialiser. This is the question the interface asks:
+    /// "is there unsaved work", and an imported texture that never reaches the
+    /// disk is exactly that.</para>
+    /// </summary>
+    public static IReadOnlyList<string> PendingFiles(Package pkg)
+    {
+        var files = new SortedSet<string>(ChangedFiles(pkg), StringComparer.Ordinal);
+        foreach (string f in pkg.AddedFiles)
+            if (pkg.Files.ContainsKey(f)) files.Add(f);
+        return files.ToList();
+    }
+
+    /// <summary>
     /// Clear the dirty marks of the files named — after they were written, and
     /// only for those, so a partial save does not claim the rest is safe.
     /// </summary>
@@ -248,6 +267,7 @@ public static class PackageWriter
         foreach (var w in pkg.Windows)
             if (done.Contains(w.File)) w.Dirty = false;
         pkg.DirtyFiles.RemoveWhere(done.Contains);
+        pkg.AddedFiles.RemoveWhere(done.Contains);
     }
 
     // -----------------------------------------------------------------
@@ -268,25 +288,32 @@ public static class PackageWriter
     /// <summary>
     /// Write every changed file into <paramref name="dir"/>, keeping the folder
     /// structure of the package, and clear their dirty marks.
+    ///
+    /// <para>An imported binary goes out as it came in (see
+    /// <see cref="Package.AddedFiles"/>): it has no document to serialise, and
+    /// leaving it behind would write an XML that names a texture the folder does
+    /// not have.</para>
     /// </summary>
     /// <returns>The files written, in the spelling they were written under.</returns>
     public static IReadOnlyList<string> SaveChanged(Package pkg, string dir)
     {
-        var changed = ChangedFiles(pkg);
+        var pending = PendingFiles(pkg);
         var written = new List<string>();
 
-        foreach (string file in changed)
+        foreach (string file in pending)
         {
             string rel = pkg.PathOf(file);
             string target = Path.Combine(dir, rel.Replace('/', Path.DirectorySeparatorChar));
             string? folder = Path.GetDirectoryName(target);
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
 
-            File.WriteAllBytes(target, SerializeFile(pkg, file));
+            File.WriteAllBytes(target, pkg.Docs.ContainsKey(file)
+                ? SerializeFile(pkg, file)
+                : pkg.Files[file]);
             written.Add(rel);
         }
 
-        ClearDirty(pkg, changed);
+        ClearDirty(pkg, pending);
         return written;
     }
 
