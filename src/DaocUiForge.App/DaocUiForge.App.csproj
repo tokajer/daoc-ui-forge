@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>DaocUiForge.App</RootNamespace>
+    <AssemblyName>DaocUiForge</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WinExe suppresses the console window on Windows; on Linux and macOS
+         the switch does nothing and does no harm. -->
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.18" />
+    <!-- SkiaSharp binding for the preview control. -->
+    <PackageReference Include="Avalonia.Skia" Version="11.3.18" />
+    <!-- Updates: Windows (setup/exe) and Linux (AppImage). -->
+    <PackageReference Include="Velopack" Version="0.0.1053" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DaocUiForge.Core\DaocUiForge.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -10,16 +10,22 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-06 (session 12)
-**Current phase:** **A third language is practical, and the dependency tree
+**Last updated:** 2026-08-06 (session 13)
+**Current phase:** **The namespace matches the repository now.** Session (13)
+closed the open question that had stood since the project moved to English
+(2026-07-30): the code was `DaocUiWerkstatt` while the repository has been
+`daoc-ui-forge` and the window title "DAoC UI Forge" since before session (11).
+Every project, namespace, assembly and file name is `DaocUiForge` now, see
+below. Nothing is open.
+
+**Earlier phase:** **A third language is practical, and the dependency tree
 stays out.** Session (12) closed the last two items under "Still open", both of
 them a list that had outgrown its shape. The German catalogue is six files by
 pane instead of one 43 KB JSON, merged on load, and splitting it turned up 14
 translations that could never be shown because their keys had been stored in
 escaped source form. And a package folder's `node_modules` is no longer read in:
 **3,012 files instead of 10,439** on the reference package, kept as a setting
-(`AppSettings.SkipFolders`) rather than as a rule in the loader. **Nothing is
-left under "Still open".**
+(`AppSettings.SkipFolders`) rather than as a rule in the loader.
 
 **Earlier phase:** Session (11) closed the two items before those. A package
 folder is very often a working copy, and all of `.git` was being read into the
@@ -60,11 +66,11 @@ characters in new code). It arrived on 2026-08-01 and applies to what is written
 from then on; the files before it were not reformatted.
 **Branch:** main. The last commit is
 `bd26c8d added german log window gamefolder and ressources + import`, which
-carries sessions (9) and (10). **Not committed:** the work of sessions (11) and
-(12); the user commits themselves.
+carries sessions (9) and (10). **Not committed:** the work of sessions (11),
+(12) and (13); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
 `dotnet test` 455/455, .NET 10 on Linux. That includes twelve integration tests
-against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
+against the real package. Smoke test through `tools/DaocUiForge.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types** —
 unchanged, on **3,012 files** of the 10,439 on disk. The other 7,427 are a
 working copy's metadata (292) and its dependency tree (7,135), neither of which
@@ -154,7 +160,7 @@ is package content.
       pixel tests
 - [x] `Xml.TxDisplay` — display text without trimming (see "decisions")
 
-## App (`src/DaocUiWerkstatt.App/`)
+## App (`src/DaocUiForge.App/`)
 
 - [x] Skeleton: load a package (folder/ZIP), window list with a filter
 - [x] **`PreviewControl.cs`** — the stage: window image scaled nearest-neighbour,
@@ -179,7 +185,7 @@ is package content.
 
 ## Tools and inspection
 
-- [x] **`tools/DaocUiWerkstatt.SmokeTest`** — renders a real package, writes PNGs
+- [x] **`tools/DaocUiForge.SmokeTest`** — renders a real package, writes PNGs
       on request. Replaces the scratchpad script of the earlier session
 - [x] `RealPackageTests.cs` — the `check.js` idea as a test. Path from `DAOC_PKG`,
       falling back to `ui-files/custom`; silently skipped without a package
@@ -918,7 +924,7 @@ kept here ticked so the reasoning stays findable.
   lives in `ui-files/` (gitignored): `ui-files/custom` is the UI package,
   `ui-files/atlantis` the game folder.
 - ~~the smoke test lived in a scratchpad and is not in the repository~~ —
-  **done:** `tools/DaocUiWerkstatt.SmokeTest` (in the solution) plus
+  **done:** `tools/DaocUiForge.SmokeTest` (in the solution) plus
   `RealPackageTests.cs` in the test run.
 - **`ui-files/atlantis` is still not loaded along.** `emoticons` refers to
   `atlantis/emoticons.tga` and therefore counts as unloadable — correct per
@@ -1009,10 +1015,10 @@ kept here ticked so the reasoning stays findable.
   lines. Probably blank and comment lines, possibly real gaps too. The HTML version
   is authoritative, so this is not critical — but it is the first place to look
   when a sample value is missing.
-- **The namespace is still `DaocUiWerkstatt`** while the repository is called
+- ~~**The namespace is still `DaocUiWerkstatt`** while the repository is called
   `daoc-ui-forge` and the window title reads "DAoC UI Forge". Renaming the
   namespace, the assemblies and the project files is mechanical but touches every
-  file; worth doing in one deliberate pass rather than in passing.
+  file~~ — **done 2026-08-06 (13)**, see the session log.
 
 ---
 
@@ -1567,6 +1573,72 @@ kept here ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-08-06 (13) — the namespace matches the repository
+
+**What was asked.** Rename `DaocUiWerkstatt` to `DaocUiForge` throughout. The
+repository has been `daoc-ui-forge` and the window title "DAoC UI Forge" since
+before session (11); the code was the one place still carrying the project's
+old German name, and it had been on the "open questions" list since the move to
+English on 2026-07-30 for exactly the reason given there: mechanical, but it
+touches every file, so it wanted its own pass rather than riding along with
+something else.
+
+**What moved.** Four project folders and their `.csproj` files
+(`src/DaocUiForge.App`, `src/DaocUiForge.Core`, `tests/DaocUiForge.Tests`,
+`tools/DaocUiForge.SmokeTest`), the `.sln`, every `namespace`/`using` in every
+`.cs` and `.axaml` file, `RootNamespace`/`AssemblyName` in the four project
+files, `app.manifest`'s `assemblyIdentity`, and the `Product`/`Authors` of
+`Directory.Build.props` (which still said "DAoC UI Werkstatt", the one branding
+string the sed pass for the identifier `DaocUiWerkstatt` could not catch on its
+own). Done with `git mv` for the paths, so history follows the files, and a
+plain substitution for the identifier itself: it never occurs as a false
+positive anywhere in the tree, so there was nothing to hand-check in the
+substitution's targets, only in what it might have missed.
+
+**Three hardcoded resource-name strings would have silently broken
+localisation and reference data.** `Strings.Read` and `StringsTests.Areas` build
+the embedded-resource prefix as a string literal
+(`"DaocUiWerkstatt.Core.Localization.{code}."`), and `ReferenceData.Load` does
+the same for `Reference/*.json`. A manifest resource name is derived from the
+project's `RootNamespace` at compile time, so renaming the namespace without
+also touching these three literals would have built cleanly, run cleanly, and
+silently found zero strings and zero reference tables, the failure the German
+interface's own design (English text as the fallback) is built to hide. The sed
+pass caught the identifier inside the string literals along with everything
+else, but this is the one class of rename bug worth naming: **grep for the
+literal spelling of a namespace being renamed, not just for `namespace`/`using`
+occurrences of it**: reflection-based lookups do not show up in either.
+
+**`FORTSCHRITT.md` itself was handled by hand, not by the sed pass**, and
+deliberately: the file is a dated log, and most of its `DaocUiWerkstatt`
+mentions are inside session entries from 2026-07-29/30 narrating what the
+project was called *at that time*; rewriting those would misdate the rename by
+a week. Only the current-state sections (the module table, "Where things
+stand", the "Still open" bullet this session closes) were updated; the
+session-log entries before this one were left exactly as they read.
+
+**Verified, not assumed.** `dotnet build`: 0 warnings. `dotnet test`: 455/455,
+unchanged. The smoke test against `ui-files/custom` through
+`tools/DaocUiForge.SmokeTest`: 107 windows, 3114 elements, 0 exceptions, the
+same numbers as before the rename, which is the point. A scratch harness
+outside the repository (referencing the renamed `DaocUiForge.App.csproj`) ran
+`PackageLoader` and `Strings.Use("de")` together and printed
+`Language: de: 609 strings from 6 files.` and a correctly-translated string,
+confirming the embedded resources resolve under the new assembly name and are
+not the silent-failure case described above.
+
+**Left alone on purpose.** `reference-original/` and
+`docs/ARCHITEKTUR-original.md` describe the HTML predecessor, whose actual name
+really was "DAoC UI Werkstatt"; renaming those would misdescribe history
+rather than record it, the same reasoning that kept the old session-log entries
+untouched. The Velopack `packId`/`mainExe` in `README.md` and `docs/RELEASE.md`
+were renamed along with everything else: `UpdateService.RepoUrl` is still empty
+(no feed configured, see its own comment), so there is no live update channel
+whose continuity this could break.
+
+**Green:** `dotnet build` 0 warnings, `dotnet test` 455/455 (unchanged; a pure
+rename adds no tests). Nothing is open.
 
 ### 2026-08-06 (12) — a third language, and the dependency tree
 

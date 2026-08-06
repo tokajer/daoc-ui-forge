@@ -76,7 +76,7 @@ The original had three Node scripts. Their ideas transfer like this:
   test per ported unit. When adding a render function, add a test that pins down
   its core case.
 - **`check.js`** (render coverage against a real package): **done 2026-07-29**,
-  in two parts. `tools/DaocUiWerkstatt.SmokeTest` is the tool for looking
+  in two parts. `tools/DaocUiForge.SmokeTest` is the tool for looking
   (numbers and a PNG per window), `RealPackageTests.cs` is the same thing in the
   test run. The test deliberately checks only package-independent promises — no
   exception, no unknown element type, every element box inside the image, at

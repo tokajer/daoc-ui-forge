@@ -9,19 +9,19 @@ setup/exe on Windows, an AppImage on Linux.
    ```bash
    dotnet tool install -g vpk
    ```
-2. Set the feed source: in `src/DaocUiWerkstatt.App/UpdateService.cs`, point the
+2. Set the feed source: in `src/DaocUiForge.App/UpdateService.cs`, point the
    constant `RepoUrl` at the GitHub repository, e.g.
    `https://github.com/YOUR_USER/daoc-ui-forge`.
 
 ## Windows
 
 ```bash
-dotnet publish src/DaocUiWerkstatt.App -c Release -r win-x64 --self-contained -o publish
+dotnet publish src/DaocUiForge.App -c Release -r win-x64 --self-contained -o publish
 vpk pack \
-  --packId DaocUiWerkstatt \
+  --packId DaocUiForge \
   --packVersion 0.1.0 \
   --packDir publish \
-  --mainExe DaocUiWerkstatt.exe
+  --mainExe DaocUiForge.exe
 ```
 
 Produces, in the `Releases/` folder: a setup, a full and a delta package, plus
@@ -30,12 +30,12 @@ Produces, in the `Releases/` folder: a setup, a full and a delta package, plus
 ## Linux
 
 ```bash
-dotnet publish src/DaocUiWerkstatt.App -c Release -r linux-x64 --self-contained -o publish
+dotnet publish src/DaocUiForge.App -c Release -r linux-x64 --self-contained -o publish
 vpk pack \
-  --packId DaocUiWerkstatt \
+  --packId DaocUiForge \
   --packVersion 0.1.0 \
   --packDir publish \
-  --mainExe DaocUiWerkstatt
+  --mainExe DaocUiForge
 ```
 
 Produces an AppImage. Velopack does not manage plain `.deb`/`.rpm` packages;

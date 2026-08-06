@@ -6,7 +6,7 @@
 dotnet restore
 dotnet build
 dotnet test
-dotnet run --project src/DaocUiWerkstatt.App
+dotnet run --project src/DaocUiForge.App
 ```
 
 ## The most important rule
@@ -22,7 +22,7 @@ memory.
 
 ## Principles
 
-- `DaocUiWerkstatt.Core` references **no** UI library. That separation keeps the
+- `DaocUiForge.Core` references **no** UI library. That separation keeps the
   format logic testable headless.
 - Every ported unit gets a test that pins down its core case — before it counts
   as done.

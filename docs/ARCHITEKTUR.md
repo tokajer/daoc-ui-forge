@@ -43,10 +43,10 @@ nothing is tracked alongside.
 
 | Project | Purpose | Dependencies |
 |---|---|---|
-| `DaocUiWerkstatt.Core` | all format logic, platform-free, testable | SkiaSharp only |
-| `DaocUiWerkstatt.App` | Avalonia interface, Velopack updates | Core, Avalonia, Velopack |
-| `DaocUiWerkstatt.Tests` | xUnit tests of the format and drawing logic | Core |
-| `DaocUiWerkstatt.SmokeTest` | renders a real package, writes PNGs | Core |
+| `DaocUiForge.Core` | all format logic, platform-free, testable | SkiaSharp only |
+| `DaocUiForge.App` | Avalonia interface, Velopack updates | Core, Avalonia, Velopack |
+| `DaocUiForge.Tests` | xUnit tests of the format and drawing logic | Core |
+| `DaocUiForge.SmokeTest` | renders a real package, writes PNGs | Core |
 
 The strict separation — **Core references no UI** — is deliberate: it keeps the
 format logic testable headless. Do not soften it.

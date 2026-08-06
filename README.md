@@ -16,17 +16,17 @@ is the rewrite of the original single-file HTML app as a native application
 
 ```
 src/
-  DaocUiWerkstatt.Core/   platform-free logic, SkiaSharp only, testable
+  DaocUiForge.Core/   platform-free logic, SkiaSharp only, testable
     Formats/    TGA/DDS decoders, TTF metrics
     Model/      Package, WindowDef, FontRef, XML helpers
     Ingest/     PackageLoader (folder + ZIP), path resolution
     Render/     element and window rendering (complete)
     Reference/  sample data from DAoCEd (embedded JSON)
-  DaocUiWerkstatt.App/    Avalonia interface, Velopack updates
+  DaocUiForge.App/    Avalonia interface, Velopack updates
 tests/
-  DaocUiWerkstatt.Tests/  xUnit tests (decoders, ingest, metrics, rendering)
+  DaocUiForge.Tests/  xUnit tests (decoders, ingest, metrics, rendering)
 tools/
-  DaocUiWerkstatt.SmokeTest/  renders a real package, writes PNGs
+  DaocUiForge.SmokeTest/  renders a real package, writes PNGs
 docs/
   ARCHITEKTUR.md          structure, format quirks, state of the port
 .claude/skills/           the knowledge store for further work
@@ -45,17 +45,17 @@ Requirement: the .NET SDK (target framework centrally in
 dotnet restore
 dotnet build
 dotnet test                       # every format, ingest and rendering test
-dotnet run --project src/DaocUiWerkstatt.App
+dotnet run --project src/DaocUiForge.App
 
 # open a package right away, optionally jumping to one window
-dotnet run --project src/DaocUiWerkstatt.App -- path/to/package community
+dotnet run --project src/DaocUiForge.App -- path/to/package community
 ```
 
 ## Shipping with Velopack
 
 Updates run through [Velopack](https://velopack.io): a setup/exe on Windows, an
 AppImage on Linux. Before the first release, point the feed source in
-`src/DaocUiWerkstatt.App/UpdateService.cs` (`RepoUrl`) at the real GitHub
+`src/DaocUiForge.App/UpdateService.cs` (`RepoUrl`) at the real GitHub
 repository.
 
 ```bash
@@ -63,12 +63,12 @@ repository.
 dotnet tool install -g vpk
 
 # Windows
-dotnet publish src/DaocUiWerkstatt.App -c Release -r win-x64 -o publish
-vpk pack --packId DaocUiWerkstatt --packVersion 0.1.0 --packDir publish --mainExe DaocUiWerkstatt.exe
+dotnet publish src/DaocUiForge.App -c Release -r win-x64 -o publish
+vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge.exe
 
 # Linux
-dotnet publish src/DaocUiWerkstatt.App -c Release -r linux-x64 -o publish
-vpk pack --packId DaocUiWerkstatt --packVersion 0.1.0 --packDir publish --mainExe DaocUiWerkstatt
+dotnet publish src/DaocUiForge.App -c Release -r linux-x64 -o publish
+vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge
 ```
 
 Details in [`docs/RELEASE.md`](docs/RELEASE.md).

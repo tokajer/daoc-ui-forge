@@ -59,7 +59,7 @@ The ported counterparts in the current repository:
 | `renderWindow`                      | `Core/Render/WindowRenderer.cs`                 | done, tested |
 | `#stage`, `#canvasHost`, picking    | `App/PreviewControl.cs`                         | done |
 | `drawTabBar`, `#dims`, view switches| `App/MainWindow.axaml{,.cs}`                    | done |
-| `check.js` (smoke test on a package)| `tools/DaocUiWerkstatt.SmokeTest`, `RealPackageTests.cs` | done |
+| `check.js` (smoke test on a package)| `tools/DaocUiForge.SmokeTest`, `RealPackageTests.cs` | done |
 | `ensure`, `setSub`                  | `Core/Editing/XmlEdit.cs`                       | done, tested |
 | inspector toolbar (DAoCEd actions)  | `Core/Editing/ElementEditor.cs`                 | done, tested |
 | `buildWindowGroup` (rename, delete) | `Core/Editing/PackageEditor.cs`                 | done, tested |
@@ -102,7 +102,7 @@ The ported counterparts in the current repository:
   identically on Windows and Linux. For a pixel-exact UI reproduction that is the
   decisive point. Tauri/WebView was rejected because Windows (WebView2) and Linux
   (WebKitGTK) differ in exactly that: presentation.
-- **Core without a UI reference.** `DaocUiWerkstatt.Core` references only
+- **Core without a UI reference.** `DaocUiForge.Core` references only
   SkiaSharp, never Avalonia. That is what lets format tests run headless, and it
   is the regression check that uncovered a silent loss of function in the original
   (see `features.js`). Do not soften this separation.
@@ -554,7 +554,7 @@ Still open:
 The smoke test is a tool in the repository:
 
 ```bash
-dotnet run --project tools/DaocUiWerkstatt.SmokeTest -- ui-files/custom /tmp/preview
+dotnet run --project tools/DaocUiForge.SmokeTest -- ui-files/custom /tmp/preview
 ```
 
 Without a target folder it only counts; with window names as further arguments it
