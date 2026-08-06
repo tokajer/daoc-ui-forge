@@ -100,14 +100,35 @@ public class StringsTests : IDisposable
     // The catalogue itself
     // ---------------------------------------------------------------
 
-    private static Dictionary<string, string> Catalogue(string code)
+    /// <summary>The area files of a language: resource name → its table.</summary>
+    private static Dictionary<string, Dictionary<string, string>> Areas(string code)
     {
         var assembly = typeof(Strings).Assembly;
-        using var stream = assembly.GetManifestResourceStream(
-            $"DaocUiWerkstatt.Core.Localization.{code}.json");
+        string prefix = $"DaocUiWerkstatt.Core.Localization.{code}.";
 
-        Assert.NotNull(stream);
-        return JsonSerializer.Deserialize<Dictionary<string, string>>(stream!)!;
+        var areas = assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(prefix, StringComparison.Ordinal)
+                        && n.EndsWith(".json", StringComparison.Ordinal))
+            .ToDictionary(
+                n => n[prefix.Length..],
+                n =>
+                {
+                    using var stream = assembly.GetManifestResourceStream(n)!;
+                    return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
+                });
+
+        Assert.NotEmpty(areas);
+        return areas;
+    }
+
+    /// <summary>All of them merged, the way <see cref="Strings.Use"/> reads them.</summary>
+    private static Dictionary<string, string> Catalogue(string code)
+    {
+        var all = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var table in Areas(code).Values)
+            foreach (var (key, value) in table)
+                all[key] = value;
+        return all;
     }
 
     /// <summary>Which placeholders a format string uses, e.g. {0}, {1:0.#}.</summary>
@@ -161,19 +182,60 @@ public class StringsTests : IDisposable
     public void The_catalogue_covers_what_the_code_asks_for()
     {
         /* A sample rather than a sweep over the sources: the point is that the
-           catalogue is really wired to the code, and these are strings from
-           four different corners of it. */
+           catalogue is really wired to the code, and there is one string here
+           out of every area file, so an area that stopped being embedded, or
+           was renamed and left out of the build, is a red test rather than a
+           pane that quietly reverts to English. */
         Strings.Use("de");
 
         foreach (string key in new[]
                  {
-                     "Open folder…",          // the toolbar
-                     "A texture needs a name.", // Core, thrown and shown
-                     "MISSING TEMPLATES",     // the inspection report
-                     "Game folder",           // the settings dialog
-                     "Line height",           // the font pane
+                     "Open folder…",            // main: the toolbar
+                     "A texture needs a name.", // catalogs: Core, thrown and shown
+                     "Line height",             // catalogs: the font pane
+                     "Label indent",            // properties: the property editor
+                     "MISSING TEMPLATES",       // report: the inspection report
+                     "Game folder",             // settings: the settings dialog
+                     "Properties",              // common: more than one pane says it
                  })
             Assert.NotEqual(key, Strings.T(key));
+    }
+
+    [Fact]
+    public void Every_string_lives_in_exactly_one_area()
+    {
+        /* The catalogue is split per area so a third language stays workable
+           (see Strings.Read). The split is only worth anything while it is a
+           partition: a key in two files is two translations of one sentence,
+           of which the interface shows whichever file was read last, and the
+           other is edited forever with no effect. A string more than one pane
+           uses belongs in common.json. */
+        var seen = new Dictionary<string, string>(StringComparer.Ordinal);
+        var twice = new List<string>();
+
+        foreach (var (area, table) in Areas("de").OrderBy(a => a.Key, StringComparer.Ordinal))
+            foreach (string key in table.Keys)
+                if (!seen.TryAdd(key, area))
+                    twice.Add($"“{key}” in {seen[key]} and {area}");
+
+        Assert.Empty(twice);
+    }
+
+    [Fact]
+    public void No_key_carries_an_escape_the_code_never_asks_for()
+    {
+        /* The catalogue was first scraped out of the sources, and fourteen
+           entries kept the escaped SOURCE form of their key: "…\\n" as a
+           backslash and an n, where the code hands T() a line break. Those keys
+           can never be hit, so the fourteen sentences were shown in English
+           while the file said they were translated: the one failure the
+           English-as-key design cannot make visible. */
+        foreach (var (key, value) in Catalogue("de"))
+        {
+            Assert.DoesNotContain("\\n", key, StringComparison.Ordinal);
+            Assert.DoesNotContain("\\\"", key, StringComparison.Ordinal);
+            Assert.DoesNotContain("\\n", value, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

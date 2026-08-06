@@ -184,6 +184,12 @@ public sealed class SettingsDialog : Window
         Wide(g, warn);
         Note(g, T("There is no undo yet, so this stays on unless you mean it."), Warn);
 
+        Row(g, T("Folders to leave out"), Field(
+            string.Join(", ", s.SkipFolders),
+            v => s.SkipFolders = v.Split(',')
+                .Select(x => x.Trim()).Where(x => x.Length > 0).ToList()));
+        Note(g, T("Folder names, separated by commas, that are not read when a package is loaded, and so are neither shown in the file pane nor written into a ZIP export. A package folder is often a working copy with a whole dependency tree in it, which can outweigh the package itself several times over. Takes effect the next time a package is loaded. Dot-prefixed folders (.git, .DS_Store) are left out anyway and are not a setting."), Faint);
+
         Note(g, T("Indentation, blank lines and the encoding are not settings here: a file keeps its own, and a created one is laid out like the file beside it."), Faint);
 
         return g;

@@ -116,6 +116,13 @@ public partial class MainWindow : Window
     /// <summary>The filter the list was last built with (see FillWindowList).</summary>
     private string? _lastFilter;
 
+    /// <summary>
+    /// Undo and redo over the package. Neither the original nor DAoCEd has any:
+    /// both write straight onto the tree, and until this existed the only way
+    /// back was to load the package again and lose the session.
+    /// </summary>
+    private readonly Core.Editing.UndoStack _undo = new();
+
     /// <summary>What the editor remembers between runs (DAoCEd's Settings).</summary>
     private Core.Settings.AppSettings _settings = new();
 
@@ -184,6 +191,9 @@ public partial class MainWindow : Window
         TestValueButton.Click += OnTestValues;
         LogButton.Click += (_, _) => LogDialog.Open(this);
         FullScreenButton.Click += async (_, _) => await OpenFullScreenAsync();
+
+        UndoButton.Click += (_, _) => Step(_undo.Undo());
+        RedoButton.Click += (_, _) => Step(_undo.Redo());
 
         NewWindowButton.Click += OnNewWindow;
         NewTemplateButton.Click += OnNewTemplate;
@@ -277,12 +287,35 @@ public partial class MainWindow : Window
         FileInspector.ExportRequested += async (_, f) => await ExportFileAsync(f);
         FileInspector.TextureRequested += (_, name) => GoToTexture(name);
 
-        // F11 is what a full-screen preview is reached by everywhere else.
+        // F11 is what a full-screen preview is reached by everywhere else, and
+        // Ctrl+Z / Ctrl+Y what undo is reached by. Both on KeyDown rather than
+        // as a KeyBinding, because a KeyBinding on the window is swallowed by
+        // whichever TextBox has the focus — which is exactly where Ctrl+Z is
+        // pressed after typing in a field.
         KeyDown += async (_, e) =>
         {
-            if (e.Key != Avalonia.Input.Key.F11) return;
-            e.Handled = true;
-            await OpenFullScreenAsync();
+            bool ctrl = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control);
+            bool shift = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift);
+
+            switch (e.Key)
+            {
+                case Avalonia.Input.Key.F11:
+                    e.Handled = true;
+                    await OpenFullScreenAsync();
+                    return;
+
+                case Avalonia.Input.Key.Z when ctrl && !shift:
+                    e.Handled = true;
+                    Step(_undo.Undo());
+                    return;
+
+                // Ctrl+Y is what Windows uses, Ctrl+Shift+Z what the rest does.
+                case Avalonia.Input.Key.Y when ctrl:
+                case Avalonia.Input.Key.Z when ctrl && shift:
+                    e.Handled = true;
+                    Step(_undo.Redo());
+                    return;
+            }
         };
 
         ApplySettings();
@@ -374,6 +407,12 @@ public partial class MainWindow : Window
         ToolTip.SetTip(SaveChangedButton, T("Write every changed file into a folder"));
         ExportZipButton.Content = T("Export ZIP…");
         ToolTip.SetTip(ExportZipButton, T("Write the complete package as a ZIP archive"));
+
+        UndoButton.Content = T("Undo");
+        RedoButton.Content = T("Redo");
+        // Their tooltips name the step they would take back, so they are
+        // written where that is known.
+        UpdateSaveButtons();
 
         NewWindowButton.Content = T("+ Window…");
         NewTemplateButton.Content = T("+ Template");
@@ -556,9 +595,9 @@ public partial class MainWindow : Window
     private void OpenPath(string path)
     {
         if (Directory.Exists(path))
-            LoadPackage(() => PackageLoader.LoadFromDirectory(path), path);
+            LoadPackage(() => PackageLoader.LoadFromDirectory(path, _settings.SkipFolders), path);
         else if (File.Exists(path))
-            LoadPackage(() => PackageLoader.LoadFromZip(path), path);
+            LoadPackage(() => PackageLoader.LoadFromZip(path, _settings.SkipFolders), path);
         else
             StatusText.Text = T("Not found: ") + path;
     }
@@ -579,7 +618,7 @@ public partial class MainWindow : Window
         });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is not string path) return;
 
-        LoadPackage(() => PackageLoader.LoadFromDirectory(path), path);
+        LoadPackage(() => PackageLoader.LoadFromDirectory(path, _settings.SkipFolders), path);
     }
 
     private async void OnOpenZip(object? sender, RoutedEventArgs e)
@@ -598,7 +637,7 @@ public partial class MainWindow : Window
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not string path) return;
 
-        LoadPackage(() => PackageLoader.LoadFromZip(path), path);
+        LoadPackage(() => PackageLoader.LoadFromZip(path, _settings.SkipFolders), path);
     }
 
     /// <summary>
@@ -623,6 +662,7 @@ public partial class MainWindow : Window
             _context?.Dispose();
 
             _package = pkg;
+            _undo.Watch(pkg);
             _reachable = IncludeChain.Reachable(pkg);
 
             // Before the render context: the caches resolve through the
@@ -683,6 +723,81 @@ public partial class MainWindow : Window
         {
             StatusText.Text = T("Could not load package: ") + ex.Message;
             Core.Diagnostics.Log.Default.Error("Package", T("{0} would not load: {1}", source, ex.Message));
+        }
+
+        UpdateSaveButtons();
+    }
+
+    // -----------------------------------------------------------------
+    // Undo and redo
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// What an undo or a redo leaves behind. Restoring a document replaces the
+    /// tree (<see cref="Core.Editing.UndoStack"/>), so every
+    /// <see cref="WindowDef"/> and every <see cref="XElement"/> this window
+    /// holds points at something that is no longer part of the package. That is
+    /// the position a fresh load leaves it in, and this is the same repair:
+    /// drop the references, rebuild the lists, and find the entries again by
+    /// name.
+    ///
+    /// <para>The render context stays. Its caches are keyed by file path and by
+    /// font name, neither of which an undo changes, and rebuilding them would
+    /// decode every texture of the window again for nothing.</para>
+    /// </summary>
+    private void Step(bool moved)
+    {
+        if (!moved || _package is null) return;
+        var pkg = _package;
+
+        // Which entry each pane was showing, before the objects behind them go.
+        var inspector = _inspector;
+        string? window = _current?.Id;
+        string? template = _currentTemplate?.Name;
+        string? texture = (TextureList.SelectedItem as TextureEntry)?.Name;
+        string? font = _currentFont?.Name;
+        string? file = _currentFile?.Path;
+
+        _rendered?.Dispose();
+        _rendered = null;
+        _current = null;
+        _currentTemplate = null;
+        _currentFont = null;
+        _currentFile = null;
+
+        _reachable = IncludeChain.Reachable(pkg);
+        _stack.Prune(pkg);
+
+        // What a drawing pass noted about the package, not what the caches
+        // hold: a template that was missing before the undo need not be now.
+        pkg.MissingTemplates.Clear();
+        pkg.MissingTextures.Clear();
+
+        Preview.Show(null);
+        ElementTree.Fill(null, null);
+        Properties.Show(_context, null, null);
+        TemplateInspector.Show(null, null);
+        TextureInspector.Show(null, null);
+        FontInspector.Show(null, null);
+        FileInspector.Show(null, null);
+
+        _lastFilter = null;
+        FillWindowList(force: true);
+        FillCurrentList();
+
+        // Selecting draws, through OnWindowSelected.
+        int back = window is null ? -1 : IndexOfWindow(window);
+        if (back >= 0) WindowList.SelectedIndex = back;
+        else if (WindowList.ItemCount > 0) WindowList.SelectedIndex = 0;
+
+        // …and the pane that was showing something else keeps it. Selecting a
+        // window above has just put the inspector back on the element side.
+        switch (inspector)
+        {
+            case Inspector.Template when template is not null: GoToTemplate(template); break;
+            case Inspector.Texture when texture is not null: GoToTexture(texture); break;
+            case Inspector.Font when font is not null: GoToFont(font); break;
+            case Inspector.File when file is not null: GoToFile(file); break;
         }
 
         UpdateSaveButtons();
@@ -758,6 +873,15 @@ public partial class MainWindow : Window
 
         SaveWindowButton.IsEnabled = loaded && _current is not null;
         SaveChangedButton.IsEnabled = changed;
+
+        UndoButton.IsEnabled = _undo.CanUndo;
+        RedoButton.IsEnabled = _undo.CanRedo;
+        ToolTip.SetTip(UndoButton, _undo.UndoLabel is string undo
+            ? T("Take back: {0} (Ctrl+Z)", undo)
+            : T("Nothing to take back (Ctrl+Z)"));
+        ToolTip.SetTip(RedoButton, _undo.RedoLabel is string redo
+            ? T("Put back: {0} (Ctrl+Y)", redo)
+            : T("Nothing to put back (Ctrl+Y)"));
         ExportZipButton.IsEnabled = loaded;
         ReportButton.IsEnabled = loaded && !_reportRunning;
         TestValueButton.IsEnabled = loaded;
@@ -818,6 +942,10 @@ public partial class MainWindow : Window
 
         try
         {
+            // Before the create, not after: the step has to note which
+            // documents there were, and this action adds one (UndoStack).
+            _undo.Begin(T("Create the window"));
+
             var made = PackageEditor.CreateWindow(
                 pkg, answer.Name, answer.Width, answer.Height, answer.Background,
                 _settings.TagLine);
@@ -875,6 +1003,7 @@ public partial class MainWindow : Window
         try
         {
             var made = TemplateCatalog.Create(pkg, doc, type, name);
+            _undo.Close(T("Create the template"));
 
             GoToTemplate(made.Name);
             UpdateSaveButtons();
@@ -912,6 +1041,7 @@ public partial class MainWindow : Window
         try
         {
             var made = TextureCatalog.Create(pkg, doc, answer.Name, answer.File);
+            _undo.Close(T("Declare the texture"));
 
             GoToTexture(made.Name);
             UpdateSaveButtons();
@@ -953,11 +1083,16 @@ public partial class MainWindow : Window
 
         try
         {
+            _undo.Begin(T("Declare the font"));
             if (picked.Binding.Import && picked.Source is not null)
+            {
+                _undo.Capture(ResourceImport.KeyFor(picked.Binding.File));
                 ResourceImport.Add(pkg, picked.Source, picked.Binding.File, replace: true);
+            }
 
             var made = FontCatalog.Create(
                 pkg, doc, picked.Binding.Name, picked.Binding.File, picked.Binding.Height);
+            _undo.Close(T("Declare the font"));
 
             GoToFont(made.Name);
             UpdateSaveButtons();
@@ -986,11 +1121,16 @@ public partial class MainWindow : Window
 
         try
         {
+            _undo.Begin(T("Change the font"));
             if (picked.Binding.Import && picked.Source is not null)
+            {
+                _undo.Capture(ResourceImport.KeyFor(picked.Binding.File));
                 ResourceImport.Add(pkg, picked.Source, picked.Binding.File, replace: true);
+            }
 
             var (now, renamed) = FontCatalog.Edit(
                 pkg, entry.Name, picked.Binding.Name, picked.Binding.File, picked.Binding.Height);
+            _undo.Close(T("Change the font"));
 
             FillFontList();
             GoToFont(now.Name);
@@ -1019,6 +1159,7 @@ public partial class MainWindow : Window
         try
         {
             int dangling = FontCatalog.Delete(_package, entry.Name);
+            _undo.Close(T("Delete the font"));
 
             _currentFont = null;
             FontInspector.Show(_context, null);
@@ -1107,7 +1248,13 @@ public partial class MainWindow : Window
                 && !await AskAsync(T("The package already has a file at {0}. Overwrite it?", target)))
                 return;
 
+            // Raw bytes raise no event, so the file has to be named before it
+            // is written over (UndoStack.Capture).
+            _undo.Begin(over is null ? T("Import the file") : T("Replace the file"));
+            _undo.Capture(ResourceImport.KeyFor(target));
+
             var added = ResourceImport.Add(pkg, source, target, replace: true);
+            _undo.Close(over is null ? T("Import the file") : T("Replace the file"));
 
             // The cache remembers failures, so a texture that was missing a
             // moment ago would stay missing until the package was reloaded.
@@ -1218,6 +1365,7 @@ public partial class MainWindow : Window
         try
         {
             var (now, renamed) = TextureCatalog.Edit(pkg, entry.Name, answer.Name, answer.File);
+            _undo.Close(T("Change the texture"));
 
             FillTextureList();
             GoToTexture(now.Name);
@@ -1252,6 +1400,7 @@ public partial class MainWindow : Window
         try
         {
             int dangling = TextureCatalog.Delete(pkg, entry.Name);
+            _undo.Close(T("Delete the texture"));
 
             TextureInspector.Show(_context, null);
             FillTextureList();
@@ -1921,6 +2070,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnTemplateEdited(object? sender, TemplateEditEventArgs e)
     {
+        _undo.Close(e.ListChanged ? T("Edit the template list") : T("Edit the template"));
         _currentTemplate = e.Entry;
 
         if (e.ListChanged)
@@ -2133,6 +2283,7 @@ public partial class MainWindow : Window
             Redraw: node =>
             {
                 _current.Dirty = true;
+                _undo.Close(T("Element menu"));
                 RenderCurrent(node as XElement);
                 ElementTree.SelectNode(node);
                 Properties.Show(_context, _current, node as XElement);
@@ -2228,6 +2379,7 @@ public partial class MainWindow : Window
 
         XmlEdit.RemoveWithIndent(node);
         _current.Dirty = true;
+        _undo.Close(T("Delete the control"));
         RenderCurrent();
         Properties.Show(_context, _current, null);
         FillWindowList(force: true);
@@ -2240,6 +2392,7 @@ public partial class MainWindow : Window
         if (_current is null) return;
 
         _current.Dirty = true;
+        _undo.Close(T("Edit the controls"));
         RenderCurrent(node as XElement ?? Preview.Selected?.Def);
         ElementTree.SelectNode(node);
         FillWindowList(force: true);
@@ -2249,6 +2402,12 @@ public partial class MainWindow : Window
     /// <summary>Something in the property editor changed.</summary>
     private void OnEdited(object? sender, EditEventArgs e)
     {
+        // The property editor reports an edit once it has made it, so the step
+        // is already open and only wants a name (UndoStack, "Use").
+        _undo.Close(e.WindowDeleted ? T("Delete the window")
+            : e.Structure ? T("Edit the element")
+            : T("Edit a value"));
+
         if (e.WindowDeleted)
         {
             _rendered?.Dispose();

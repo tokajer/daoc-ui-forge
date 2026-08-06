@@ -101,13 +101,21 @@ public static class ResourceImport
     /// file is there and <paramref name="replace"/> is false. The message is
     /// meant to be shown as it stands.
     /// </exception>
+    /// <summary>
+    /// The key <see cref="Add"/> will file this target under. Public because a
+    /// caller has to know it beforehand: <see cref="UndoStack"/> notes the
+    /// state of a file before it is written, and raw bytes raise no event to
+    /// notice it by.
+    /// </summary>
+    public static string KeyFor(string target) => FileResolver.NormPath(CleanTarget(target));
+
     public static ImportedFile Add(Package pkg, string source, string target, bool replace = false)
     {
         if (!File.Exists(source))
             throw new ArgumentException(T("There is no file at {0}.", source));
 
         string rel = CleanTarget(target);
-        string key = FileResolver.NormPath(rel);
+        string key = KeyFor(target);
 
         bool there = pkg.Files.ContainsKey(key);
         if (there && !replace)

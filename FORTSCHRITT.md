@@ -10,16 +10,32 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-04 (session 10)
-**Current phase:** **Everything on the open list is done.** Session (10) closed
-the last eight items: a **log window**, the **game folder** (so the package's
-Atlantis textures finally draw), **importing a file into the package** with a
-**file pane** over all of them, a **font pane** with `<TTFFont>` create /
-change / delete, a **full-screen preview** with several windows on one stage,
-**moving a tab assignment** in one step, **tests of their own** for `NineSlice`
-and `TextureCache`, and the **interface in German** as a selectable second
-language. What is left is under "Still open" — no undo, and one finding about
-what a package folder is taken to contain.
+**Last updated:** 2026-08-06 (session 12)
+**Current phase:** **A third language is practical, and the dependency tree
+stays out.** Session (12) closed the last two items under "Still open", both of
+them a list that had outgrown its shape. The German catalogue is six files by
+pane instead of one 43 KB JSON, merged on load, and splitting it turned up 14
+translations that could never be shown because their keys had been stored in
+escaped source form. And a package folder's `node_modules` is no longer read in:
+**3,012 files instead of 10,439** on the reference package, kept as a setting
+(`AppSettings.SkipFolders`) rather than as a rule in the loader. **Nothing is
+left under "Still open".**
+
+**Earlier phase:** Session (11) closed the two items before those. A package
+folder is very often a working copy, and all of `.git` was being read into the
+package and written into a ZIP export — `PackageLoader.IsPackageFile` is the
+loader's rule for that now. And there is **undo and redo** over the whole
+package (Ctrl+Z / Ctrl+Y), built out of snapshots of the documents an action
+touched rather than out of forty inverse operations.
+
+**Earlier phase:** Session (10) closed the last eight items of the open list:
+a **log window**, the **game folder** (so the package's Atlantis textures
+finally draw), **importing a file into the package** with a **file pane** over
+all of them, a **font pane** with `<TTFFont>` create / change / delete, a
+**full-screen preview** with several windows on one stage, **moving a tab
+assignment** in one step, **tests of their own** for `NineSlice` and
+`TextureCache`, and the **interface in German** as a selectable second
+language.
 
 **Earlier phase:** **The HTML port is complete; the measure is DAoCEd now.** A
 package can be loaded, drawn, edited, inspected and written back out; templates
@@ -42,12 +58,17 @@ documentation and the interface. German is planned as a selectable second langua
 comments only where the logic is not obvious, no em dashes or decorative
 characters in new code). It arrived on 2026-08-01 and applies to what is written
 from then on; the files before it were not reformatted.
-**Branch:** main. The last commit is `6de90d0 Panes are draggable now`. **Not
-committed:** the work of sessions (9) and (10); the user commits themselves.
+**Branch:** main. The last commit is
+`bd26c8d added german log window gamefolder and ressources + import`, which
+carries sessions (9) and (10). **Not committed:** the work of sessions (11) and
+(12); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 417/417, .NET 10 on Linux. That includes nine integration tests
+`dotnet test` 455/455, .NET 10 on Linux. That includes twelve integration tests
 against the real package. Smoke test through `tools/DaocUiWerkstatt.SmokeTest`:
-**107 windows, 3114 elements, 0 exceptions, 0 unknown element types.**
+**107 windows, 3114 elements, 0 exceptions, 0 unknown element types** —
+unchanged, on **3,012 files** of the 10,439 on disk. The other 7,427 are a
+working copy's metadata (292) and its dependency tree (7,135), neither of which
+is package content.
 
 > **`InvariantGlobalization` is off since session (10).** The interface can be
 > switched to German, and under invariant globalization `CurrentUICulture` is
@@ -501,7 +522,9 @@ reconstruction rather than in the format.
 - [x] **`App/TextureCoordinateDialog.cs`** — the texture at 1x to 8x, every
       frame drawn on it, the picked one dragged with the mouse or nudged with
       the arrow keys, X and Y as numbers beside it. **Cancel puts the values
-      back itself**, because there is no undo stack
+      back itself**. It predates the undo stack, and it stays: a dialog that
+      offers Cancel should answer for its own values rather than leave the user
+      to press Ctrl+Z afterwards
 - [x] Hit testing is done against the model, not against the frames: the nine
       fields of a small template sit on top of one another, and whichever one
       Avalonia would hand the click to is not the one the list is showing
@@ -613,6 +636,145 @@ this machine (XTEST is ignored under XWayland), so the panes were reached
 through the command line — `--font=` and `--file=` were added for exactly the
 reason `--template=` exists.
 
+## A third language, and the dependency tree (2026-08-06, session 12)
+
+The two items that stood under "Still open". Both were about a list that had
+grown past the shape it was kept in.
+
+- [x] **The catalogue is split per area.** `Localization/de.json` was one file
+      of 43 KB and 607 strings, which is workable for one translation and would
+      not have been for the fifth: a translator cannot see where they are, a
+      review cannot be split, and two people cannot work at once. It is
+      `Localization/de/*.json` now, one file per pane of the interface, all of
+      them read and merged by `Strings.Read`. Nothing in the code knows the
+      names: adding an area is adding a file, adding a language is adding a
+      folder, and the build takes them with `Localization\de\*.json`
+      | file | strings | size |
+      |------|---------|------|
+      | `main.json` | 204 | 13.8 KB |
+      | `properties.json` | 197 | 10.1 KB |
+      | `catalogs.json` | 124 | 10.8 KB |
+      | `report.json` | 36 | 5.4 KB |
+      | `settings.json` | 27 | 3.9 KB |
+      | `common.json` | 21 | 0.6 KB |
+- [x] **Fourteen translations that were never shown.** The split had to assign
+      every key to a file, which meant asking the sources which `T()` call each
+      one belongs to, and fourteen keys answered nothing. They had been scraped
+      into the catalogue in their *escaped source* form: `"…\n"` stored as a
+      backslash and an n, where the code hands `T()` a line break. Those keys
+      can never be hit, so the sentences were shown in English while the file
+      said they were translated. Key and value are both unescaped now, and a
+      test refuses the form outright. This is the one failure English-as-the-key
+      cannot make visible: the fallback *is* the English text
+- [x] **`PackageLoader.DefaultSkippedFolders`** plus
+      `AppSettings.SkipFolders` and a row in the settings dialog. The reference
+      package's `picker/node_modules` was read in whole: **7,135 files** of it,
+      against 3,012 that are the package. They were in the file pane, in
+      `FileResolver`'s last resort and in every ZIP export
+- [x] **Why it is a setting and not a rule.** `IsPackageFile` can be a rule
+      because it asks a question about the format: nothing the client reads is
+      dot-prefixed. "node_modules" is not that: it is the name one ecosystem
+      gives its dependency store, and a loader that knows such names has stopped
+      describing the format and started keeping a list. So the list is kept
+      where a list belongs: visible in the settings, editable, defaulted to the
+      one folder that actually cost 929 MB, and reported in the log with the
+      names it really struck. The alternative weighed against it (loading only
+      the file types the client reads) would have solved this one case by making
+      the file pane blind to everything else a package legitimately carries
+- [x] Localisation: 2 new strings, German included (609 across the six files)
+- [x] Tests: `PackageLoaderTests` +3 (the folder rule on both ways in, empty
+      means load everything, a *file* called `node_modules` is still a file),
+      `RealPackageTests` +1, `StringsTests` +2 (every string in exactly one
+      area; no key carries an escape the code never asks for)
+
+**Measured on the reference package.** 10,439 files on disk, 3,012 loaded, and
+the log says why for the other two batches separately, because the reasons are
+different in kind: "292 files below dot-prefixed folders were skipped; they are
+not part of the package." and "7,135 files below node_modules were left out; the
+list is in the settings under "Folders to leave out"." The smoke test draws the
+same 107 windows and 3,114 elements as before, 0 exceptions.
+
+**Driven and looked at** (SKILL §5b). The German interface comes up whole out of
+the six files, and the settings dialog shows the new row with `node_modules` in
+it, below "Ask before deleting", nothing clipped. The dialog cannot be reached
+by clicking on this machine (XTEST is ignored under XWayland), so it was opened
+by a scratch harness outside the repository that references the App project and
+shows `SettingsDialog` over the real main window; nothing in the repository was
+changed for it.
+
+## Undo, and what a package folder contains (2026-08-06, session 11)
+
+The two items that stood under "Still open". The second turned out to be the
+larger one, and the smaller one had a bigger effect than its description.
+
+- [x] **`PackageLoader.IsPackageFile`** — a dot-prefixed path segment is not
+      part of the package, on both ways in (folder and ZIP). `ui-files/custom`
+      carries a 90 MB `.git`, and every one of its files was in
+      `Package.Files`: a ZIP export shipped the repository, and the last resort
+      of `FileResolver.Find` (match on the bare file name) could answer an
+      unresolvable texture with a blob out of `.git/objects`. **258 of 10,405
+      keys** go, and no `<File>` of the reference package names a dot-prefixed
+      path. `..` falls under the same rule, so a ZIP cannot reach outside itself
+- [x] **`Core/Editing/UndoStack.cs`** — undo and redo over the whole package,
+      Ctrl+Z / Ctrl+Y plus two toolbar buttons. **Snapshots of the documents an
+      action touched, not inverse operations**: forty inverses over
+      `ElementEditor`, `PackageEditor`, the catalogs and `TabEditor` is forty
+      chances to restore something that looks right and is not, and the next
+      save writes it to disk. The text of a document either parses back to the
+      same tree or the round trip is broken for saving too — which is already
+      tested byte-exact against all 105 files
+- [x] **What an action touched is observed, not declared.** A document raises
+      `XObject.Changing` for its whole subtree, so no editing action can slip
+      past the recorder — the failure mode of the alternative is one missed call
+      site and undo silently skipping that action. Only raw bytes have to be
+      named (`Capture`), because a `byte[]` in a dictionary raises nothing
+- [x] **`PackageLoader.Reindex`** — the windows, templates, textures and fonts
+      derived from `Package.Docs` again, the same code a fresh load runs. It has
+      to keep the insertion order of `Docs`: with duplicate template names the
+      one read last wins (SKILL §4)
+- [x] **`MainWindow.Step`** — the price of the design, paid in one place. A
+      restored document is a new tree, so every `WindowDef` and every `XElement`
+      the interface holds is stale; the repair is the one a fresh load does,
+      and the entries are found again by name. The render context stays: its
+      caches are keyed by file path and font name, and rebuilding them would
+      decode every texture again for nothing
+- [x] `ResourceImport.KeyFor` — a caller has to know which key an import will
+      write before it writes it
+- [x] Localisation: 25 new strings, German included (607 in `de.json`)
+- [x] Tests: `UndoStackTests` (19), `PackageLoaderTests` +11, `RealPackageTests`
+      +2 — one of them the promise undo rests on: every one of the reference
+      package's 105 documents survives the snapshot round trip byte for byte,
+      and the re-derived package matches a fresh load
+
+**Counter-checked by breaking two rules on purpose.** With `IsPackageFile`
+always true, 9 of 9 tests fired. With the documents unwatched, 14 of 17 fired —
+the three that did not are the ones that name their file by hand, as they
+should. The first counter-check also caught a **fault in a test**: the
+real-package check asked `IsPackageFile` to find the strays, so disabling the
+rule made it blind. It asks the keys directly now (SKILL §5b).
+
+**One fault the tests caught that the design had wrong.** A step folds in the
+documents that were not there when it began — and it first recorded their
+"before" as *the state they are in now*, which by then is the created file. Undo
+then restored the new window instead of removing it. Written as absent outright
+now.
+
+**Driven and looked at**, because two faults of this kind have passed every unit
+test before (SKILL §5b). A temporary startup hook nudged an element by 60 × 60,
+clicked Undo and then Redo, and the four screenshots read: loaded (both buttons
+dark, "Save changes" dark), edited (Undo alive, "Save changes" alive), undone
+(Undo dark, Redo alive, "Save changes" dark again), redone (Undo alive, Redo
+dark, "Save changes" alive). The preview shows the element moved out of the
+window frame and then exactly back. The hook was **removed again afterwards**.
+Clicking is still impossible on this machine (XTEST is ignored under XWayland).
+
+**A finding, reported and not fixed.** `ui-files/custom` also carries a
+`picker/` folder: **7,405 files, 929 MB, 7,310 of them `node_modules`**, against
+274 MB of actual package. The dot rule takes only its dot-files. Skipping
+`node_modules` by name would mean the loader guessing at one ecosystem's
+conventions, which is a different decision from "hidden means somebody else's
+metadata" — see "Still open".
+
 ## A template shows itself in the picker (2026-08-04)
 
 - [x] **`PickerDialog.ForTemplates`** — the row under the cursor drawn through
@@ -714,16 +876,23 @@ questions" below.
 
 ## Still open
 
-- [ ] The long explanatory notes in the property and template editors are
+**Nothing.** The last two items were closed on 2026-08-06 (session 12); they are
+kept here ticked so the reasoning stays findable.
+
+- [x] ~~The long explanatory notes in the property and template editors are
       translated, but a **third language** would need the catalogue split per
-      area — one 43 KB JSON is fine for two and awkward for five
-- [ ] **`.git` in a package folder is loaded and exported.** The new file pane
-      makes it visible: `ui-files/custom` carries a `.git` directory and all
-      10,439 of its files are in `Package.Files`, so a ZIP export ships them.
-      Reported here rather than fixed, because "which files belong to a
-      package" is the loader's rule and changing it deserves its own session
-- [ ] **No undo.** It was bearable while every action was one field; with
-      import, replace and delete on files it is the next thing worth having
+      area~~ — **done 2026-08-06 (12)**: `Localization/de/*.json`, six files by
+      pane, merged on load. The split also turned up 14 keys that were stored
+      in their escaped source form and could never be hit.
+- [x] ~~**A `node_modules` tree inside a package folder is loaded and
+      exported**~~ — **done 2026-08-06 (12)** as the first of the two
+      alternatives: `AppSettings.SkipFolders`, defaulted to `node_modules`,
+      edited in the settings and reported in the log. Kept a preference rather
+      than a rule in the loader, because a list of ecosystems' folder names is
+      not a statement about the DAoC format the way the dot rule is.
+- [x] ~~**No undo**~~ — **done 2026-08-06 (11)**, `Core/Editing/UndoStack.cs`.
+- [x] ~~**`.git` in a package folder is loaded and exported**~~ — **done
+      2026-08-06 (11)**, `PackageLoader.IsPackageFile`.
 
 ---
 
@@ -769,12 +938,12 @@ questions" below.
   measured text width (`ContentW`). For multi-line or subsequently changed text it
   could be off — worth watching now that the preview control makes selection
   visible.
-- **The property editor has no undo.** Every change goes straight onto the XML
-  tree, as in the original. Delete and "apply XML" ask first; everything else is
-  final until the package is loaded again. An undo stack over `XElement` snapshots
-  is cheap to add. Saving now makes it *less* pressing (a change can be written
-  out) and *more* (a wrong change can be written out too) — worth doing before the
-  next feature.
+- ~~**The property editor has no undo.**~~ — **settled 2026-08-06 (11):**
+  `Core/Editing/UndoStack.cs` covers every editor at once, because it records
+  the documents an action touched rather than the action. Every change still
+  goes straight onto the XML tree, as in the original; what is new is that the
+  tree can be put back. Delete and "apply XML" still ask first, which is worth
+  keeping: an undo is a second chance, not a licence to skip the question.
 - **Two paths through the new panes are unproven by click.** Everything else was
   driven and looked at (see the log of 2026-07-31 (3)), but a **frame on the
   texture preview** and a **window button in "used in N windows"** cannot be
@@ -792,11 +961,12 @@ questions" below.
   the prompt, that the prompt's live check greys OK out, and that the pane
   switch after a create lands on the new entry. To do by hand: create a
   template, check that "Save changes…" comes alive, save, and diff the file.
-- **The template editor has no undo either**, and it now reaches further than the
-  property editor does: deleting a template makes every element that used it draw
-  nothing, across the whole package. It asks first, and the file is only changed
-  on disk when something is saved — but the note under "no undo" applies twice
-  over here.
+- ~~**The template editor has no undo either**~~ — **settled 2026-08-06 (11)**
+  by the same stack, and this is the case that most wanted it: deleting a
+  template makes every element that used it draw nothing, across the whole
+  package. Ctrl+Z takes the declaration back and the whole package with it,
+  because the step holds the file's text rather than a list of what to put
+  back.
 - **The new buttons were not clicked.** The app was started against
   `ui-files/custom` and the toolbar checked by screenshot: all four buttons are
   there and in the right state ("Save changes…" disabled with nothing dirty,
@@ -1034,7 +1204,8 @@ questions" below.
   too; there is simply no button for it yet.
 - **Opening another package asks first when something is unsaved.** The guard the
   original puts in front of reloading and of a new project (lines 3264, 3283).
-  There is still no undo, so a discarded change is gone.
+  The undo stack does not soften this: it is forgotten with the package
+  (`UndoStack.Watch`), so a discarded change really is gone.
 - **The report draws the whole package before it says anything.** The missing
   textures are only known once something has tried to load them — which is why the
   original's report is worth so little: its `missingTex` is filled by drawing, so
@@ -1232,7 +1403,7 @@ questions" below.
   DAoCEd's setting is "Warn before deleting nodes", and every `Confirm` in this
   port is a deletion — so they all go through `ConfirmDeleteAsync`.
   `ConfirmDiscardAsync` stays on `AskAsync`: that one is about work already
-  done, and there is still no undo.
+  done, and the undo stack does not survive the package being closed.
 - **The stage colour is a checkbox plus a colour, not an empty field.** "No
   colour" means the preview's own gradient, and a field showing the fallback
   would claim a colour was set. The colour rows carry no opacity box either
@@ -1364,10 +1535,173 @@ questions" below.
   folder, because that is what the XML holds. Whether the file is really in the
   package stays **said and not enforced** — a texture may point into the game
   folder (SKILL §4).
+- **A dot-prefixed path segment is not a package file** (2026-08-06,
+  `PackageLoader.IsPackageFile`, SKILL §4). The rule is the loader's, so it
+  holds on both ways in — a folder and a ZIP — and everything downstream
+  inherits it: an export writes what the package holds, and `FileResolver.Find`
+  falls back to the bare file name across every key there is. The alternative,
+  a named list of `.git`/`.svn`/`.hg`, is a list to keep up; "hidden means
+  somebody else's metadata" is a convention the format never contradicts. No
+  `<File>` of the reference package names a dot-prefixed path. `..` falls under
+  the same rule, which is how a ZIP is kept from reaching outside itself
+  (`ResourceImport` already refuses it), while a bare `.` passes, being only a
+  redundant spelling of the same folder.
+- **Undo keeps the text of the documents an action touched, not an inverse of
+  the action** (2026-08-06, `Core/Editing/UndoStack.cs`). The command pattern
+  would be some forty inverses spread over `ElementEditor`, `PackageEditor`,
+  the three catalogs and `TabEditor`, and each of them a chance to restore
+  something that looks right and is not — which the next save then writes to
+  disk. A snapshot cannot be subtly wrong: the text either parses back into the
+  same tree or the round trip is broken for saving as well, and that is tested
+  byte-exact against all 105 files of the reference package. **What an action
+  touched is observed rather than declared**, through `XObject.Changing`, so no
+  editing action can slip past unrecorded; only raw bytes have to be named,
+  because a `byte[]` in a dictionary raises no event. **The price is accepted
+  deliberately**: a restored document is a new tree, so the interface rebuilds
+  its selection the way it does after a load (`MainWindow.Step`). A coarser
+  refresh is worth an undo that cannot leave a half-restored package behind.
+- **The undo stack is forgotten with the package** (`UndoStack.Watch`). It is a
+  session's worth of steps over one package, not a history of the editor, and
+  the guard against losing unsaved changes therefore still means what it says.
 
 ---
 
 ## Session log (newest first)
+
+### 2026-08-06 (12) — a third language, and the dependency tree
+
+**What was asked.** The two items under "Still open", both of them a list that
+had outgrown the shape it was kept in.
+
+**The catalogue is six files now.** `Localization/de.json` held 607 strings in
+43 KB. That is workable for one translation and would not be for the fifth: a
+translator cannot see where in the interface they are, a review cannot be split,
+and two people cannot work on it at once. It is `Localization/de/*.json` now,
+one file per pane (`main`, `properties`, `catalogs`, `report`, `settings`, plus
+`common` for what more than one of them says), and `Strings.Read` merges every
+`*.json` it finds beside the language code. **Nothing in the code knows those
+names**: adding an area is adding a file, adding a language is adding a folder,
+and the csproj takes them with a wildcard. The split was made by asking the
+sources which `T()` call each key belongs to, not by hand, so it is a partition
+rather than an opinion, and a test holds it to that: a key in two files is two
+translations of one sentence, of which only the later one is ever shown.
+
+**Fourteen translations that were never shown.** Assigning every key to a file
+means every key has to answer which `T()` call it came from, and fourteen
+answered nothing. They had been scraped into the catalogue in their **escaped
+source** form: `"…\n"` stored as a backslash and an n, where the code hands
+`T()` a line break. Such a key can never be hit, so those sentences came out in
+English while the file said they were translated. That is the one failure mode
+English-as-the-key cannot make visible, because the fallback *is* the English
+text. Both key and value are unescaped now, and a test refuses the form.
+
+**The dependency tree.** `ui-files/custom/picker` carries a checkout whose
+`node_modules` outweighs the package several times over, and all of it was read
+into `Package.Files`: the file pane listed it, `FileResolver`'s last resort
+could answer from it, and every ZIP export shipped it. **7,135 files of 10,439
+were that**; 3,012 are the package. `PackageLoader` now takes a list of folder
+names to leave out, defaulted to `AppSettings.SkipFolders`, editable in the
+settings dialog and reported in the log.
+
+**Why a setting and not a rule.** `IsPackageFile` earns the word "rule" because
+it asks a question about the format: nothing the client reads is dot-prefixed,
+whatever the folder happens to be called. "node_modules" is not that. It is the
+name one ecosystem gives its dependency store, and a loader that knows such
+names has stopped describing the format and started keeping a list, which then
+has to be kept up. So the list is kept where a list belongs: visible in the
+settings, editable, defaulted to the one folder that actually cost 929 MB here,
+and reported with the names it really struck rather than the ones it watched
+for. The other alternative on the list (load only the file types the client
+reads) was rejected: it would solve this one case by making the file pane and
+the import blind to everything else a package legitimately carries.
+
+**Driven and looked at**, because the settings row is the kind of thing that
+passes every test and fails on screen (SKILL §5b). The German interface comes up
+whole out of the six files, and the dialog shows the new row with `node_modules`
+in it, nothing clipped, the buttons still reachable. Clicking is impossible on
+this machine (XTEST is ignored under XWayland), so the dialog was opened by a
+scratch harness **outside the repository** that references the App project and
+shows `SettingsDialog` over the real main window. Nothing in the repository was
+changed to make it reachable, and the log lines were read the same way.
+
+**Counter-checked by breaking all three rules on purpose.** With the folder skip
+disabled, 3 of 3 tests fired and the fourth stayed green as it should (it says a
+*file* called `node_modules` is still loaded, which the disabled rule does not
+touch). With `Open folder…` copied into a second area file and an escaped key
+added, the two catalogue tests fired, one each.
+
+**Green:** `dotnet build` 0 warnings, `dotnet test` 455/455 (+6). The smoke test
+is unchanged at 107 windows / 3114 elements / 0 exceptions / 0 unknown types.
+
+**Next.** Nothing is on the open list and nothing is under "Still open". A third
+language is now a folder of six files to fill; whether one is added is a
+decision, not a piece of missing work.
+
+### 2026-08-06 (11) — undo, and what a package folder contains
+
+**What was asked.** The two items under "Still open", the `.git` one first.
+
+**The loader's rule.** A package folder is very often a working copy.
+`ui-files/custom` carries a 90 MB `.git`, and every one of its files was read
+into `Package.Files` — so a ZIP export shipped the repository, and the last
+resort of `FileResolver.Find` (match on the bare file name) could answer an
+unresolvable texture with a blob out of `.git/objects`.
+`PackageLoader.IsPackageFile` settles it for both ways in: **a dot-prefixed path
+segment is somebody else's metadata**. That is a rule rather than a list of
+`.git`/`.svn`/`.hg` to keep up, and the format never contradicts it — no
+`<File>` of the reference package names a dot-prefixed path. 258 of 10,405 keys
+go. `..` falls under the same rule, which is how a ZIP is kept from reaching
+outside itself.
+
+**Undo, and why not the obvious design.** The command pattern wants an inverse
+per action: forty of them across `ElementEditor`, `PackageEditor`, the catalogs
+and `TabEditor`, each one a chance to restore something that looks right and is
+not — and the next save writes that to disk. `UndoStack` keeps **the text of the
+documents an action touched** instead. That cannot be subtly wrong: the text
+either parses back into the same tree or the round trip is broken for saving
+too, which is already tested byte-exact against all 105 files. A new test says
+it for the snapshot path as well.
+
+**And what an action touched is observed, not declared.** A document raises
+`XObject.Changing` for its whole subtree, so no editing action can slip past the
+recorder — the failure mode of the alternative is one missed call site and undo
+silently skipping that action for good. Only raw bytes have to be named
+(`UndoStack.Capture`, `ResourceImport.KeyFor`), because a `byte[]` in a
+dictionary raises nothing.
+
+**The price, paid in one place.** A restored document is a new tree, so
+`PackageLoader.Reindex` re-derives the windows, templates, textures and fonts —
+the same code a fresh load runs, in the same document order, because with
+duplicate template names the one read last wins. Everything the interface holds
+is stale afterwards, and `MainWindow.Step` rebuilds it the way a load does,
+finding the entries again by name. The render context stays: its caches are
+keyed by path and by font name, and rebuilding them would decode every texture
+again for nothing.
+
+**Two faults found by the tests, and one in a test.** The step first recorded a
+created document's "before" as the state it is in now — by then the file exists,
+so undo restored the new window instead of removing it. And the counter-check on
+the loader rule left exactly one test green: the real-package one, which asked
+`IsPackageFile` to find its strays and so agreed with whatever the rule said. It
+asks the keys directly now.
+
+**Verified.** 449/449 tests (32 new), build clean with 0 warnings, smoke test
+unchanged at 107 windows / 3114 elements / 0 exceptions / 0 unknown types — on
+10,147 files instead of 10,405. Counter-checked by breaking two rules on
+purpose: 9 of 9 and 14 of 17 fired, the three survivors being the tests that
+name their file by hand.
+
+**Driven and looked at.** A temporary startup hook nudged an element by 60 × 60,
+clicked Undo and then Redo. The four screenshots read loaded / edited / undone /
+redone exactly as they should, down to "Save changes…" going dark on the undo
+and alive again on the redo, and the preview shows the element leave the window
+frame and come exactly back. The hook was removed again afterwards. Clicking is
+still impossible on this machine.
+
+**Next.** Nothing is on the open list. What is left is under "Still open": the
+`picker/node_modules` tree inside the reference package (7,405 files, 929 MB
+against the package's own 274 MB), which the dot rule deliberately does not
+cover, and a third language.
 
 ### 2026-08-04 (9) — the eight open items, and two rules of the drawing layer
 

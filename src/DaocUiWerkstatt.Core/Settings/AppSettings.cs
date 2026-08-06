@@ -127,6 +127,21 @@ public sealed class AppSettings
     /// <summary>DAoCEd's "Warn before deleting nodes".</summary>
     public bool WarnBeforeDeleting { get; set; } = true;
 
+    /// <summary>
+    /// Folder names a package is loaded without
+    /// (<see cref="Ingest.PackageLoader.DefaultSkippedFolders"/>). Empty loads
+    /// everything; dot-prefixed folders are left out regardless, because that
+    /// one is the format's rule and not a preference
+    /// (<see cref="Ingest.PackageLoader.IsPackageFile"/>).
+    ///
+    /// <para>A setting rather than a rule in the loader for the reason given
+    /// there: "node_modules" is one ecosystem's name for its dependency store,
+    /// and a list of such names is a thing a user should be able to see and
+    /// change. It takes effect the next time a package is loaded.</para>
+    /// </summary>
+    public List<string> SkipFolders { get; set; } =
+        new(Ingest.PackageLoader.DefaultSkippedFolders);
+
     // -----------------------------------------------------------------
     // Where it lives
     // -----------------------------------------------------------------
@@ -190,6 +205,15 @@ public sealed class AppSettings
         }
     }
 
-    /// <summary>A copy, so a dialog can be cancelled without having changed anything.</summary>
-    public AppSettings Copy() => (AppSettings)MemberwiseClone();
+    /// <summary>
+    /// A copy, so a dialog can be cancelled without having changed anything.
+    /// The list is copied with it: a shallow clone shares it, and a Cancel that
+    /// leaves an edited list behind is the one way this could still leak.
+    /// </summary>
+    public AppSettings Copy()
+    {
+        var copy = (AppSettings)MemberwiseClone();
+        copy.SkipFolders = new List<string>(SkipFolders);
+        return copy;
+    }
 }

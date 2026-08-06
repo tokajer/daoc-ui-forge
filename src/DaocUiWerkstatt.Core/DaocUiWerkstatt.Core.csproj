@@ -24,8 +24,10 @@
     <EmbeddedResource Include="Reference\buffers.json" />
 
     <!-- The interface in a second language. English is the key, so there is no
-         en.json to keep in step (see Localization/Strings.cs). -->
-    <EmbeddedResource Include="Localization\de.json" />
+         en/ folder to keep in step (see Localization/Strings.cs). One file per
+         area of the interface, all of them read and merged: a language is a
+         folder, and a translator works through it a pane at a time. -->
+    <EmbeddedResource Include="Localization\de\*.json" />
   </ItemGroup>
 
 </Project>

@@ -55,6 +55,15 @@
 
         <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
 
+        <!-- Neither the original nor DAoCEd has these: both write straight onto
+             the tree, and the only way back is to load the package again. -->
+        <Button Margin="0,0,8,4" Name="UndoButton" Content="Undo" IsEnabled="False"
+                ToolTip.Tip="Take back the last change (Ctrl+Z)" />
+        <Button Margin="0,0,8,4" Name="RedoButton" Content="Redo" IsEnabled="False"
+                ToolTip.Tip="Put back what was taken (Ctrl+Y)" />
+
+        <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
+
         <!-- #bNewTpl and #mAsset of the original (DAoCEd's AddTemplateAction
              and AddAssetAction), plus DAoCEd's AddWindowAction, which the
              original has no counterpart for: a browser cannot create a file. -->

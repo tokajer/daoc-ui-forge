@@ -157,39 +157,64 @@ public static class Strings
     }
 
     /// <summary>
-    /// A catalogue out of the assembly's embedded resources. A missing or
-    /// damaged one leaves the interface in English rather than failing to
-    /// start — a translation is a convenience, and the fallback is the whole
-    /// point of keying on the English text.
+    /// A catalogue out of the assembly's embedded resources: every
+    /// <c>Localization/{code}/*.json</c> there is, merged.
+    ///
+    /// <para><b>One file per area of the interface</b>, not one file per
+    /// language. Six hundred strings in a single 43 KB JSON were workable for
+    /// one translation and would not have been for the fifth: a translator
+    /// cannot see where they are, a review cannot be split, and two people
+    /// cannot work at once. The areas are the panes they belong to
+    /// (<c>main</c>, <c>properties</c>, <c>catalogs</c>, <c>report</c>,
+    /// <c>settings</c>) plus <c>common</c> for the words more than one of them
+    /// uses. Nothing here knows those names: adding an area is adding a file,
+    /// and adding a language is adding a folder.</para>
+    ///
+    /// <para>A key belongs to exactly one file, which is what
+    /// <c>StringsTests</c> holds to; were two files to carry it anyway, the
+    /// later name wins and neither the interface nor the fallback breaks.</para>
+    ///
+    /// <para>A missing or damaged catalogue leaves the interface in English
+    /// rather than failing to start, and a damaged area leaves the other five
+    /// translated. A translation is a convenience, and the fallback is the
+    /// whole point of keying on the English text.</para>
     /// </summary>
     private static Dictionary<string, string> Read(string code)
     {
-        var empty = new Dictionary<string, string>(StringComparer.Ordinal);
-        string name = $"DaocUiWerkstatt.Core.Localization.{code}.json";
+        var table = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        try
+        var assembly = Assembly.GetExecutingAssembly();
+        string prefix = $"DaocUiWerkstatt.Core.Localization.{code}.";
+        var files = assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(prefix, StringComparison.Ordinal)
+                        && n.EndsWith(".json", StringComparison.Ordinal))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+
+        if (files.Count == 0)
         {
-            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
-            if (stream is null)
-            {
-                Log.Default.Warn("Language", $"No catalogue for {code}; staying on English.");
-                return empty;
-            }
-
-            var read = JsonSerializer.Deserialize<Dictionary<string, string>>(stream);
-            if (read is null) return empty;
-
-            var table = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var (key, value) in read)
-                if (value.Length > 0) table[key] = value;
-
-            Log.Default.Info("Language", $"{code}: {table.Count} strings.");
+            Log.Default.Warn("Language", $"No catalogue for {code}; staying on English.");
             return table;
         }
-        catch (Exception e) when (e is JsonException or IOException)
+
+        foreach (string name in files)
         {
-            Log.Default.Warn("Language", $"The {code} catalogue will not read: {e.Message}");
-            return empty;
+            try
+            {
+                using var stream = assembly.GetManifestResourceStream(name)!;
+                var read = JsonSerializer.Deserialize<Dictionary<string, string>>(stream);
+                if (read is null) continue;
+
+                foreach (var (key, value) in read)
+                    if (value.Length > 0) table[key] = value;
+            }
+            catch (Exception e) when (e is JsonException or IOException)
+            {
+                Log.Default.Warn("Language", $"{name} will not read: {e.Message}");
+            }
         }
+
+        Log.Default.Info("Language", $"{code}: {table.Count} strings from {files.Count} files.");
+        return table;
     }
 }

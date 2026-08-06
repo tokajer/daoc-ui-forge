@@ -152,6 +152,107 @@ public class RealPackageTests
     }
 
     /// <summary>
+    /// The promise undo rests on (<see cref="UndoStack"/>): the text of a
+    /// document parses back into a tree that serialises to the same bytes. An
+    /// undo that drifted here would rewrite files nobody edited, and it would
+    /// do it in the one place where the drift is invisible until the save.
+    ///
+    /// <para>Real files are what makes this worth asking: tabs for
+    /// indentation, comments before the root element, two blank lines between
+    /// entries, one file whose declaration names no encoding, and 97 whose
+    /// declaration contradicts their bytes.</para>
+    /// </summary>
+    [Fact]
+    public void EveryDocumentSurvivesTheRoundTripAnUndoPutsItThrough()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        Assert.NotEmpty(pkg.Docs);
+
+        var differing = new List<string>();
+        foreach (var key in pkg.Docs.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+        {
+            byte[] before = PackageWriter.SerializeFile(pkg, key);
+
+            string snapshot = PackageWriter.SerializeText(pkg.Docs[key]);
+            pkg.Docs[key] = System.Xml.Linq.XDocument.Parse(
+                snapshot, System.Xml.Linq.LoadOptions.PreserveWhitespace);
+
+            if (!before.AsSpan().SequenceEqual(PackageWriter.SerializeFile(pkg, key)))
+                differing.Add(key);
+        }
+
+        Assert.True(differing.Count == 0,
+            $"{differing.Count} of {pkg.Docs.Count} documents changed on the way through a snapshot:\n" +
+            string.Join("\n", differing.Take(5)));
+
+        // And the package that comes out of it is the package that went in.
+        PackageLoader.Reindex(pkg);
+        var fresh = PackageLoader.LoadFromDirectory(path);
+        Assert.Equal(fresh.Windows.Count, pkg.Windows.Count);
+        Assert.Equal(fresh.ByNameLc.Count, pkg.ByNameLc.Count);
+        Assert.Equal(fresh.Textures.Count, pkg.Textures.Count);
+        Assert.Equal(fresh.Fonts.Count, pkg.Fonts.Count);
+        Assert.Equal(
+            fresh.Windows.Select(w => w.Id + "@" + w.File),
+            pkg.Windows.Select(w => w.Id + "@" + w.File));
+    }
+
+    /// <summary>
+    /// No file of somebody else's tooling is taken for a package file. The
+    /// package this runs against is a working copy: it carries a <c>.git</c>
+    /// directory of its own, and every one of those files used to be read in
+    /// and then written into a ZIP export.
+    ///
+    /// <para>Package-independent: whatever the package is, a dot-prefixed
+    /// segment is metadata (<see cref="PackageLoader.IsPackageFile"/>).</para>
+    /// </summary>
+    [Fact]
+    public void NoMetadataOfOtherToolingIsTakenForAPackageFile()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        Assert.NotEmpty(pkg.Files);
+
+        // Asked of the keys directly rather than through IsPackageFile: a test
+        // that consults the rule it is checking passes whatever the rule says.
+        var stray = pkg.Files.Keys
+            .Where(k => k.Split('/').Any(seg => seg.Length > 1 && seg[0] == '.'))
+            .Take(5).ToList();
+        Assert.True(stray.Count == 0, "loaded as package files: " + string.Join(", ", stray));
+    }
+
+    /// <summary>
+    /// Nor is somebody else's dependency tree taken for package content. The
+    /// package this runs against carries a checkout under <c>custom/picker</c>
+    /// whose <c>node_modules</c> outweighs the package itself several times
+    /// over, and all of it used to be read in and exported.
+    ///
+    /// <para>Unlike the dot rule this is a setting
+    /// (<see cref="PackageLoader.DefaultSkippedFolders"/>), so the check is that
+    /// the default really applies on the way in, asked of the keys rather than
+    /// of the rule.</para>
+    /// </summary>
+    [Fact]
+    public void NoDependencyTreeIsTakenForPackageContent()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        Assert.NotEmpty(pkg.Files);
+
+        var stray = pkg.Files.Keys
+            .Where(k => k.Split('/').SkipLast(1).Contains("node_modules", StringComparer.OrdinalIgnoreCase))
+            .Take(5).ToList();
+        Assert.True(stray.Count == 0, "loaded as package files: " + string.Join(", ", stray));
+    }
+
+    /// <summary>
     /// The export survives a real package: 10,000-odd files through the ZIP
     /// and back in, with the windows, the templates and the textures still
     /// there. The synthetic test cannot say that — it has three files.

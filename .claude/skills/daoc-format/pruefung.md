@@ -31,11 +31,18 @@ field is classified by its shape, where a template is used, delete, replace and
 counts, the slice geometry and **binding** one). Let it grow along with every
 addition.
 
-Three of the checks run against the **real** package (`RealPackageTests`): every
-one of its XML files has to come back out of the writer unchanged, the whole
-package has to survive a ZIP export and a reload, and creating a template plus
-binding a texture has to add its lines and move nothing else. All three are
-silently skipped when no package is there.
+Since 2026-08-06 it also covers `UndoStack`: that a change deep in a document is
+noticed without being declared (the promise the whole design rests on), that a
+file comes back exactly, that a created window is undone together with its
+include entry, and that the marks come back with the change that set them.
+
+Several of the checks run against the **real** package (`RealPackageTests`):
+every one of its XML files has to come back out of the writer unchanged, the
+whole package has to survive a ZIP export and a reload, creating a template plus
+binding a texture has to add its lines and move nothing else, every document has
+to survive the round trip an undo puts it through, and nothing dot-prefixed may
+be taken for a package file. All of them are silently skipped when no package is
+there.
 
 > The third earned its keep the day it was written. Every synthetic case
 > indented with single line breaks and passed; the real file keeps two blank

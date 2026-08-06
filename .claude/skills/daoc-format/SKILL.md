@@ -93,7 +93,8 @@ The ported counterparts in the current repository:
 | `CreateFontAction` (see §5c)        | `Core/Editing/FontCatalog.cs`, `App/FontDialog.cs` | done, tested |
 | `PreviewAction`, `WindowStack`, `CloseAllAction` | `App/PreviewWindow.cs`, `App/WindowStack.cs` | done |
 | tab assignment moved in one step    | `Core/Editing/TabEditor.MoveMember`             | done, tested |
-| the interface in a second language  | `Core/Localization/Strings.cs` + `de.json`      | done, tested |
+| the interface in a second language  | `Core/Localization/Strings.cs` + `de/*.json`    | done, tested |
+| undo/redo (neither original has one)| `Core/Editing/UndoStack.cs` + `PackageLoader.Reindex` | done, tested |
 
 ## 3. Technical decisions (and why)
 
@@ -134,6 +135,23 @@ checklist.
   approach hid 54 of 107 windows.
 - Collect templates **generically**: everything ending in `Template` (except
   `WindowTemplate`). A fixed list of types misses some (~40 types).
+- **A dot-prefixed path segment is not a package file**
+  (`PackageLoader.IsPackageFile`), on both ways in, folder and ZIP. A package
+  folder is very often a working copy: the reference package carries a 90 MB
+  `.git`, and its files were read into `Package.Files`, which is what a ZIP
+  export writes and what `FileResolver.Find` falls back to by bare file name.
+  Nothing the client reads is dot-prefixed; the format names its assets as
+  plain relative paths, and no `<File>` of the reference package is an
+  exception. `..` is excluded with them, so a ZIP cannot reach outside itself.
+- **A folder the user named is left out too, and that one is a setting, not a
+  rule** (`PackageLoader.DefaultSkippedFolders`, `AppSettings.SkipFolders`). The
+  dot rule can be a rule because it says something about the format;
+  "node_modules" says something about one ecosystem, and a loader that knows
+  such names has stopped describing the format and started keeping a list. The
+  reference package's `picker/node_modules` is 7,135 of its 10,439 files, all of
+  them formerly in `Package.Files` and in every ZIP export. Keep this list in
+  the settings, visible and editable, and keep the log line for it separate from
+  the dot rule's: the two answers come from different authorities.
 
 ### Names
 - The window id is `<Name>` or the short form `<n>`, **not** `<WindowId>` (which
@@ -437,6 +455,44 @@ checklist.
   with the invariant culture too. The words change, the numerals do not: a field
   that showed "10,5" and wrote 10 would be that trap with a translation layer
   over it.
+- **Undo restores documents, so `Package.Docs` is the authority and everything
+  else is a reading of it.** `PackageLoader.Reindex` derives the windows, the
+  templates, the textures and the fonts from the documents, and it is the code a
+  fresh load runs — an undone package and a reloaded one cannot come out
+  differently. Two things fall out of that and must not be forgotten. The
+  re-derivation has to run **in the insertion order of `Docs`**, because with
+  duplicate template names the one read last wins (§4) and another order
+  silently changes which template a name resolves to. And `WindowDef` objects
+  are built afresh, so **anything holding one is stale after an undo** —
+  including the dirty marks, which are therefore carried over by id.
+- **A snapshot of a document that does not exist yet is not "what it looks like
+  now".** `UndoStack` notices changes through `XObject.Changing`, which is what
+  makes it impossible for an editing action to slip past unrecorded. A document
+  that is **created** raises nothing to notice, so the step notes which
+  documents there were when it began and folds the new ones in when it closes —
+  with their "before" written as **absent outright**. Taking the state as it
+  stands at that moment is the obvious thing to write and is wrong: by then the
+  file is there, so undo would restore the new window instead of removing it.
+  Found by the test for creating a window, which is the only action that adds a
+  document at all.
+- **A test that asks the rule it is checking passes whatever the rule says.**
+  The real-package check for "no metadata was loaded" first called
+  `PackageLoader.IsPackageFile` to find the strays — so with the rule disabled
+  on purpose it went on passing while eight other tests fired. It asks the keys
+  directly now. Whenever a counter-check leaves one test green, look at that
+  test before believing the rule.
+- **A catalogue scraped out of the sources keeps the source's escapes.** Fourteen
+  entries of `de.json` were keyed on the text *between the quotes* rather than on
+  the string the code builds: `"…\n"` as a backslash and an n, `\"` as a
+  backslash and a quote. `T()` is handed a line break, so those keys could never
+  be hit and their sentences came out in English while the file said they were
+  translated. Nothing catches this by itself — the fallback for a missing key
+  **is** the English text, which is the whole point of the design and also its
+  one blind spot. Found only because splitting the catalogue per area
+  (`Localization/de/*.json`) meant asking every key which `T()` call it belongs
+  to, and fourteen answered nothing. A test now refuses the form. Whenever a
+  table is keyed on strings lifted out of source code, unescape them first, and
+  check that every key still corresponds to a call site.
 - **A process-wide language makes the test run serial.** `Strings` is global by
   design — one program, one language, nothing has to be told which. That makes a
   test switching it a test that changes global state, and xunit runs collections
@@ -447,7 +503,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 345/345.
+.NET 10 under Linux. Current state: 455/455.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:
@@ -485,7 +541,8 @@ Still open:
 ### Local means of inspection (both **gitignored**, not in the repository)
 
 - **`ui-files/`** — a real UI package. `ui-files/custom` is the package (107
-  windows, 1086 templates, 10,439 files), `ui-files/atlantis` the game folder.
+  windows, 1086 templates, 10,439 files on disk of which 3,012 are loaded, see
+  §4), `ui-files/atlantis` the game folder.
   **Always smoke-test against this** before a change to the drawing layer counts
   as done: synthetic test XML finds no wrong assumptions about real template
   structures. Load `ui-files/custom` as the package root, not `ui-files/` — the
@@ -547,11 +604,12 @@ in `Core/Editing/` for exactly that reason.
    `App/ElementMenu.cs`, plus `Core/Inspection/IncludeChain.cs`. The same
    session fixed the two geometry rules in §4 that made `community_window` come
    out unlike the game's.
-7. ~~**Localisation**~~ — done 2026-08-04: `Core/Localization/Strings.cs` plus
-   `de.json`, 582 strings. **The English sentence is the key**, so there is no
-   `en.json` to keep in step and a missing translation degrades to English
-   rather than to a symbolic key on a button. `InvariantGlobalization` came off
-   for it — see §5b for what that arms and how it is held off.
+7. ~~**Localisation**~~ — done 2026-08-04, split per area 2026-08-06:
+   `Core/Localization/Strings.cs` plus `de/*.json`, 609 strings in six files.
+   **The English sentence is the key**, so there is no `en/` to keep in step and
+   a missing translation degrades to English rather than to a symbolic key on a
+   button. `InvariantGlobalization` came off for it — see §5b for what that arms
+   and how it is held off.
 8. ~~**New functions the desktop makes possible**~~ — done 2026-08-04:
    `Core/Ingest/GameFolder.cs` (the installation, indexed not loaded),
    `Core/Editing/ResourceImport.cs` (a file copied into the package),
@@ -559,9 +617,21 @@ in `Core/Editing/` for exactly that reason.
    DAoCEd's own font tool was not copied), plus the log window, the file and
    font panes, and the full-screen preview with several windows on one stage.
 
-**Every item that stood under "Open" in `FORTSCHRITT.md` is done.** What is
-left is listed there under "Still open": no undo, and a `.git` folder inside a
-package folder being loaded and exported along with it.
+9. ~~**Undo, and what a package folder contains**~~ — done 2026-08-06:
+   `Core/Editing/UndoStack.cs` with `PackageLoader.Reindex` (snapshots of the
+   documents an action touched, not forty inverse operations — see §5b), and
+   `PackageLoader.IsPackageFile`, which keeps a working copy's `.git` out of
+   the package and out of a ZIP export (§4).
+
+10. ~~**A third language, and the dependency tree**~~ — done 2026-08-06: the
+    German catalogue is `Core/Localization/de/*.json`, one file per pane and all
+    of them merged by `Strings.Read`, which also turned up 14 keys stored in
+    their escaped source form that could never be hit. And
+    `PackageLoader.DefaultSkippedFolders` plus `AppSettings.SkipFolders` keep a
+    package folder's `node_modules` out (§4): 3,012 files loaded instead of
+    10,439.
+
+**Every item that stood under "Open" in `FORTSCHRITT.md` is done.**
 
 After every rendering change, run the ported checks (see
 `.claude/skills/daoc-format/pruefung.md`).
