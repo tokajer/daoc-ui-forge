@@ -503,7 +503,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 455/455.
+.NET 10 under Linux. Current state: 458/458.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:

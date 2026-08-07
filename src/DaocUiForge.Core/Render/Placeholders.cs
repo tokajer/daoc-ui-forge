@@ -216,4 +216,43 @@ internal static class Placeholders
     /// </summary>
     public static void DeclaredFrame(SKCanvas canvas, SKRect r) =>
         Dashed(canvas, r, Brass(115));   // rgba(200,160,74,.45)
+
+    /// <summary>
+    /// The client-native tab row of a chat-style window (&lt;TabName&gt; on the
+    /// WindowTemplate, distinct from &lt;TabsDef&gt;). The game paints this
+    /// from a template baked into the client — no package, stock or custom,
+    /// carries it, and decompiling <c>daoced.jar</c> showed
+    /// <c>WindowtemplateNode</c> keeps the names only for the property editor
+    /// and XML round-trip, never for painting; the original HTML port has no
+    /// code touching the tag at all. There is therefore no pixel spec to copy
+    /// from anywhere in the format — this is a labelled approximation (dashed
+    /// border, like the other reconstructed zones), not a reconstruction.
+    /// </summary>
+    public static void NativeTabBar(SKCanvas canvas, SKRect r, IReadOnlyList<string> names)
+    {
+        if (names.Count == 0 || r.Width <= 0 || r.Height <= 0) return;
+
+        using var p = new SKPaint
+        {
+            Color = new SKColor(230, 220, 190, 230),
+            TextSize = 10,
+            IsAntialias = true,
+            TextAlign = SKTextAlign.Center,
+            Typeface = SKTypeface.Default,
+        };
+        var m = p.FontMetrics;
+        float baseline = r.MidY + (-m.Ascent - m.Descent) / 2f;
+
+        float x = r.Left;
+        foreach (var name in names)
+        {
+            if (x >= r.Right) break;
+            float w = p.MeasureText(name) + 12;
+            var box = new SKRect(x, r.Top, Math.Min(x + w, r.Right), r.Bottom);
+            Fill(canvas, box, Brass(46));
+            Dashed(canvas, box, Brass(140));
+            if (box.Width >= 10) canvas.DrawText(name, box.MidX, baseline, p);
+            x = box.Right;
+        }
+    }
 }

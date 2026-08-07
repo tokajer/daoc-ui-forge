@@ -46,6 +46,15 @@ public static class WindowRenderer
     /// </summary>
     public const int MaxSurface = 8192;
 
+    /// <summary>
+    /// Row height for the &lt;TabName&gt; placeholder (see
+    /// <see cref="Placeholders.NativeTabBar"/>). Not a format value — no
+    /// package specifies one, since the client draws this chrome itself. 16
+    /// matches the other single-line UI rows in the packages looked at
+    /// (e.g. the chat window's own input bar).
+    /// </summary>
+    private const float NativeTabBarHeight = 16f;
+
     /// <summary>Effect templates: <c>*_mez</c>, <c>*_diz</c>, <c>*_psn</c>, <c>*_ns</c>.</summary>
     private static readonly Regex EffectTemplate =
         new(@"(_mez|_diz|_psn|_ns)\d?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -179,6 +188,18 @@ public static class WindowRenderer
 
             // The guide goes above the elements (z-index:1 in the original).
             if (overflow) Placeholders.DeclaredFrame(canvas, frame);
+
+            if (ctx.Options.ShowNativeTabs)
+            {
+                var nativeTabs = node.Elements()
+                    .Where(e => e.Name.LocalName.Equals("TabName", StringComparison.OrdinalIgnoreCase))
+                    .Select(e => (e.Value ?? "").Trim())
+                    .Where(s => s.Length > 0)
+                    .ToList();
+                if (nativeTabs.Count > 0)
+                    Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
+                        padL + (float)declW, padT + NativeTabBarHeight), nativeTabs);
+            }
         }
 
         return new RenderedWindow

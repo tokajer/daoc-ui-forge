@@ -27,6 +27,15 @@ public sealed class RenderOptions
 
     /// <summary>Hint at the drag zone of the title area (not a game element!).</summary>
     public bool ShowZones { get; set; }
+
+    /// <summary>
+    /// Draw a placeholder for the client-native tab row of chat-style windows
+    /// (&lt;TabName&gt; on the WindowTemplate). Unlike &lt;TabsDef&gt; this is
+    /// chrome the client itself paints from a template no package carries —
+    /// neither DAoCEd nor the original HTML port ever drew it either. On by
+    /// default because, unlike the drag zone, it IS visible in the game.
+    /// </summary>
+    public bool ShowNativeTabs { get; set; } = true;
 }
 
 /// <summary>One tab of a window (&lt;TabsDef&gt;&lt;Tab&gt;).</summary>

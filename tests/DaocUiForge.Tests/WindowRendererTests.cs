@@ -444,6 +444,60 @@ public class WindowRendererTests
     }
 
     // ---------------------------------------------------------------
+    // Native tab row (<TabName>, distinct from <TabsDef>)
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void TabName_DrawsAPlaceholderRowByDefault()
+    {
+        /* <TabName> is chrome the game client paints itself — neither DAoCEd
+           nor the original HTML port ever draws it (decompiling daoced.jar
+           showed WindowtemplateNode keeps the names only for the property
+           editor and XML round-trip). ShowNativeTabs defaults to true because,
+           unlike the title drag zone, this chrome IS visible in the game. */
+        var pkg = Pkg("""
+            <Interface><WindowTemplate><Name>w</Name>
+              <Width>60</Width><Height>40</Height>
+              <TabName>Main</TabName><TabName>Guild</TabName>
+            </WindowTemplate></Interface>
+            """);
+
+        using var res = Render(pkg, "w");
+
+        Assert.True(res.Bitmap.GetPixel(5, 5).Alpha > 0, "the placeholder row should be hinted at");
+        Assert.Equal(0, res.Bitmap.GetPixel(5, 30).Alpha);   // not below the row
+    }
+
+    [Fact]
+    public void TabName_PlaceholderCanBeTurnedOff()
+    {
+        var pkg = Pkg("""
+            <Interface><WindowTemplate><Name>w</Name>
+              <Width>60</Width><Height>40</Height>
+              <TabName>Main</TabName>
+            </WindowTemplate></Interface>
+            """);
+
+        using var res = Render(pkg, "w", new RenderOptions { ShowNativeTabs = false });
+
+        Assert.Equal(0, res.Bitmap.GetPixel(5, 5).Alpha);
+    }
+
+    [Fact]
+    public void WithoutTabName_NothingIsPainted()
+    {
+        var pkg = Pkg("""
+            <Interface><WindowTemplate><Name>w</Name>
+              <Width>60</Width><Height>40</Height>
+            </WindowTemplate></Interface>
+            """);
+
+        using var res = Render(pkg, "w");
+
+        Assert.Equal(0, res.Bitmap.GetPixel(5, 5).Alpha);
+    }
+
+    // ---------------------------------------------------------------
     // Frame data and states
     // ---------------------------------------------------------------
 

@@ -10,13 +10,30 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-06 (session 13)
-**Current phase:** **The namespace matches the repository now.** Session (13)
+**Last updated:** 2026-08-07 (session 14)
+**Current phase:** **A real package fault fixed, and one piece of client chrome
+the format has no spec for.** Session (14) started from the user comparing their
+own custom package (`ui-files/custom`) against the running game. Two windows,
+two different causes. `stats_group_window.xml` had `<TemplateName>nonefloating_healthbar_13</TemplateName>` —
+"none" fused onto `floating_healthbar_13` by copy-paste — on **seven** of eight
+member rows, not the one instance found on 2026-07-29; all seven are `floating_healthbar_13`
+now. `chat_window.xml`'s tab row (`<TabName>Main</TabName>` … , distinct from
+`<TabsDef>`) turned out to be chrome the client paints from a template no
+package carries at all — confirmed by decompiling `daoced.jar` itself (CFR, into
+scratch, deleted after): `WindowtemplateNode` keeps the names only for its
+property editor and XML round-trip, never for painting, and the original HTML
+port has no code touching the tag either. Since neither DAoCEd nor its own port
+ever drew this, it is now a labelled placeholder
+(`Placeholders.NativeTabBar`, `RenderOptions.ShowNativeTabs`, on by default) —
+a dashed, semi-transparent row with the tab names, not a claim of pixel
+accuracy. 458/458 green (3 new tests).
+
+**Earlier phase:** **The namespace matches the repository now.** Session (13)
 closed the open question that had stood since the project moved to English
 (2026-07-30): the code was `DaocUiWerkstatt` while the repository has been
 `daoc-ui-forge` and the window title "DAoC UI Forge" since before session (11).
 Every project, namespace, assembly and file name is `DaocUiForge` now, see
-below. Nothing is open.
+below.
 
 **Earlier phase:** **A third language is practical, and the dependency tree
 stays out.** Session (12) closed the last two items under "Still open", both of
@@ -67,14 +84,15 @@ from then on; the files before it were not reformatted.
 **Branch:** main. The last commit is
 `bd26c8d added german log window gamefolder and ressources + import`, which
 carries sessions (9) and (10). **Not committed:** the work of sessions (11),
-(12) and (13); the user commits themselves.
+(12), (13) and (14); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 455/455, .NET 10 on Linux. That includes twelve integration tests
+`dotnet test` 458/458, .NET 10 on Linux. That includes twelve integration tests
 against the real package. Smoke test through `tools/DaocUiForge.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types** —
 unchanged, on **3,012 files** of the 10,439 on disk. The other 7,427 are a
 working copy's metadata (292) and its dependency tree (7,135), neither of which
-is package content.
+is package content. Missing templates on `ui-files/custom` dropped from 2 to 1
+this session (session (14)): only `group_member_graphic` is left.
 
 > **`InvariantGlobalization` is off since session (10).** The interface can be
 > switched to German, and under invariant globalization `CurrentUICulture` is
@@ -1573,6 +1591,72 @@ kept here ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-08-07 (14) — a real typo, and chrome no format spec covers
+
+**What was asked.** The user compared their own custom package
+(`ui-files/custom`, not tracked here — see SKILL §6) against two windows
+running live in the game and sent screenshots: the group/stats panel's colour
+bars, and the chat window's tab row and input line, both looking different in
+the editor.
+
+**The group panel: a real fault, and a bigger one than first found.** The
+smoke test (`--` `ui-files/custom` `/tmp/preview` `stats_group`) reported
+`nonefloating_healthbar_13` as a missing template — the same one 2026-07-29's
+session had already logged as "'none' fused with a template name" on member
+row 1. Grepping the file this time found it on **all seven** of the eight
+member rows (0 alone was correct) — the typo had been copy-pasted down the
+file, not written once. All seven are `<TemplateName>floating_healthbar_13</TemplateName>`
+now, matching row 0 and the template that actually exists in `styles.xml`.
+`group_member_graphic` (the portrait-frame template, used 8×, one per member
+slot) is still missing from the package outright — nothing to fix on this end,
+it does not exist anywhere to point at; the user would need to create it.
+
+**The chat window: not a rendering bug, confirmed by decompiling the reference
+tool itself.** `chat_window.xml`'s `<TabName>Main</TabName>` … list (five of
+them; distinct from `<TabsDef>`, which *is* drawn — see `community_window`) had
+no code touching it anywhere in this repository or in `daoc-ui-editor.html`.
+Before assuming that meant "unimplemented gap", `daoced.jar` was decompiled
+with the `cfr.jar` already bundled under
+`daoced/packaging/downloads/` (into a scratch directory, deleted after
+reading): `WindowtemplateNode.loadChildren` parses `<TabName>` into a
+`StringProperty[]`, and every one of the three places that array is touched —
+the property-editor rows, `writeXML` — is round-tripping, never painting.
+`WindowPanel`, the actual preview canvas, never references it. The stock
+client package (`ui-files/atlantis/chat_window.xml`) uses the identical
+`<TabName>`-only shape, no `<TabsDef>` fallback either — so this is not a
+custom-package oversight, and no XML anywhere, stock or custom, carries a pixel
+spec for that row. **Neither DAoCEd nor its own HTML port has ever drawn this
+tab row.** It is real, visible, client-native chrome with nothing in the format
+to copy from.
+
+**What was built anyway.** The user asked for it fixed rather than left as a
+documented gap, so `Placeholders.NativeTabBar` draws a labelled approximation —
+one dashed, semi-transparent box per `<TabName>`, sized to its text, in a 16 px
+row at the window's top edge (16 because it matches this window's own other
+single-line rows; not a format value, there is not one) — gated by
+`RenderOptions.ShowNativeTabs`, on by default because unlike the title drag
+zone (`ShowZones`, off by default) this chrome **is** visible in the game, so
+hiding it by default would be the wrong side of the "don't invent pixels" rule
+to land on. `WindowRenderer.Render` reads the `<TabName>` siblings directly
+(they do not end in "Def", so they were never in `kids` to begin with) and
+draws the row last, above the elements, the same order `DeclaredFrame` uses.
+
+**Verified.** Three new `WindowRendererTests` cases (the row appears by
+default, disappears with `ShowNativeTabs = false`, and stays untouched without
+any `<TabName>` at all) plus the full suite: **458/458 green**. The smoke test
+against `ui-files/custom`: missing templates dropped from 2 to 1 (only
+`group_member_graphic` left), 0 exceptions, same 107 windows / 3114 elements as
+every session since 2026-07-29. `stats_group.png` and `chat.png` looked at
+directly — row 1's health bar now fills solid instead of showing the dashed
+missing-template marker, and the tab row reads "Main | Broad | Guild | Group |
+Chat" across the top of the chat window.
+
+**Left open.** `group_member_graphic` needs the user to create it — a missing
+template is not something to paint over. Whether the native tab row's actual
+in-game position, height and the client's own resize behaviour match this
+placeholder is unconfirmed beyond the user's screenshots; `NativeTabBarHeight`
+is a guess in the same sense `TitleZone`'s styling always was.
 
 ### 2026-08-06 (13) — the namespace matches the repository
 
