@@ -14,6 +14,22 @@ setup/exe on Windows, an AppImage on Linux.
 > ("There is a release in channel linux which is equal or greater to the current
 > version"). Either raise `<Version>` in `Directory.Build.props` or empty
 > `Releases/` first — nothing in there is tracked, and one pack rebuilds it.
+>
+> **To try a change out, neither is needed**: `vpk pack -o <DIR>` writes the
+> AppImage somewhere else, so the release feed in `Releases/` stays as it is and
+> the version question never comes up. Only a release that is actually going out
+> belongs in `Releases/`.
+
+## Just seeing a change
+
+Packaging is for shipping. To look at a change in the application, skip both
+commands:
+
+```bash
+export DOTNET_ROOT=$HOME/.dotnet
+export PATH=$HOME/.dotnet:$PATH
+dotnet run --project src/DaocUiForge.App
+```
 
 ## One-off preparation
 

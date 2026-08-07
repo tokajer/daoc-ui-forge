@@ -1730,11 +1730,18 @@ disassembling `ControlListboxdef`, `ListboxtemplateNode` and `Listboxheader`
       resolves to a declared texture). 469/469 green, smoke test unchanged at
       107 windows / 3114 elements / 0 exceptions / 4 missing textures.
 
-**Not verified by hand:** the change was measured by rendering the real package
-at real size through the same `Core` path the app uses, and the app was started
-to confirm it still runs — but clicking through to the Guild tab in the running
-app is impossible on this machine (XTEST is ignored under XWayland), so the
-on-screen check there is yours.
+**Seen in the running app**, not only in a PNG: the header row with its seven
+icons, the body below the band and the row stripes are on screen in a freshly
+packed AppImage on the Guild tab of `community`.
+
+**And that took the packaging trap of `docs/RELEASE.md` with it.** The AppImage
+in `Releases/` had been packed at 12:40 from a `publish/` folder last filled at
+11:35 — before either `Core` edit — so it looked rebuilt and contained none of
+the change. `vpk pack` packs `publish/`, and `dotnet build` never writes there:
+**always `dotnet publish -o publish` first.** `vpk pack -o <DIR>` packs
+somewhere else entirely, which is the way to build a test AppImage without
+emptying `Releases/` or raising `<Version>` to get past "there is a release in
+channel linux which is equal or greater".
 
 ### 2026-08-07 (17) — a `TabsDef` lands at twice its `<Position>`
 
