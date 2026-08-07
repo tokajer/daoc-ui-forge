@@ -826,4 +826,136 @@ public class ElementRendererTests
         Assert.Equal(TemplateShape.None, NineSlice.ShapeOf(T(
             "<AnythingTemplate><Texture><TextureName>none</TextureName></Texture></AnythingTemplate>")));
     }
+
+    // ---------------------------------------------------------------
+    // Colours and the tab row
+    // ---------------------------------------------------------------
+
+    /// <summary>
+    /// Is there a pixel matching this test? Antialiased text never reaches
+    /// full opacity on a transparent surface, so the alpha is only asked to be
+    /// mostly there.
+    /// </summary>
+    private static bool HasPixel(SKBitmap bmp, Func<SKColor, bool> match)
+    {
+        for (int y = 0; y < bmp.Height; y++)
+        for (int x = 0; x < bmp.Width; x++)
+        {
+            var p = bmp.GetPixel(x, y);
+            if (p.Alpha > 200 && match(p)) return true;
+        }
+        return false;
+    }
+
+    [Fact]
+    public void TextWithoutAColour_IsWhite()
+    {
+        /* The format's own default, not a stand-in: DAoCEd's ColorProperty
+           starts at r=g=b=a=255 and only overwrites those from the XML. The
+           warm tones that stood here gave every undeclared text a golden
+           tint the game does not have. */
+        using var bmp = new SKBitmap(new SKImageInfo(120, 40, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Transparent);
+        using var ctx = new RenderContext(Empty());
+
+        ElementRenderer.Render(canvas, ctx, Def("""
+            <LabelDef><Position><X>2</X><Y>2</Y></Position>
+              <Width>110</Width><Height>20</Height>
+              <Data>MMM</Data></LabelDef>
+            """), 120, 40);
+
+        // Neutral and bright — the warm defaults were all R > G > B.
+        Assert.True(HasPixel(bmp, p =>
+            p.Red > 200 && p.Red == p.Green && p.Green == p.Blue));
+    }
+
+    [Fact]
+    public void TabLabels_TakeTheirColourFromTheButtonTemplate()
+    {
+        /* The colour belongs to the tab button's <Font>. DAoCEd's
+           ControlTabsdef draws every tab in ColorNormal; here the active one
+           carries the Pressed texture, so it takes the colour that goes with
+           it. Both used to be hard-coded, the inactive one in a golden tan. */
+        var pkg = Pkg("""
+            <Interface>
+              <TabsTemplate><Name>reiter</Name>
+                <TabButtonTemplate>knopf</TabButtonTemplate>
+                <TabXOffset>4</TabXOffset>
+              </TabsTemplate>
+              <ButtonTemplate><Name>knopf</Name>
+                <Size><X>40</X><Y>20</Y></Size>
+                <Font><Name>f</Name>
+                  <ColorNormal><R>0</R><G>255</G><B>0</B><A>255</A></ColorNormal>
+                  <ColorPressed><R>0</R><G>0</G><B>255</B><A>255</A></ColorPressed>
+                </Font>
+              </ButtonTemplate>
+            </Interface>
+            """);
+
+        using var bmp = new SKBitmap(new SKImageInfo(120, 40, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Transparent);
+        using var ctx = new RenderContext(pkg);
+
+        ElementRenderer.Render(canvas, ctx, Def("""
+            <TabsDef><TemplateName>reiter</TemplateName>
+              <Width>120</Width><Height>40</Height>
+              <Tab><Id>1</Id><Name>MMM</Name></Tab>
+              <Tab><Id>2</Id><Name>MMM</Name></Tab>
+            </TabsDef>
+            """), 120, 40);
+
+        // the active tab in ColorPressed, the other one in ColorNormal
+        Assert.True(HasPixel(bmp, p => p.Blue > 150 && p.Red < 90 && p.Green < 90));
+        Assert.True(HasPixel(bmp, p => p.Green > 150 && p.Red < 90 && p.Blue < 90));
+
+        // and nothing in the golden tan that used to be hard-coded here
+        Assert.False(HasPixel(bmp, p => p.Red > 150 && p.Green > 140 && p.Blue > 120
+            && p.Red > p.Green && p.Green > p.Blue));
+    }
+
+    [Fact]
+    public void TabXOffset_IsTheOverlap_NotAMarginInFront()
+    {
+        /* DAoCEd's ControlTabsdef puts button i at
+           "i * Size.X - i * TabXOffset" and starts at 0 — the tabs overlap,
+           they do not sit behind a margin with a gap between them. The second
+           tab is drawn after the first, so a pixel inside the overlap belongs
+           to it. */
+        var pkg = Pkg("""
+            <Interface>
+              <TabsTemplate><Name>reiter</Name>
+                <TabButtonTemplate>knopf</TabButtonTemplate>
+                <TabXOffset>20</TabXOffset>
+              </TabsTemplate>
+              <ButtonTemplate><Name>knopf</Name>
+                <Size><X>40</X><Y>20</Y></Size>
+              </ButtonTemplate>
+            </Interface>
+            """);
+
+        using var bmp = new SKBitmap(new SKImageInfo(120, 40, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Transparent);
+        using var ctx = new RenderContext(pkg,
+            new RenderOptions { ActiveTab = "2" });
+
+        ElementRenderer.Render(canvas, ctx, Def("""
+            <TabsDef><TemplateName>reiter</TemplateName>
+              <Width>120</Width><Height>40</Height>
+              <Tab><Id>1</Id><Name>A</Name></Tab>
+              <Tab><Id>2</Id><Name>B</Name></Tab>
+            </TabsDef>
+            """), 120, 40);
+
+        /* Without a texture the stand-in gradient stands for the button, and
+           the active one is the lighter of the two (0x5C… against 0x33…).
+           x = 30 lies in the overlap 20..40: with a gap in front it would
+           still belong to the first, dark tab. */
+        Assert.True(bmp.GetPixel(30, 1).Red > 0x45);
+
+        // And the row ends at 2 * 40 - 20, not at 20 + 2 * 41.
+        Assert.Equal(0, bmp.GetPixel(61, 1).Alpha);
+    }
 }

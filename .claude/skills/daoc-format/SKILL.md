@@ -228,6 +228,29 @@ checklist.
   the texture separately. (In the desktop version they become loadable later
   through `ClientLoadAction`.)
 
+### Colours and the tab row
+- **An undeclared colour is WHITE.** DAoCEd's `ColorProperty` starts at
+  r=g=b=a=255 and only overwrites those channels it finds in the XML, so a
+  missing `<Color>`, a missing `<ColorNormal>` and an unparsable one all come
+  out white. The port carried three warm tones over from the HTML original's
+  stylesheet (`#f0e6d0`, `#e8dcc0`, `#c8bfa8`) and gave every undeclared text a
+  golden tint the game does not have — `ElementRenderer.TextDefault` is white,
+  and `ElementRendererTests.TextWithoutAColour_IsWhite` keeps it there.
+- **A tab's label colour belongs to its BUTTON TEMPLATE, not to the tab row.**
+  `ControlTabsdef` reads `buttonTemplate.getColor(14)` — index 14 is
+  `ColorNormal` — and draws every tab in it. Here the active tab already
+  carries the `Pressed` texture, so it takes `ColorPressed` with it; both were
+  hard-coded before, the inactive one in that same golden tan.
+- **`<TabXOffset>` is the OVERLAP of two neighbouring tabs**, not a margin in
+  front of the first: `ControlTabsdef` puts button *i* at
+  `i * Size.X − i * TabXOffset` and starts at 0. The row was drawn with a
+  leading offset and a 1 px gap, which spread eight tabs 48 px too wide.
+  **`<TabYOffset>` exists in the template (default 2) and `ControlTabsdef`
+  never reads it** — the buttons sit at the top of the `TabsDef` box, and the
+  control area begins **one pixel above their lower edge**
+  (`drawFullAtHeight`, start `Size.Y − 1`, height `H − Size.Y + 1`), so the
+  buttons stand on its frame instead of on top of it.
+
 ### States and adapters
 - Effect templates (`*_mez`, `*_diz`, `*_psn`, `*_ns`): effect N on sprite level
   N, level 0 empty. Two families, with 16 px and 10 px rows.

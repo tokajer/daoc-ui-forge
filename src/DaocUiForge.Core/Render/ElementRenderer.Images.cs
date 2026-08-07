@@ -90,7 +90,7 @@ public static partial class ElementRenderer
             TextDrawer.Draw(c, s.Fonts,
                 s.FontName.Length > 0 ? s.FontName : fontFromTpl,
                 s.Text, s.Box,
-                ColorOf(s.Def, "Color", LabelOnButton),
+                ColorOf(s.Def, "Color", TextDefault),
                 hAlign, vAlign, padL, padR);
         }
     }

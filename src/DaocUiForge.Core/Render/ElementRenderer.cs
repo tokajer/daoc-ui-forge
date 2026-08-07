@@ -34,14 +34,19 @@ public static partial class ElementRenderer
     /// </summary>
     private static readonly SKRect RecordArea = new(-4096, -4096, 8192, 8192);
 
-    /// <summary>Default colour for labels on buttons (<c>#f0e6d0</c>).</summary>
-    private static readonly SKColor LabelOnButton = new(0xF0, 0xE6, 0xD0);
-
-    /// <summary>Default colour for free-standing text fields (<c>#e8dcc0</c>).</summary>
-    private static readonly SKColor LabelStandalone = new(0xE8, 0xDC, 0xC0);
-
-    /// <summary>Muted text colour for lists and text areas (<c>#c8bfa8</c>).</summary>
-    private static readonly SKColor TextMuted = new(0xC8, 0xBF, 0xA8);
+    /// <summary>
+    /// The colour a text carries when nothing declares one — <b>white</b>.
+    ///
+    /// <para>Not a stand-in but the format's own default: DAoCEd's
+    /// <c>ColorProperty</c> starts at r=g=b=a=255 and only overwrites those
+    /// from the XML, so a missing <c>&lt;Color&gt;</c>, a missing
+    /// <c>&lt;ColorNormal&gt;</c> and an unparsable one all come out white.
+    /// The three warm tones that stood here (<c>#f0e6d0</c>, <c>#e8dcc0</c>,
+    /// <c>#c8bfa8</c>) were carried over from the HTML original's stylesheet
+    /// and gave every undeclared text a golden tint the game does not
+    /// have.</para>
+    /// </summary>
+    private static readonly SKColor TextDefault = SKColors.White;
 
     /// <summary>
     /// Draw one element onto the surface.

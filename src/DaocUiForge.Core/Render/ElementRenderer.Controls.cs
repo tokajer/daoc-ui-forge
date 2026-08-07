@@ -36,8 +36,8 @@ public static partial class ElementRenderer
         var fdef = Xml.Sub(tpl, "Font");
         string fn = s.FontName.Length > 0 ? s.FontName : Xml.NameOf(fdef);
         var col = fdef is not null
-            ? ColorOf(fdef, "ColorNormal", LabelOnButton)
-            : LabelOnButton;
+            ? ColorOf(fdef, "ColorNormal", TextDefault)
+            : TextDefault;
 
         if (s.Tag == "CheckBoxDef")
         {
@@ -293,16 +293,27 @@ public static partial class ElementRenderer
     {
         var tpl = s.Tpl("TabsTemplate");
 
-        // background area through the referenced FullResize template
+        var btn = s.Find(Xml.Tx(tpl, "TabButtonTemplate"),
+            "ButtonTemplate", "HorizontalResizeButtonTemplate");
+        var size = Pt(btn, "Size");
+
+        /* The control area does NOT fill the box: it begins one pixel above
+           the lower edge of the tab buttons, so the buttons sit on its frame
+           instead of on top of it. DAoCEd's ControlTabsdef hands
+           drawFullAtHeight the height "H − Size.Y + 1" and the start
+           "Size.Y − 1". Filling the whole box drew the area's top edge behind
+           the button row. */
         var bg = s.Find(Xml.Tx(tpl, "ControlAreaFullResizeImageTemplate"),
             "FullResizeImageTemplate");
         bool drew = false;
         if (bg is not null && s.W != 0 && s.H != 0)
-            drew |= NineSlice.DrawFullResize(c, s.Tex, bg, s.W, s.H);
-
-        var btn = s.Find(Xml.Tx(tpl, "TabButtonTemplate"),
-            "ButtonTemplate", "HorizontalResizeButtonTemplate");
-        var size = Pt(btn, "Size");
+        {
+            double top = size is not null ? size.Value.Y - 1 : 0;
+            c.Save();
+            c.Translate(0, (float)top);
+            drew |= NineSlice.DrawFullResize(c, s.Tex, bg, s.W, s.H - top);
+            c.Restore();
+        }
 
         var myTabs = s.Def.Elements()
             .Where(e => e.Name.LocalName == "Tab")
@@ -316,16 +327,30 @@ public static partial class ElementRenderer
                 if (!s.Ctx.Tabs.Contains(t)) s.Ctx.Tabs.Add(t);
             s.Ctx.ActiveTab ??= s.Opt.ActiveTab ?? myTabs[0].Id;
 
-            double ox = Num(Xml.Tx(tpl, "TabXOffset"));
-            double oy = Num(Xml.Tx(tpl, "TabYOffset"));
+            /* <TabXOffset> is the OVERLAP of two neighbouring tabs, not a
+               margin in front of the first one: DAoCEd's ControlTabsdef puts
+               button i at "i * Size.X - i * TabXOffset" and starts at 0.
+               <TabYOffset> exists in the template (default 2) and
+               ControlTabsdef never reads it — the buttons sit at the top of
+               the TabsDef box and the control area begins below them. */
+            double ox = Num(Xml.Tx(tpl, "TabXOffset"), 5);
             double bw = size?.X ?? 70, bh = size?.Y ?? 18;
-            string fn = Xml.NameOf(Xml.Sub(btn, "Font"), "TokaFontRegular10");
+            var fdef = Xml.Sub(btn, "Font");
+            string fn = Xml.NameOf(fdef, "TokaFontRegular10");
+
+            /* The label colour belongs to the button template, and its default
+               is white (SKILL §4). DAoCEd draws every tab in ColorNormal —
+               it has no notion of a current tab; here the active one is drawn
+               with the Pressed texture, so it takes the colour that goes with
+               it. */
+            var colOn = ColorOf(fdef, "ColorPressed", TextDefault);
+            var colOff = ColorOf(fdef, "ColorNormal", TextDefault);
 
             for (int i = 0; i < myTabs.Count; i++)
             {
                 var t = myTabs[i];
                 bool on = t.Id == s.Ctx.ActiveTab;
-                float cx = (float)(ox + i * (bw + 1)), cy = (float)oy;
+                float cx = (float)(i * (bw - ox)), cy = 0;
                 var cell = new SKRect(cx, cy, (float)(cx + bw), (float)(cy + bh));
 
                 c.Save();
@@ -342,8 +367,7 @@ public static partial class ElementRenderer
                     Placeholders.Border(c, local, new SKColor(0x17, 0x13, 0x0E));
                 }
                 TextDrawer.Draw(c, s.Fonts, fn, t.Name, local,
-                    on ? SKColors.White : new SKColor(0xC3, 0xB7, 0x9F),
-                    HAlign.Center, VAlign.Center);
+                    on ? colOn : colOff, HAlign.Center, VAlign.Center);
                 c.Restore();
                 drew = true;
             }

@@ -34,7 +34,7 @@ public static partial class ElementRenderer
     /// </summary>
     private static void Label(SKCanvas c, ElState s)
     {
-        var col = ColorOf(s.Def, "Color", LabelStandalone);
+        var col = ColorOf(s.Def, "Color", TextDefault);
 
         /* <ColorAdapter> colours the text at run time — red in the game, say,
            when a group member is dead or carries a status. The fixed <Color>
@@ -150,7 +150,7 @@ public static partial class ElementRenderer
         double cp = Num(Xml.Tx(tpl, "CellPadding"));
         var tf = Xml.Sub(tpl, "TextFont");
         string fn = s.FontName.Length > 0 ? s.FontName : Xml.NameOf(tf, "TokaFontRegular10");
-        var col = tf is not null ? ColorOf(tf, "ColorNormal", LabelStandalone) : TextMuted;
+        var col = ColorOf(tf, "ColorNormal", TextDefault);
         double tlo = Num(Xml.Tx(tpl, "TextLeftOffset"));
         double tto = Num(Xml.Tx(tpl, "TextTopOffset"));
         double rowH = Math.Max(ih, s.Fonts.SizePx(fn) + 2) + lp;
@@ -255,7 +255,7 @@ public static partial class ElementRenderer
         var off = Pt(taT, "TextOffset") ?? new SKPoint(3, 3);
         var taF = Xml.Sub(taT, "Font");
         string fn = s.FontName.Length > 0 ? s.FontName : Xml.NameOf(taF, "TokaFontRegular10");
-        var col = taF is not null ? ColorOf(taF, "ColorNormal", TextMuted) : TextMuted;
+        var col = ColorOf(taF, "ColorNormal", TextDefault);
 
         var box = new SKRect(off.X, off.Y, (float)s.W - 2, (float)s.H - 2);
         if (box.Width <= 0 || box.Height <= 0) return;
@@ -297,7 +297,7 @@ public static partial class ElementRenderer
             c.Save();
             c.ClipRect(box);
             TextDrawer.Draw(c, s.Fonts, s.FontName.Length > 0 ? s.FontName : "TokaFontRegular10",
-                s.Text, box, TextMuted, HAlign.Start, VAlign.Top, shadowAlpha: 0);
+                s.Text, box, TextDefault, HAlign.Start, VAlign.Top, shadowAlpha: 0);
             c.Restore();
         }
     }
@@ -342,6 +342,6 @@ public static partial class ElementRenderer
         if (line.Length >= 7 && line[0] == '~'
             && TryHex(line[1..7], out var col))
             return (line[7..], col);
-        return (line, TextMuted);
+        return (line, TextDefault);
     }
 }

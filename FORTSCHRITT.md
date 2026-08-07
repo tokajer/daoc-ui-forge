@@ -10,8 +10,27 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-07 (session 15)
-**Current phase:** **The font rule was inverted, and the game settled it.**
+**Last updated:** 2026-08-07 (session 16)
+**Current phase:** **Undeclared text was golden, and the tab row was too wide.**
+Session (16) came from the user looking at `custom14_window` (the Crafting
+window) and saying the type looked golden rather than white. It did: the port
+carried three warm tones over from the HTML original's stylesheet
+(`#f0e6d0`, `#e8dcc0`, `#c8bfa8`) as the default for text with no `<Color>`,
+and hard-coded a fourth (`#c3b79f`) for the labels of an inactive tab.
+DAoCEd's `ColorProperty` starts at r=g=b=a=255 — **an undeclared colour is
+white**, full stop — and a tab's label colour comes from its button template's
+`<Font>` (`ControlTabsdef` reads `getColor(14)` = `ColorNormal`). Decompiling
+`ControlTabsdef` (CFR, in scratch) settled the row's geometry with it:
+`<TabXOffset>` is the **overlap** of two neighbouring tabs, not a margin in
+front of the first, `<TabYOffset>` is never read at all, and the control area
+begins one pixel above the buttons' lower edge instead of behind them. Eight
+tabs of `custom14` were 48 px too wide before. 463/463 green (3 new tests).
+**Open from this session:** the user says the `Crafting` headline of that
+window belongs further up. Measured, it sits where the game puts it (the label
+is at `<Y>11</Y>`, the tab row at `<Y>14</Y>` — they overlap in the package
+data), so an in-game screenshot is needed before anything is moved.
+
+**Earlier phase:** **The font rule was inverted, and the game settled it.**
 Session (15) began with a screenshot of `summary` running in the game beside the
 same window in the editor. The bars matched to the pixel; the numbers did not.
 Measured: `<TTFFont><Height>` is the **font size**, not the line height, and the
@@ -98,7 +117,7 @@ from then on; the files before it were not reformatted.
 carries sessions (9) and (10). **Not committed:** the work of sessions (11),
 (12), (13), (14) and (15); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 460/460, .NET 10 on Linux. That includes twelve integration tests
+`dotnet test` 463/463, .NET 10 on Linux. That includes twelve integration tests
 against the real package. Smoke test through `tools/DaocUiForge.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types** —
 unchanged, on **3,012 files** of the 10,439 on disk. The other 7,427 are a
