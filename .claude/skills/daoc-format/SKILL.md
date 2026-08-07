@@ -250,6 +250,23 @@ checklist.
   control area begins **one pixel above their lower edge**
   (`drawFullAtHeight`, start `Size.Y − 1`, height `H − Size.Y + 1`), so the
   buttons stand on its frame instead of on top of it.
+- **A `TabsDef` lands at TWICE its `<Position>`.** The client lays the buttons
+  and the control area out from the control's own position a second time,
+  inside the box it has already put the control in; `<Width>`/`<Height>` stay
+  as declared, only the origin moves. **DAoCEd does not do this** —
+  `ControlNode.getAlignedBounds` knows only the two centring flags and the two
+  offsets — so its preview and the HTML original both put the row too high,
+  and the port did too until 2026-08-07. Settled by measuring
+  `ui-files/screenshots-ingame/community_ingame.png`: the declared box is
+  (4,15) 590 x 368 in a 605 x 410 window, and all four edges of the drawn
+  control sit at (8,30)–(598,398). Corroborated by `training_window`, where
+  the doubling explains the layout and the declared position does not: its
+  vertical slider spans y 156–486 inside a doubled box of 140–490, while the
+  declared box (70–420) would cut 66 px off it and drive the row through the
+  header panel. This is what made `community_window`'s REFRESH button look
+  wrong — the button was always in the right place, the tab frame was crossing
+  it. Pinned by `ElementRendererTests.ATabsDef_LandsAtTwiceItsPosition` and
+  `RealPackageTests.TheTabRowOfCommunityLandsWhereTheGamePutsIt`.
 
 ### States and adapters
 - Effect templates (`*_mez`, `*_diz`, `*_psn`, `*_ns`): effect N on sprite level

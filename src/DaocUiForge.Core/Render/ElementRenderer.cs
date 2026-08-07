@@ -86,6 +86,25 @@ public static partial class ElementRenderer
         s.Align = Xml.Sub(def, "Alignment");
         double left = pos.X, top = pos.Y;
 
+        /* A TabsDef lands at TWICE its <Position> — the client lays the tab
+           buttons and the control area out from the control's own position a
+           second time, inside the box it has already put the control in. The
+           size stays <Width> x <Height>; only the origin moves.
+
+           Measured against the running game (community_ingame.png): the
+           declared box is (4,15) 590x368 in a 605x410 window, and all four
+           edges of the drawn control sit at (8,30)-(598,398). Confirmed by
+           training_window, whose tab content the doubling explains and the
+           declared position does not: its vertical slider spans y 156-486
+           inside a doubled box of 140-490, where the declared box (70-420)
+           would cut 66 px off it.
+
+           DAoCEd does NOT do this (ControlNode.getAlignedBounds knows nothing
+           of it), so its preview and the HTML original both put the row 15 px
+           too high — which is what made community_window's REFRESH button
+           appear to be crossed by the tab frame. */
+        if (s.Tag == "TabsDef") { left += pos.X; top += pos.Y; }
+
         /* GrowWidth/GrowHeight: the element grows WITH the window, by the
            amount the window itself gained. It does not stretch to the window
            edge — at the declared size a growing element keeps exactly its

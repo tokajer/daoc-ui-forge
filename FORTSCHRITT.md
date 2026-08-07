@@ -10,8 +10,28 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-07 (session 16)
-**Current phase:** **Undeclared text was golden, and the tab row was too wide.**
+**Last updated:** 2026-08-07 (session 17)
+**Current phase:** **A `TabsDef` lands at twice its `<Position>`.**
+Session (17) came from the user saying the REFRESH button of `community_window`
+was wrong on the News tab while the game had it right. Measured against
+`ui-files/screenshots-ingame/community_ingame.png`: the button was never wrong —
+it sits at its declared (517,25) 70 x 18 to the pixel. The **tab control** was,
+by 15 rows, so its frame ran straight through the button. The client lays the
+tab buttons and the control area out from the control's own `<Position>` a
+second time, inside the box it has already put the control in: the declared
+(4,15) 590 x 368 is drawn at (8,30)–(598,398), size unchanged. DAoCEd does not
+do this — its `ControlNode.getAlignedBounds` knows only the two centring flags
+and the two offsets (disassembled from `daoced.jar`, in scratch) — so its
+preview, the HTML original and this port were all putting the row too high.
+Corroborated by `training_window`, where the doubling explains the layout and
+the declared position does not: its vertical slider spans y 156–486 inside a
+doubled box of 140–490, while the declared box (70–420) would cut 66 px off it
+and drive the row through the header panel. 465/465 green (2 new tests).
+**This closes session (16)'s open question**: the `Crafting` headline of
+`custom14_window` did not belong further up — the tab row belonged further
+down, and the two no longer overlap.
+
+**Earlier phase:** **Undeclared text was golden, and the tab row was too wide.**
 Session (16) came from the user looking at `custom14_window` (the Crafting
 window) and saying the type looked golden rather than white. It did: the port
 carried three warm tones over from the HTML original's stylesheet
@@ -1630,6 +1650,65 @@ ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-08-07 (17) — a `TabsDef` lands at twice its `<Position>`
+
+**What was asked.** "In the community window, News tab, the REFRESH button is
+wrong in UI Forge. In the game it is right", pointing at
+`ui-files/screenshots-ingame/community_ingame.png`.
+
+**What the measurement said.** The button was never wrong. The screenshot is a
+uniform 0.915 downscale of the 605 x 410 window (frame at 28..582 x 8..382), and
+with that taken out the button sits at (517,25)–(586,42) in both — its declared
+`<Position>` and `<Width>70</Width>` exactly. What differed was the **tab
+control**, which the port drew 15 rows too high, so its top-right corner and its
+frame line ran straight through the button. That is what "the button is wrong"
+looked like on screen.
+
+**The rule.** The client lays the tab buttons and the control area out from the
+control's own `<Position>` a second time, inside the box it has already put the
+control in. `<Width>`/`<Height>` stay as declared; only the origin moves:
+
+| | declared | drawn (game) |
+|---|---|---|
+| `community` tabs box | (4,15) 590 x 368 | (8,30)–(598,398) |
+
+All four edges agree, and the tab content of that window then fits its frame the
+way the author clearly meant it to — the first inset at `<Y>50</Y>` sits just
+under the area's top edge (48.6), and the last text area ends at 395 against an
+area bottom of 398. Under the declared position the content overflowed the frame
+by 12 px at the bottom and left a 17 px gap at the top.
+
+**Why it is not "centred in the client area".** That reading fits
+`community` just as well by coincidence — (605−590)/2 = 7.5 and
+18 + (410−18−368)/2 = 30 — and `training_window` breaks it. There the tabs box
+is (3,70) 377 x 350 in a 390 x 536 window: centred it would be 102..452,
+doubled 140..490. The tab content runs y 156..486 (the vertical slider `1299`,
+`<Y>156</Y>` `<Height>330</Height>`), which fits the doubled box and hangs 34 px
+out of the centred one. Doubled also puts the row clear of the header panel
+(24..134); centred would drive it through the "Available / Needed / Remaining"
+rows.
+
+**DAoCEd does not do this.** `ControlNode.getAlignedBounds`, disassembled out of
+`daoced.jar` (a throwaway class-file reader in scratch — the machine has a JRE
+but no `javap`), reads `getX()`/`getY()` and then only
+`isCenterHorizontally` / `isCenterVertically` / `isOffsetRight` /
+`isOffsetBottom`. Nothing doubles. So DAoCEd's preview, the HTML original and
+this port were all wrong together, and only the game could settle it — the same
+shape as sessions (14) and (15).
+
+**What changed.** `ElementRenderer.Render` moves a `TabsDef` by its position a
+second time before alignment. Two tests:
+`ElementRendererTests.ATabsDef_LandsAtTwiceItsPosition` (synthetic, checks the
+bounds and the drawn origin) and
+`RealPackageTests.TheTabRowOfCommunityLandsWhereTheGamePutsIt` (the measured
+rectangle). 465/465 green.
+
+**It closes session (16)'s open question.** The `Crafting` headline of
+`custom14_window` did not belong further up: the label is at `<Y>11</Y>` and the
+tabs box at `<Y>14</Y>`, so with the row at 28 they no longer overlap and
+nothing needs moving. (What still sits on the first tab there is that window's
+own `LabelDef` "Info" at `<Y>28</Y>` — a package matter, not a drawing one.)
 
 ### 2026-08-07 (15) — the font rule was inverted, and the game settled it
 

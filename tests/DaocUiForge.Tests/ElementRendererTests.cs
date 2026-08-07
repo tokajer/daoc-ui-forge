@@ -958,4 +958,45 @@ public class ElementRendererTests
         // And the row ends at 2 * 40 - 20, not at 20 + 2 * 41.
         Assert.Equal(0, bmp.GetPixel(61, 1).Alpha);
     }
+
+    [Fact]
+    public void ATabsDef_LandsAtTwiceItsPosition()
+    {
+        /* The client lays the tab buttons and the control area out from the
+           control's own <Position> a second time, inside the box it has
+           already put the control in — so the row starts at (2X, 2Y) while
+           <Width>/<Height> stay as declared. Measured against the running
+           game on community_window (SKILL §4); DAoCEd does not do it, which
+           is why its preview puts the row too high. */
+        var pkg = Pkg("""
+            <Interface>
+              <TabsTemplate><Name>reiter</Name>
+                <TabButtonTemplate>knopf</TabButtonTemplate>
+              </TabsTemplate>
+              <ButtonTemplate><Name>knopf</Name>
+                <Size><X>40</X><Y>20</Y></Size>
+              </ButtonTemplate>
+            </Interface>
+            """);
+
+        using var bmp = new SKBitmap(new SKImageInfo(120, 80, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Transparent);
+        using var ctx = new RenderContext(pkg, new RenderOptions());
+
+        var res = ElementRenderer.Render(canvas, ctx, Def("""
+            <TabsDef><TemplateName>reiter</TemplateName>
+              <Position><X>5</X><Y>10</Y></Position>
+              <Width>100</Width><Height>60</Height>
+              <Tab><Id>1</Id><Name>A</Name></Tab>
+            </TabsDef>
+            """), 120, 80);
+
+        // The box keeps its declared size and moves by its position twice.
+        Assert.Equal(new SKRect(10, 20, 110, 80), res!.Bounds);
+
+        // The stand-in for the single button now covers (10,20), not (5,10).
+        Assert.Equal(0, bmp.GetPixel(12, 15).Alpha);
+        Assert.NotEqual(0, bmp.GetPixel(12, 22).Alpha);
+    }
 }

@@ -2,6 +2,7 @@ using DaocUiForge.Core.Editing;
 using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Model;
 using DaocUiForge.Core.Render;
+using SkiaSharp;
 using Xunit;
 
 namespace DaocUiForge.Tests;
@@ -616,6 +617,34 @@ public class RealPackageTests
         // (its origin sits 12 px above the blue bar's black edge):
         // 27..34 / 50..56 / 68..74 / 80..86 there.
         Assert.Equal(new[] { (15, 22), (38, 44), (56, 62), (68, 74) }, bands);
+    }
+
+    [Fact]
+    public void TheTabRowOfCommunityLandsWhereTheGamePutsIt()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        var win = pkg.Windows.FirstOrDefault(w =>
+            string.Equals(w.Id, "community", StringComparison.OrdinalIgnoreCase));
+        if (win is null) return;                    // another package: nothing to say
+
+        var tabs = win.Node.Elements()
+            .FirstOrDefault(e => e.Name.LocalName == "TabsDef");
+        if (tabs is null) return;
+
+        using var ctx = new RenderContext(pkg);
+        using var res = WindowRenderer.Render(ctx, win);
+
+        var box = res.Elements.First(e => e.Def == tabs).Bounds;
+
+        /* community_ingame.png: the window frame runs 28..582 x 8..382 in the
+           screenshot for a declared 605 x 410, and all four edges of the tab
+           control sit at (8,30)-(598,398) once that scale is taken out. The
+           declared <Position> is (4,15) and the declared size 590 x 368 — so
+           the size holds and the origin is the position twice over. */
+        Assert.Equal(new SKRect(8, 30, 598, 398), box);
     }
 
     private static string[] Lines(byte[] bytes) =>
