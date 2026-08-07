@@ -3,6 +3,18 @@
 The application is packaged and updated with [Velopack](https://velopack.io): a
 setup/exe on Windows, an AppImage on Linux.
 
+> **`vpk pack` packs `publish/`, and `dotnet build` never writes there.** Build
+> fills `src/DaocUiForge.App/bin/`; only `dotnet publish -o publish` fills
+> `publish/`. Skip it and the AppImage is rebuilt happily from whatever was in
+> that folder last time — a fresh timestamp on a stale binary, which looks
+> exactly like a change that did not take effect. Always run both commands of
+> the block below, in that order.
+>
+> `vpk` also refuses to pack a version that is already in `Releases/`
+> ("There is a release in channel linux which is equal or greater to the current
+> version"). Either raise `<Version>` in `Directory.Build.props` or empty
+> `Releases/` first — nothing in there is tracked, and one pack rebuilds it.
+
 ## One-off preparation
 
 1. Install the Velopack tool:

@@ -12,17 +12,17 @@ using static DaocUiForge.Core.Localization.Strings;
 namespace DaocUiForge.App;
 
 /// <summary>
-/// The font pane's right-hand side: which TTF a font name stands for, the line
-/// height it declares, the font size that follows from it, and a line of text
+/// The font pane's right-hand side: which TTF a font name stands for, the font
+/// size it declares, the line advance that follows from it, and a line of text
 /// drawn through the very same <see cref="FontProvider"/> the windows are drawn
 /// with.
 ///
 /// <para>Neither the HTML original nor DAoCEd has this. The original loads the
 /// fonts and never lists them; DAoCEd's font action writes a JPEG to its working
 /// directory and has nothing to do with the package's declarations. And
-/// &lt;Height&gt; is the field of this format most often read as the font size
-/// (SKILL §4) — a panel that shows both numbers beside each other is the shortest
-/// way to stop making that mistake.</para>
+/// &lt;Height&gt; is the field of this format most often read wrong (SKILL §4) —
+/// a panel that shows both numbers beside each other is the shortest way to stop
+/// making that mistake.</para>
 /// </summary>
 public sealed class FontView : UserControl
 {
@@ -92,7 +92,7 @@ public sealed class FontView : UserControl
         var bar = new WrapPanel { Orientation = Orientation.Horizontal };
 
         var change = new Button { Content = T("Change…"), FontSize = 11, Padding = new Thickness(7, 3) };
-        ToolTip.SetTip(change, T("Rename it, repoint it, or change the line height"));
+        ToolTip.SetTip(change, T("Rename it, repoint it, or change the font size"));
         change.Click += (_, _) => EditRequested?.Invoke(this, entry);
 
         var delete = new Button
@@ -126,7 +126,7 @@ public sealed class FontView : UserControl
 
         bool reachable = FontCatalog.FileReachable(ctx.Package, entry.File);
         if (!reachable)
-            Note(g, T("The TTF is not in the package or the game folder. Text in this font is drawn with a system face, at a size worked out from a guessed line height — so it will not match the game."), Warn);
+            Note(g, T("The TTF is not in the package or the game folder. Text in this font is drawn with a system face, and multi-line text is spaced by a guessed line height — so it will not match the game."), Warn);
 
         Row(g, T("Used"), new TextBlock
         {
@@ -149,7 +149,7 @@ public sealed class FontView : UserControl
     {
         var g = NewRows();
 
-        Row(g, T("Line height"), new TextBlock
+        Row(g, T("Font size"), new TextBlock
         {
             Text = T("{0:0.#} px  (the <Height> in the XML)", entry.Height),
             Foreground = Dim,
@@ -157,9 +157,9 @@ public sealed class FontView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        Row(g, T("Font size"), new TextBlock
+        Row(g, T("Line advance"), new TextBlock
         {
-            Text = T("{0:0.#} px", entry.SizePx),
+            Text = T("{0:0.#} px", entry.LinePx),
             Foreground = Dim,
             FontSize = 11.5,
             VerticalAlignment = VerticalAlignment.Center,
@@ -175,7 +175,7 @@ public sealed class FontView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        Note(g, T("<Height> is the line height, not the font size: the size is the line height divided by what the TTF says a line is worth. Reading it the other way draws everything about a quarter too large."), Faint);
+        Note(g, T("<Height> is the font size, not the line height: it is the pixel size the client hands the rasteriser, and the line advance follows from what the TTF says a line is worth. Reading it the other way draws everything about a quarter too small."), Faint);
 
         return Group(T("Size"), g);
     }

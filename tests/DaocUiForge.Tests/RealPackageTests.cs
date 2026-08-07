@@ -567,6 +567,57 @@ public class RealPackageTests
         }
     }
 
+    /// <summary>
+    /// The one test in this file that pins a package's own pixels, and the
+    /// reason it is allowed to: the numbers come from a screenshot of the
+    /// RUNNING GAME (<c>ui-files/screenshots-ingame/summary_ingame.png</c>,
+    /// 2026-08-07) rather than from this port. It is the ground truth for the
+    /// font rule of SKILL §4 — &lt;Height&gt; is the font size and the first
+    /// baseline sits one whole ascender below the top of the element. Read the
+    /// other way round the four labels come out 5 rows tall instead of 7 and
+    /// one to three pixels high, which is the fault this pins.
+    /// </summary>
+    [Fact]
+    public void TheLabelsOfSummaryLandWhereTheGamePutsThem()
+    {
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        var win = pkg.Windows.FirstOrDefault(w =>
+            string.Equals(w.Id, "summary", StringComparison.OrdinalIgnoreCase));
+        if (win is null) return;                    // another package: nothing to say
+
+        using var ctx = new RenderContext(pkg);
+        using var res = WindowRenderer.Render(ctx, win);
+
+        // The four white numbers, in the left 60 px where only they are white.
+        var rows = new SortedSet<int>();
+        for (int y = 0; y < res.Bitmap.Height; y++)
+            for (int x = 0; x < Math.Min(60, res.Bitmap.Width); x++)
+            {
+                var p = res.Bitmap.GetPixel(x, y);
+                if (p.Alpha > 200 && p.Red > 200 && p.Green > 200 && p.Blue > 200)
+                {
+                    rows.Add(y);
+                    break;
+                }
+            }
+
+        // Bands of consecutive rows, as [first, last].
+        var bands = new List<(int First, int Last)>();
+        foreach (int y in rows)
+        {
+            if (bands.Count > 0 && bands[^1].Last == y - 1) bands[^1] = (bands[^1].First, y);
+            else bands.Add((y, y));
+        }
+
+        // Measured off the screenshot, converted to this window's own image
+        // (its origin sits 12 px above the blue bar's black edge):
+        // 27..34 / 50..56 / 68..74 / 80..86 there.
+        Assert.Equal(new[] { (15, 22), (38, 44), (56, 62), (68, 74) }, bands);
+    }
+
     private static string[] Lines(byte[] bytes) =>
         PackageLoader.XmlEncodingOf(bytes).GetString(bytes).Split('\n');
 

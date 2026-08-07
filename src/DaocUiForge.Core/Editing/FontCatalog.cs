@@ -10,28 +10,33 @@ namespace DaocUiForge.Core.Editing;
 /// <summary>One row of the font list.</summary>
 /// <param name="Name">The name the XML refers to it by.</param>
 /// <param name="File">The TTF it points at, relative to the package root.</param>
-/// <param name="Height">&lt;Height&gt; — the LINE height in pixels, not the font size.</param>
+/// <param name="Height">&lt;Height&gt; — the font size in pixels (SKILL §4).</param>
 /// <param name="LineHeightEm">
 /// Line height in em out of the TTF metrics, or 0 when the file could not be
-/// read. The font size follows from it (SKILL §4).
+/// read. The line advance follows from it.
 /// </param>
 /// <param name="Uses">How often a &lt;FontName&gt; or &lt;Font&gt; names it.</param>
 public sealed record FontEntry(
     string Name, string File, double Height, double LineHeightEm, int Uses)
 {
     /// <summary>
-    /// The size the drawing layer will use: <c>Height / LineHeightEm</c>. Without
-    /// metrics the fallback of <see cref="FontProvider.DefaultLineHeightEm"/>
-    /// applies — the same arithmetic <see cref="FontProvider.SizePx"/> does, so
-    /// the number shown and the number drawn cannot disagree.
+    /// The size the drawing layer will use — the same answer
+    /// <see cref="FontProvider.SizePx"/> gives, so the number shown and the
+    /// number drawn cannot disagree.
     /// </summary>
-    public double SizePx
+    public double SizePx => Height >= 6 ? Height : 11;
+
+    /// <summary>
+    /// The line advance that follows: <c>SizePx × LineHeightEm</c>. Without
+    /// metrics the fallback of <see cref="FontProvider.DefaultLineHeightEm"/>
+    /// applies, again as <see cref="FontProvider.LinePx"/> does.
+    /// </summary>
+    public double LinePx
     {
         get
         {
-            double h = Height >= 6 ? Height : 11;
             double lh = LineHeightEm > 0 ? LineHeightEm : FontProvider.DefaultLineHeightEm;
-            return Math.Max(6, RenderMath.JsRound(h / lh * 10) / 10);
+            return RenderMath.JsRound(SizePx * lh * 10) / 10;
         }
     }
 
@@ -49,13 +54,14 @@ public sealed record FontEntry(
 /// result to a file called <c>test.jpg</c> in the working directory — a hard-coded
 /// name, a format the client does not read, and no connection to the package at
 /// all. It is an unfinished experiment. What the format actually wants is a
-/// declaration: a name, a TTF file, and a line height. That is what this
+/// declaration: a name, a TTF file, and a font size. That is what this
 /// does, and <see cref="ResourceImport"/> is what puts the TTF itself into the
 /// package.</para>
 ///
-/// <para><b>&lt;Height&gt; is the line height, not the font size</b> (SKILL §4).
-/// It is the single most misread field in the format, so the entry carries the
-/// size that follows from it and the editor shows both.</para>
+/// <para><b>&lt;Height&gt; is the font size, and the line advance follows from
+/// the TTF</b> (SKILL §4). It is the single most misread field in the format —
+/// this port had it the other way round until it was measured against the
+/// running game — so the entry carries both numbers and the editor shows both.</para>
 /// </summary>
 public static class FontCatalog
 {
@@ -164,7 +170,7 @@ public static class FontCatalog
     /// enforced — the same call as <see cref="TextureCatalog.Create"/>: the file
     /// may live in the game folder, or be imported a moment later.</para>
     /// </summary>
-    /// <param name="height">The LINE height in pixels (SKILL §4).</param>
+    /// <param name="height">The font size in pixels (SKILL §4).</param>
     /// <exception cref="ArgumentException">
     /// The name is empty or taken, the path is empty, the height is not a
     /// sensible one, or the document has no root.
@@ -181,7 +187,7 @@ public static class FontCatalog
         if (NameTaken(pkg, name))
             throw new ArgumentException(T("A font called “{0}” is already declared.", name));
         if (height < 6 || height > 200)
-            throw new ArgumentException(T("The line height has to be between 6 and 200 pixels."));
+            throw new ArgumentException(T("The font size has to be between 6 and 200 pixels."));
         if (doc.Root is null)
             throw new ArgumentException(T("That file has no root element to put it in."));
 
@@ -199,7 +205,7 @@ public static class FontCatalog
     }
 
     /// <summary>
-    /// Change a font's name, its file or its line height.
+    /// Change a font's name, its file or its font size.
     ///
     /// <para><b>A rename carries its references</b>, exactly as
     /// <see cref="TextureCatalog.Edit"/> does: every &lt;FontName&gt; and every
@@ -221,7 +227,7 @@ public static class FontCatalog
         if (newFile.Length == 0)
             throw new ArgumentException(T("A font needs a TTF file to point at."));
         if (newHeight < 6 || newHeight > 200)
-            throw new ArgumentException(T("The line height has to be between 6 and 200 pixels."));
+            throw new ArgumentException(T("The font size has to be between 6 and 200 pixels."));
 
         if (NodeOf(pkg, oldName) is not { } node)
             throw new ArgumentException(T("No font called “{0}” is declared.", oldName));

@@ -7,13 +7,19 @@ internal enum HAlign { Start, Center, End }
 internal enum VAlign { Top, Center }
 
 /// <summary>
-/// Draws labels the way the HTML version laid them out with CSS. The model
-/// there is a flex box the size of the element with <c>line-height</c> = the
-/// font's line height.
+/// Draws labels the way the CLIENT lays them out: the first baseline sits one
+/// whole ascender below the top of the element, and every further line one
+/// line advance below that. No CSS line box, no half-leading.
 ///
-/// The half-leading is what matters: a CSS line box centres the text within
-/// the line height. Without that calculation the text sits several pixels
-/// off — visibly wrong at a 10 px font.
+/// The HTML original had a flex box with <c>line-height</c> = the font's line
+/// height and centred the text inside it, because a browser has no way to be
+/// told a baseline. Measured against the running game that puts the text one
+/// to three pixels too high on top of drawing it too small (SKILL §4).
+///
+/// The ascender is rounded UP to whole pixels, which is what a rasteriser
+/// hands back for an integer pixel size (FreeType's <c>FT_PIX_CEIL</c>, GDI's
+/// <c>tmAscent</c>). Without the rounding the four labels of summary.xml land
+/// one pixel high.
 /// </summary>
 internal static class TextDrawer
 {
@@ -45,8 +51,7 @@ internal static class TextDrawer
         // A different line height: the chat sets line-height:1.25 instead of
         // the font's own line height.
         float line = lineHeight > 0 ? lineHeight : fonts.LinePx(fontName);
-        var metrics = paint.FontMetrics;
-        float ascent = -metrics.Ascent, descent = metrics.Descent;
+        float ascent = MathF.Ceiling(-paint.FontMetrics.Ascent);
 
         // white-space:pre — line breaks count, but nothing is wrapped.
         var lines = text.Split('\n');
@@ -68,8 +73,7 @@ internal static class TextDrawer
                 HAlign.End => box.Right - width - padRight,
                 _ => box.Left + padLeft,
             };
-            // Half-leading: the line box is taller than the font.
-            float baseline = blockTop + i * line + (line - (ascent + descent)) / 2f + ascent;
+            float baseline = blockTop + i * line + ascent;
 
             if (shadowAlpha > 0)
             {
@@ -109,9 +113,7 @@ internal static class TextDrawer
         };
 
         float line = fonts.LinePx(fontName);
-        var metrics = paint.FontMetrics;
-        float ascent = -metrics.Ascent, descent = metrics.Descent;
-        float baseline = box.Top + (line - (ascent + descent)) / 2f + ascent;
+        float baseline = box.Top + MathF.Ceiling(-paint.FontMetrics.Ascent);
         if (vAlign == VAlign.Center) baseline += (box.Height - line) / 2f;
 
         float x = box.Left;

@@ -10,9 +10,12 @@ namespace DaocUiForge.Core.Render;
 /// <c>fontPx</c>, <c>fontLine</c> and <c>loadFonts</c>.
 ///
 /// THE rule of this class (SKILL §4 "fonts"):
-/// &lt;TTFFont&gt;&lt;Height&gt; is the LINE HEIGHT in pixels, not the font
-/// size. The font size only follows from the metrics of the TTF file —
-/// without that conversion text is drawn about a quarter too large.
+/// &lt;TTFFont&gt;&lt;Height&gt; is the FONT SIZE in pixels - the pixel size
+/// the client hands the rasteriser. The line advance follows from it and the
+/// TTF metrics, which is the opposite way round from the HTML original: a
+/// browser cannot be told a baseline, so it set line-height to Height and
+/// shrank the font to fit. Measured against the running game on
+/// summary.xml, 2026-08-07 - see SKILL §4 and FORTSCHRITT session (15).
 /// </summary>
 public sealed class FontProvider : IDisposable
 {
@@ -48,23 +51,23 @@ public sealed class FontProvider : IDisposable
         };
     }
 
-    /// <summary>Line height in pixels — the value from &lt;Height&gt;.</summary>
-    public float LinePx(string? name)
-    {
-        var f = Info(name);
-        return (float)(f.Height >= 6 ? f.Height : 11);
-    }
-
     /// <summary>
-    /// Font size in pixels: line height divided by the TTF's line height in
-    /// em. Rounded to one decimal, as in the original.
+    /// Line advance in pixels: the font size times the TTF's own line height
+    /// in em. Rounded to one decimal, as the original rounded its own figure.
     /// </summary>
-    public float SizePx(string? name)
+    public float LinePx(string? name)
     {
         var f = Info(name);
         double h = f.Height >= 6 ? f.Height : 11;
         double lh = f.LineHeight > 0 ? f.LineHeight : DefaultLineHeightEm;
-        return (float)Math.Max(6, RenderMath.JsRound(h / lh * 10) / 10);
+        return (float)(RenderMath.JsRound(h * lh * 10) / 10);
+    }
+
+    /// <summary>Font size in pixels — the value from &lt;Height&gt;.</summary>
+    public float SizePx(string? name)
+    {
+        var f = Info(name);
+        return (float)(f.Height >= 6 ? f.Height : 11);
     }
 
     /// <summary>

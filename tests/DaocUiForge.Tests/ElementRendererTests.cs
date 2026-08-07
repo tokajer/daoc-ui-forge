@@ -246,18 +246,20 @@ public class ElementRendererTests
     // ---------------------------------------------------------------
 
     [Fact]
-    public void TtfHeight_IsLineHeight_NotFontSize()
+    public void TtfHeight_IsFontSize_NotLineHeight()
     {
-        /* Without the conversion text comes out about 25 % too large.
-           <Height>13</Height> at a line height of 1.3 em gives font size 10,
-           not 13. */
+        /* THE rule, measured against the running game on summary.xml
+           (2026-08-07): <Height>13</Height> is a 13 px font, and the line
+           advance follows from the TTF at 13 x 1.3 = 16.9. The HTML original
+           had it the other way round and drew everything about a quarter too
+           small. */
         var pkg = Empty();
         pkg.Fonts["testfont"] = new FontRef { File = "", Height = 13, LineHeight = 1.3 };
 
         using var fonts = new FontProvider(pkg);
 
-        Assert.Equal(13f, fonts.LinePx("testfont"));   // line height
-        Assert.Equal(10f, fonts.SizePx("testfont"));   // font size
+        Assert.Equal(13f, fonts.SizePx("testfont"));     // font size
+        Assert.Equal(16.9f, fonts.LinePx("testfont"));   // line advance
     }
 
     // ---------------------------------------------------------------

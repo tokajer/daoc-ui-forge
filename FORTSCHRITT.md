@@ -10,8 +10,20 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-07 (session 14)
-**Current phase:** **A real package fault fixed, and one piece of client chrome
+**Last updated:** 2026-08-07 (session 15)
+**Current phase:** **The font rule was inverted, and the game settled it.**
+Session (15) began with a screenshot of `summary` running in the game beside the
+same window in the editor. The bars matched to the pixel; the numbers did not.
+Measured: `<TTFFont><Height>` is the **font size**, not the line height, and the
+first baseline sits **one whole ascender (rounded up) below the top of the
+element** — no CSS line box, no half-leading. The port had it the other way
+round since the HTML original, which drew every label about a quarter too small
+and one to three pixels too high. All four labels of `summary` now land on the
+exact rows the game puts them on. The same screenshot settled `<EndAligned>`
+with it: in the Def it does **not** right-align, so a label starts at its
+`<Position>` now. 460/460 green.
+
+**Earlier phase:** **A real package fault fixed, and one piece of client chrome
 the format has no spec for.** Session (14) started from the user comparing their
 own custom package (`ui-files/custom`) against the running game. Two windows,
 two different causes. `stats_group_window.xml` had `<TemplateName>nonefloating_healthbar_13</TemplateName>` —
@@ -84,9 +96,9 @@ from then on; the files before it were not reformatted.
 **Branch:** main. The last commit is
 `bd26c8d added german log window gamefolder and ressources + import`, which
 carries sessions (9) and (10). **Not committed:** the work of sessions (11),
-(12), (13) and (14); the user commits themselves.
+(12), (13), (14) and (15); the user commits themselves.
 **Build and tests green?** **Yes.** `dotnet build` error-free (0 warnings),
-`dotnet test` 458/458, .NET 10 on Linux. That includes twelve integration tests
+`dotnet test` 460/460, .NET 10 on Linux. That includes twelve integration tests
 against the real package. Smoke test through `tools/DaocUiForge.SmokeTest`:
 **107 windows, 3114 elements, 0 exceptions, 0 unknown element types** —
 unchanged, on **3,012 files** of the 10,439 on disk. The other 7,427 are a
@@ -900,8 +912,16 @@ questions" below.
 
 ## Still open
 
-**Nothing.** The last two items were closed on 2026-08-06 (session 12); they are
-kept here ticked so the reasoning stays findable.
+- [x] ~~**Does `<EndAligned>` right-align anything?**~~ — **answered 2026-08-07
+      (15): no**, not in the Def. Both end-aligned labels of `summary.xml` draw
+      their text starting at `Position.X`, where aligning inside `<Width>` would
+      put them 4 px and 3.4 px further right. The flag in the `<Alignment>`
+      block is untouched. Worth a second look if a screenshot of
+      `stats_attributes`, `custom6_window` or `custom15_window` (9–11 uses each)
+      ever contradicts it.
+
+The two items below were closed on 2026-08-06 (session 12); they are kept here
+ticked so the reasoning stays findable.
 
 - [x] ~~The long explanatory notes in the property and template editors are
       translated, but a **third language** would need the catalogue split per
@@ -1591,6 +1611,100 @@ kept here ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-08-07 (15) — the font rule was inverted, and the game settled it
+
+**What was asked.** "The summary window looks like this in the game but not in
+the editor", with a screenshot. The user then saved it into the repository at
+`ui-files/screenshots-ingame/summary_ingame.png` (gitignored with the rest of
+`ui-files/`), which turned a description into a measurement.
+
+**What matched already.** Everything geometric. The four status bars of
+`summary` come out on the same rows the game draws them on, edge for edge:
+black 21 / border 22 / fill 23–39 / border 40 for the blue target bar, and the
+same agreement for the red, green and yellow ones. The element positions
+(`Y = -21 / 0 / 24 / 36`) map straight onto the screenshot's 22 / 43 / 67 / 79.
+So the geometry, the nine-slice shapes and the grow rules were not the problem —
+which is what made the remaining difference worth chasing rather than shrugging
+at.
+
+**What did not.** The numbers. Every label was drawn about a quarter too small
+and one to three pixels too high. The measurement, on `tokafontbold10`
+(`<Height>10`, `TokaFontBold.ttf`, upem 1000, hhea ascender 1025, capHeight 698):
+
+| | game | port (before) |
+|---|---|---|
+| digit rows, `<Height>10` | 7 | 5 |
+| digit rows, `<Height>12` | 8 | 6 |
+| `"100"` ink width at 10 | 18 px | — |
+| label bands (image rows) | 27–34 / 50–56 / 68–74 / 80–86 | 25–30 / 49–53 / 67–71 / 79–83 |
+
+7 rows is `698/1000 × 10` — the cap height at a **10 px** font. The port was
+asking for `10 / 1.3 = 7.7 px`. And the top edge of those 7 rows sits at
+`ceil(1025/1000 × 10) − 7 = 4` below the element's Y, which is a baseline one
+whole ascender down, with the ascender **rounded up to whole pixels** the way
+FreeType (`FT_PIX_CEIL`) and GDI (`tmAscent`) hand it back for an integer pixel
+size. Both halves check out on all four labels and on both font sizes.
+
+**Where the wrong rule came from, and why it survived so long.** The HTML
+original set `font-size: Height / lineHeightEm` with `line-height: Height`,
+because a browser can be given a font size and a line height but **never a
+baseline** — that arrangement puts the line box where the game puts it and pays
+for it with a font a quarter too small. It is an approximation forced by the
+medium, and it was carried into this port as if it were a fact about the format
+— written into SKILL §4, into `TtfMetrics`, into `FontProvider`, and into a
+whole panel of the editor built to explain it. Nothing short of the running
+game could have caught it: every internal reference agreed with itself.
+
+**What changed.**
+- [x] `FontProvider.SizePx` is `<Height>`; `FontProvider.LinePx` is
+      `Height × lineHeightEm`. The two swapped places.
+- [x] `TextDrawer` drops the half-leading. The baseline is
+      `blockTop + i × line + ceil(-metrics.Ascent)`, in both `Draw` and
+      `DrawRuns`.
+- [x] `FontCatalog.FontEntry` gained `LinePx` beside `SizePx`, so the font pane
+      still shows both numbers and still cannot disagree with what is drawn.
+- [x] The editor's own wording, which was teaching the inverted rule in eleven
+      places (the font pane's explanatory note, the font dialog's live check and
+      its "= N px" line, the status-line messages, the row labels). German
+      followed: 11 strings replaced across `catalogs.json` and `main.json`.
+- [x] SKILL §4 "Fonts" rewritten with the measurement, and `TtfMetrics`'s
+      class comment with it.
+
+**Verified.** 459/459 (one new test). The new one is the strongest kind
+available here: `RealPackageTests.TheLabelsOfSummaryLandWhereTheGamePutsThem`
+renders `summary` from the real package and asserts the four white-text bands
+are rows 15–22 / 38–44 / 56–62 / 68–74 — the screenshot's own numbers, shifted
+by this window's origin. It is the one test in that file allowed to pin a
+package's pixels, because the pixels come from the game and not from this port.
+Two tests that pinned the old rule were rewritten
+(`ElementRendererTests.TtfHeight_IsFontSize_NotLineHeight`,
+`FontCatalogTests.SizePx_IsTheHeight_AndTheLineAdvanceFollowsFromTheTtf`).
+Smoke test unchanged at **107 windows / 3114 elements / 0 exceptions / 0 unknown
+types**, and `chat`, `merchant`, `stats_attributes` and `summary` were looked at
+directly: text is larger everywhere and nothing overlaps or clips, which was the
+risk of moving the line advance from 10 px to 13 px.
+
+**And the second half: `<EndAligned>` does not align.** The same screenshot
+answers it. Both of `summary.xml`'s end-aligned labels start their text at
+`Position.X` — 14 in both cases, against 18 and 17.4 if `<Width>` were a box to
+align inside — a margin far outside antialiasing noise, and confirmed on the
+name label beside them, which has no flag and lands on 43 in both. So `<Width>`
+is no more a layout box for a label than `<Height>` is (SKILL §4), and the
+right-alignment came from the HTML original the same way the font division did.
+
+- [x] `ElementRenderer.Label` no longer turns a Def-level `<EndAligned>` into a
+      right alignment. **The flag inside the `<Alignment>` block stays** — that
+      block is DAoCEd's own alignment editor and a different thing; no element
+      of the reference package carries `EndAligned` there anyway (all 30 uses
+      are Def-level: 21 `LabelDef`, 9 `ScalarLabelDef`).
+- [x] `WindowRendererTests.EndAligned_DoesNotMoveTheTextInsideItsWidth` — the
+      same label with and without the flag has to start on the same column.
+      **Counter-checked** by putting the old branch back: the test fired.
+
+With that the editor and the screenshot agree on both axes; the remaining
+difference in `ui-files/screenshots-ingame/summary_vergleich.png` is the sample
+values (69/80/81/75 against the game's four 100s).
 
 ### 2026-08-07 (14) — a real typo, and chrome no format spec covers
 

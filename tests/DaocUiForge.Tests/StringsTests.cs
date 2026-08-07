@@ -192,7 +192,7 @@ public class StringsTests : IDisposable
                  {
                      "Open folder…",            // main: the toolbar
                      "A texture needs a name.", // catalogs: Core, thrown and shown
-                     "Line height",             // catalogs: the font pane
+                     "Line advance",            // catalogs: the font pane
                      "Label indent",            // properties: the property editor
                      "MISSING TEMPLATES",       // report: the inspection report
                      "Game folder",             // settings: the settings dialog

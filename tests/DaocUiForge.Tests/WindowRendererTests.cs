@@ -443,6 +443,42 @@ public class WindowRendererTests
         Assert.Equal(200, res.Bitmap.Height);
     }
 
+    [Fact]
+    public void EndAligned_DoesNotMoveTheTextInsideItsWidth()
+    {
+        /* Measured against the running game on summary.xml (2026-08-07): both
+           of its end-aligned labels draw their text starting at <Position>,
+           4 px and 3.4 px to the left of where aligning inside <Width> would
+           put them. The HTML original read the tag as a right alignment.
+           <Width> is no more a layout box for a label than <Height> is
+           (SKILL §4) — so the flag must not shift anything. */
+        const string Label = """
+              <LabelDef><Position><X>4</X><Y>4</Y></Position>
+                <Width>90</Width><Height>14</Height>
+                <FontName>f11</FontName><Data>7</Data>{0}
+              </LabelDef>
+            """;
+
+        string Window(string flag) =>
+            "<Interface><WindowTemplate><Name>w</Name><Width>100</Width><Height>24</Height>"
+            + Label.Replace("{0}", flag) + "</WindowTemplate></Interface>";
+
+        static int FirstInkColumn(SKBitmap bmp)
+        {
+            for (int x = 0; x < bmp.Width; x++)
+                for (int y = 0; y < bmp.Height; y++)
+                    if (bmp.GetPixel(x, y).Alpha > 0) return x;
+            return -1;
+        }
+
+        using var plain = Render(Pkg(Window("")), "w");
+        using var aligned = Render(Pkg(Window("<EndAligned>true</EndAligned>")), "w");
+
+        int at = FirstInkColumn(plain.Bitmap);
+        Assert.True(at > 0, "the label has to draw something");
+        Assert.Equal(at, FirstInkColumn(aligned.Bitmap));
+    }
+
     // ---------------------------------------------------------------
     // Native tab row (<TabName>, distinct from <TabsDef>)
     // ---------------------------------------------------------------

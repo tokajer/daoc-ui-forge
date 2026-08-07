@@ -1097,7 +1097,7 @@ public partial class MainWindow : Window
             GoToFont(made.Name);
             UpdateSaveButtons();
             StatusText.Text = made.Resolved
-                ? T("Declared “{0}” — {1:0.#} px line height, {2:0.#} px font size. Not saved yet.", made.Name, made.Height, made.SizePx)
+                ? T("Declared “{0}” — {1:0.#} px font size, {2:0.#} px line advance. Not saved yet.", made.Name, made.SizePx, made.LinePx)
                 : T("Declared “{0}”, but its TTF is not reachable — text in it will be drawn with a system face at a guessed size.", made.Name);
         }
         catch (ArgumentException ex)
@@ -1107,7 +1107,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Change a font: its name, its file, or its line height. A rename carries
+    /// Change a font: its name, its file, or its font size. A rename carries
     /// every reference in the package with it (see <see cref="FontCatalog.Edit"/>).
     /// </summary>
     private async Task EditFontAsync(FontEntry? entry)
@@ -1139,7 +1139,7 @@ public partial class MainWindow : Window
 
             StatusText.Text = renamed > 0
                 ? T("“{0}” is now “{1}” — {2} references followed it.", entry.Name, now.Name, renamed)
-                : T("“{0}”: {1:0.#} px line height, {2:0.#} px font size.", now.Name, now.Height, now.SizePx);
+                : T("“{0}”: {1:0.#} px font size, {2:0.#} px line advance.", now.Name, now.SizePx, now.LinePx);
         }
         catch (ArgumentException ex)
         {
@@ -1772,8 +1772,8 @@ public partial class MainWindow : Window
     private static Control TextureRow(TextureEntry t) => Row(t.Name, t.Uses > 0 ? $"{t.Uses}×" : "—");
 
     /// <summary>
-    /// One row of the font list: the name, and the line height it declares. The
-    /// line height rather than the use count, because it is the field that gets
+    /// One row of the font list: the name, and the font size it declares. The
+    /// size rather than the use count, because it is the field that gets
     /// misread (SKILL §4) and two fonts of one family differ by nothing else.
     /// </summary>
     private static Control FontRow(FontEntry f) => Row(f.Name, T("{0:0.#} px", f.Height));

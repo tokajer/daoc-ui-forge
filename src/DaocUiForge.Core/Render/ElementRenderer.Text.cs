@@ -53,11 +53,19 @@ public static partial class ElementRenderer
         float px = s.Fonts.SizePx(s.FontName);
         if (s.H == 0) s.H = px + 3;
 
-        // Alignment: <TextCentered> and <EndAligned> sit in the Def itself,
-        // CenterHorizontally/Right in the <Alignment> block.
+        /* Alignment: <TextCentered> sits in the Def itself,
+           CenterHorizontally/Right in the <Alignment> block.
+
+           <EndAligned> in the Def does NOT align — measured against the game on
+           summary.xml (2026-08-07): both of its end-aligned labels draw their
+           text starting at <Position>, where aligning inside <Width> would put
+           them 4 px and 3.4 px further right. The HTML original read the tag as
+           a right alignment; nothing in the format says <Width> is a box to
+           align inside, and <Height> next to it is already only a clipping
+           frame (SKILL §4). The flag inside <Alignment> is a different thing
+           and stays: that block is DAoCEd's own alignment editor. */
         var hAlign = HAlign.Start;
         if (Flag(s.Def, "TextCentered")) hAlign = HAlign.Center;
-        else if (Flag(s.Def, "EndAligned")) hAlign = HAlign.End;
         else if (s.Align is not null && Flag(s.Align, "CenterHorizontally")) hAlign = HAlign.Center;
         else if (s.Align is not null && (Flag(s.Align, "Right") || Flag(s.Align, "EndAligned")))
             hAlign = HAlign.End;

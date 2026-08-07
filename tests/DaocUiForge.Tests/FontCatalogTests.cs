@@ -63,19 +63,22 @@ public class FontCatalogTests
     }
 
     [Fact]
-    public void SizePx_IsTheLineHeightDividedByTheTtfsOwn()
+    public void SizePx_IsTheHeight_AndTheLineAdvanceFollowsFromTheTtf()
     {
-        /* THE rule. Without a readable TTF the fallback of 1.3 em applies, so
-           a 13 px line is a 10 px font. Reading <Height> as the size would give
-           13 — about a quarter too large, which is exactly the fault. */
+        /* THE rule (SKILL §4). <Height> is the font size; the line advance is
+           what the TTF says a line is worth at that size. Without a readable
+           TTF the fallback of 1.3 em applies. The panel shows both numbers,
+           and both have to be the ones FontProvider draws with. */
         var entry = new FontEntry("x", "x.ttf", 13, 0, 0);
 
-        Assert.Equal(10, entry.SizePx);
+        Assert.Equal(13, entry.SizePx);
+        Assert.Equal(16.9, entry.LinePx);
         Assert.False(entry.Resolved);
 
-        // With metrics the TTF decides.
+        // With metrics the TTF decides the advance.
         var known = new FontEntry("x", "x.ttf", 13, 1.0, 0);
         Assert.Equal(13, known.SizePx);
+        Assert.Equal(13, known.LinePx);
         Assert.True(known.Resolved);
     }
 

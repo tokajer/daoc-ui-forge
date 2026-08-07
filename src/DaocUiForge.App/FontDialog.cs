@@ -14,7 +14,7 @@ namespace DaocUiForge.App;
 /// <summary>The answer of <see cref="FontDialog"/>.</summary>
 /// <param name="Name">The name the XML refers to the font by.</param>
 /// <param name="File">The TTF, relative to the package root.</param>
-/// <param name="Height">The LINE height in pixels (SKILL §4).</param>
+/// <param name="Height">The font size in pixels (SKILL §4).</param>
 /// <param name="Import">Copy the chosen TTF into the package under <see cref="File"/>.</param>
 public sealed record FontBinding(string Name, string File, double Height, bool Import);
 
@@ -180,7 +180,7 @@ public sealed class FontDialog : Window
                 Label(T("TTF file"), top: true),
                 fileRow,
                 _import,
-                Label(T("Line height in pixels"), top: true),
+                Label(T("Font size in pixels"), top: true),
                 heightRow,
                 _note,
                 _problem,
@@ -255,8 +255,8 @@ public sealed class FontDialog : Window
     }
 
     /// <summary>
-    /// The live check, and the two numbers that matter: the line height typed
-    /// and the font size that follows from the TTF's metrics.
+    /// The live check, and the two numbers that matter: the font size typed
+    /// and the line advance that follows from the TTF's metrics.
     /// </summary>
     private void Judge()
     {
@@ -270,7 +270,7 @@ public sealed class FontDialog : Window
                  && FontCatalog.NameTaken(_pkg, name))
             said = T("A font called “{0}” is already declared.", name);
         else if (height < 6 || height > 200)
-            said = T("The line height has to be between 6 and 200 pixels.");
+            said = T("The font size has to be between 6 and 200 pixels.");
 
         _problem.Text = said ?? "";
         _problem.IsVisible = said is not null;
@@ -283,7 +283,7 @@ public sealed class FontDialog : Window
                 ? T("The file is copied into the package as {0} when you confirm.", file)
                 : FontCatalog.FileReachable(_pkg, file)
                     ? T("The file is reachable.")
-                    : T("No such file is in the package or the game folder. The labels using this font fall back to a system face, at a size worked out from a guess.");
+                    : T("No such file is in the package or the game folder. The labels using this font fall back to a system face, and multi-line text is spaced by a guess.");
 
         ShowSample(file, height);
     }
@@ -297,12 +297,12 @@ public sealed class FontDialog : Window
     private void ShowSample(string file, double height)
     {
         double em = LineHeightEmOf(file);
-        double size = Math.Max(6,
-            RenderMath.JsRound(Math.Max(height, 6) / (em > 0 ? em : FontProvider.DefaultLineHeightEm) * 10) / 10);
+        double size = Math.Max(height, 6);
+        double line = RenderMath.JsRound(size * (em > 0 ? em : FontProvider.DefaultLineHeightEm) * 10) / 10;
 
         _metrics.Text = em > 0
-            ? T("= {0:0.#} px font size  (the TTF's line height is {1:0.###} em)", size, em)
-            : T("= {0:0.#} px font size  (no metrics readable, {1} em assumed)", size, FontProvider.DefaultLineHeightEm);
+            ? T("= {0:0.#} px line advance  (the TTF's line height is {1:0.###} em)", line, em)
+            : T("= {0:0.#} px line advance  (no metrics readable, {1} em assumed)", line, FontProvider.DefaultLineHeightEm);
 
         _sample.Child = new TextBlock
         {

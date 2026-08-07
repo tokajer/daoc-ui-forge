@@ -4,12 +4,13 @@ namespace DaocUiForge.Core.Formats;
 /// Reads the line height (in em) straight out of the <c>head</c> and
 /// <c>hhea</c> tables of a TTF. Ported from <c>ttfLineHeight</c>.
 ///
-/// Background (see docs/ARCHITEKTUR.md, §3.4): in DAoC
-/// <c>&lt;TTFFont&gt;&lt;Height&gt;</c> is the line height in pixels, not the
-/// font size. The actual font size works out as <c>Height / line height</c>,
-/// where the line height comes from the TTF metrics:
-/// <c>(ascender - descender + lineGap) / unitsPerEm</c>. Without that
-/// conversion everything is drawn about 25 % too large.
+/// Background: in DAoC <c>&lt;TTFFont&gt;&lt;Height&gt;</c> is the font size in
+/// pixels, and the line ADVANCE works out as <c>Height x line height</c>, where
+/// the line height comes from the TTF metrics:
+/// <c>(ascender - descender + lineGap) / unitsPerEm</c>. The HTML original had
+/// the two the other way round (a browser can only be given a font size and a
+/// line-height, never a baseline), which drew everything about 25 % too small —
+/// see SKILL §4 and the game measurement of 2026-08-07.
 /// </summary>
 public static class TtfMetrics
 {

@@ -180,11 +180,33 @@ checklist.
   normal.
 
 ### Fonts
-- `<TTFFont><Height>` is the **line height in pixels**, not the font size. Font
-  size = `Height / lineHeightEm`, where
+- `<TTFFont><Height>` is the **font size in pixels** — the pixel size the client
+  hands the rasteriser. The line ADVANCE follows: `Height × lineHeightEm`, where
   `lineHeightEm = (ascender − descender + lineGap) / unitsPerEm` (from
-  `TtfMetrics.LineHeightEm`). Without the conversion everything is ~25 % too
-  large.
+  `TtfMetrics.LineHeightEm`).
+- **The first baseline sits one whole ascender below the top of the element**,
+  and the ascender is rounded UP to whole pixels (FreeType's `FT_PIX_CEIL`,
+  GDI's `tmAscent`). No CSS line box, no half-leading, no centring in `<Height>`.
+- **This was the other way round until 2026-08-07** and drew every label ~25 %
+  too small and 1–3 px too high. The HTML original divided because a browser can
+  be given a font size and a `line-height` but never a baseline; that
+  approximation was carried into the port as if it were the format. Settled by
+  measuring `summary.xml` against the running game
+  (`ui-files/screenshots-ingame/summary_ingame.png`): with `tokafontbold10`
+  (`<Height>10`, `TokaFontBold.ttf`, upem 1000, hhea ascender 1025, capHeight
+  698) the digits are **7 rows** tall, which is `698/1000 × 10`, and their top
+  edge sits at `ceil(1025/1000 × 10) − 7` below the element. All four labels of
+  that window now land on the exact rows the game puts them on
+  (`RealPackageTests.TheLabelsOfSummaryLandWhereTheGamePutsThem`).
+- **`<EndAligned>` in the Def does not align anything** — from the same
+  measurement. Both of `summary.xml`'s end-aligned labels draw their text
+  starting at `Position.X` (measured 14 and 14, against 18 and 17.4 if `<Width>`
+  were a box to align in). `<Width>` is no more a layout box for a label than
+  `<Height>` is. The HTML original read the tag as a right alignment, and the
+  port did too until 2026-08-07. **The flag inside the `<Alignment>` block is a
+  different thing and still aligns** — that block is DAoCEd's own alignment
+  editor, and no element of the reference package carries `EndAligned` there.
+  Pinned by `WindowRendererTests.EndAligned_DoesNotMoveTheTextInsideItsWidth`.
 
 ### Textures
 - TGA/DDS are decoded by us (done). Nine-slice backgrounds (`FullResizeImage`) are
@@ -503,7 +525,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 458/458.
+.NET 10 under Linux. Current state: 460/460.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:
