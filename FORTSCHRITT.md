@@ -10,8 +10,29 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-07 (session 17)
-**Current phase:** **A `TabsDef` lands at twice its `<Position>`.**
+**Last updated:** 2026-08-07 (session 18)
+**Current phase:** **The guild list had no column header, and one template
+spells its texture differently from all the others.**
+Session (18) came from the user saying the community window did not show the
+merit points. It does — they sit on the **Guild** tab (ControlId 1216/1217) and
+the app was standing on **Alliance**, which the file gives only a name and a
+member count. (The Alliance tab assigns four ControlIds no element carries —
+1302, 1303, 1306, 1307 — identically in the stock `atlantis` and `isles` files,
+so that is an original quirk and not damage.) The real fault was the one the
+user named next, with `ui-files/screenshots-ingame/community_daocd.png` beside
+it: the **list box**. Two findings, both from disassembling `ControlListboxdef`
+and `ListboxtemplateNode` (CFR, in scratch):
+`ListBoxHeaderTemplate` names its texture **`<Texture><Name>`** where all nine
+other node classes read `<TextureName>`, so every column header drew as a
+hatched "texture missing" cell; and a list box with a header draws its body
+**below** the header band (`drawFullAtHeight`, height `H − HeaderHeight`, start
+`HeaderHeight`), with `<HeaderHorizResizeTemplate>` as the switch that turns
+the whole header block on. The alternate and selected row backgrounds are drawn
+with it. Where the columns sit horizontally the format does not say — DAoCEd
+hard-codes `10 + 50 * i` and ignores its own `HeaderLeftOffset`; here they are
+spread evenly between the declared offsets. 469/469 green (4 new tests).
+
+**Earlier phase:** **A `TabsDef` lands at twice its `<Position>`.**
 Session (17) came from the user saying the REFRESH button of `community_window`
 was wrong on the News tab while the game had it right. Measured against
 `ui-files/screenshots-ingame/community_ingame.png`: the button was never wrong —
@@ -1650,6 +1671,70 @@ ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-08-07 (18) — the guild list had no column header
+
+**What was asked.** "The community window does not show the merit points. Only
+name and member are there." And then, with
+`ui-files/screenshots-ingame/community_daocd.png` put beside it: "the entry
+window is not correct".
+
+**The first half was not a fault.** The app was standing on the **Alliance**
+tab, which the file gives a name, a member count, the list, the buttons and the
+motd — 17 elements, which is exactly what the app's own status line said. Merit
+Points live on the **Guild** tab (ControlId 1216/1217) and come out there
+correctly, together with Bounty and Realm Points. Noted along the way: the
+Alliance tab assigns four ControlIds that no element carries (1302, 1303, 1306,
+1307), identically in the stock `atlantis` and `isles` files — an original
+quirk, not damage to this package, and the app already labels them "kein
+Element".
+
+**The second half was two faults, both in the list box.** Found by
+disassembling `ControlListboxdef`, `ListboxtemplateNode` and `Listboxheader`
+(CFR, in scratch) against the DAoCEd screenshot.
+
+- [x] **`ListBoxHeaderTemplate` names its texture `<Texture><Name>`**, where
+      every other template type names it `<Texture><TextureName>`. DAoCEd's
+      `ListboxheadertemplateNode.loadTexture` reads
+      `new StringProperty(e, "Name")` and is the only one of its ten node
+      classes that does. Counted across the reference package: 111
+      `<Texture><Name>` blocks, 103 of them the top-level texture registry and
+      the remaining 8 exactly these header templates. All seven column headers
+      of the guild list therefore drew as hatched "texture missing" cells.
+      `NineSlice.TextureNameOf` resolves both spellings in one place, and takes
+      `<Name>` only inside a `<Texture>` block so it cannot collide with the
+      `<Name>` that carries the template's own name one level up.
+- [x] **A list box with a header draws its body below the band, not behind
+      it.** `<HeaderHorizResizeTemplate>` is the switch — `ListboxtemplateNode`
+      reads `HeaderHeight`, `HeaderBackgroundTemplate`, the `HeaderControl`s
+      and the two row templates only inside that branch, and
+      `hasSpecialStuff()` asks nothing else, so a `<HeaderHeight>` on its own
+      changes nothing. `ControlListboxdef` then hands `drawFullAtHeight` the
+      height `H − HeaderHeight` and the start `HeaderHeight`, and paints the
+      band over the top from `HeaderBackgroundTemplate` (falling back to the
+      body's own background). `AlternateRowName`/`SelectedRowName` are drawn
+      with it.
+- [x] **Where the columns sit horizontally, the format does not say.** It
+      declares `HeaderLeftOffset` and `HeaderRightOffset` and DAoCEd reads
+      neither: its `paint` puts header *i* at the hard-coded `10 + 50 * i`,
+      which is why seven columns end halfway across the list in its preview.
+      The client sizes them from the run-time table (the
+      `HeaderHorizResizeTemplate` is the handle to drag them by), so a preview
+      has to choose — here they are spread evenly between the two offsets the
+      format does declare. The caption is a sample like any other; DAoCEd's own
+      answer is the literal word "Test" for every column, and the template
+      name's tail says more for nothing.
+- [x] Tests: `ElementRendererTests` +3 (the header band, its counter-check with
+      the switch removed, and the two texture spellings),
+      `RealPackageTests` +1 (every column header of the real `listbox_guild`
+      resolves to a declared texture). 469/469 green, smoke test unchanged at
+      107 windows / 3114 elements / 0 exceptions / 4 missing textures.
+
+**Not verified by hand:** the change was measured by rendering the real package
+at real size through the same `Core` path the app uses, and the app was started
+to confirm it still runs — but clicking through to the Guild tab in the running
+app is impossible on this machine (XTEST is ignored under XWayland), so the
+on-screen check there is yours.
 
 ### 2026-08-07 (17) — a `TabsDef` lands at twice its `<Position>`
 

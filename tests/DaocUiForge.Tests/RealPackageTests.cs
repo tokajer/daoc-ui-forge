@@ -647,6 +647,41 @@ public class RealPackageTests
         Assert.Equal(new SKRect(8, 30, 598, 398), box);
     }
 
+    [Fact]
+    public void TheGuildListOfCommunity_DrawsTheTextureOfEveryColumnHeader()
+    {
+        /* ListBoxHeaderTemplate names its texture <Texture><Name>, not
+           <Texture><TextureName> — the only template type that does. The
+           package's own list box is what turned that up: all seven column
+           headers of listbox_guild point at "page4", and with the usual
+           spelling alone not one of them resolved, so the guild list of
+           community_window drew a row of "texture missing" cells where
+           DAoCEd (community_daocd.png) draws icons. */
+        string? path = PackagePath();
+        if (path is null) return;
+
+        var pkg = PackageLoader.LoadFromDirectory(path);
+        var tpl = PackageLoader.FindTemplate(pkg, "listbox_guild", "ListBoxTemplate");
+        if (tpl is null) return;                    // another package: nothing to say
+
+        var heads = tpl.Elements()
+            .Where(e => e.Name.LocalName == "HeaderControl")
+            .Select(e => PackageLoader.FindTemplate(pkg, Xml.Tx(e, "TemplateName"),
+                                                    "ListBoxHeaderTemplate"))
+            .ToList();
+
+        Assert.NotEmpty(heads);
+        foreach (var head in heads)
+        {
+            Assert.NotNull(head);
+            string tex = NineSlice.TextureNameOf(head);
+            Assert.False(tex.Length == 0,
+                $"{Xml.NameOf(head, "?")} names no texture — <Texture><Name> not read?");
+            Assert.True(pkg.Textures.ContainsKey(tex),
+                $"{Xml.NameOf(head, "?")} points at the undeclared texture {tex}.");
+        }
+    }
+
     private static string[] Lines(byte[] bytes) =>
         PackageLoader.XmlEncodingOf(bytes).GetString(bytes).Split('\n');
 

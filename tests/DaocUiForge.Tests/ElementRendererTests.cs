@@ -999,4 +999,163 @@ public class ElementRendererTests
         Assert.Equal(0, bmp.GetPixel(12, 15).Alpha);
         Assert.NotEqual(0, bmp.GetPixel(12, 22).Alpha);
     }
+
+    // ---------------------------------------------------------------
+    // List box with a column header
+    // ---------------------------------------------------------------
+
+    private static readonly SKColor Body = new(255, 0, 0);
+    private static readonly SKColor Head = new(0, 255, 0);
+
+    /// <summary>
+    /// An 8x8 PNG whose left half is what the background frame draws from and
+    /// whose right half is what the header icon draws from. Which of the two
+    /// reached a pixel can then be read off its colour. It has to be big
+    /// enough for BOTH source rectangles: Skia clamps a source rectangle to
+    /// the bitmap and shrinks the destination with it (SKILL §5b), so a
+    /// texture one pixel too small draws a stamp rather than nothing.
+    /// </summary>
+    private static byte[] TwoHalvesPng()
+    {
+        using var bmp = new SKBitmap(new SKImageInfo(8, 8, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var c = new SKCanvas(bmp))
+        {
+            using var left = new SKPaint { Color = Body };
+            using var right = new SKPaint { Color = Head };
+            c.DrawRect(0, 0, 4, 8, left);
+            c.DrawRect(4, 0, 4, 8, right);
+        }
+        using var img = SKImage.FromBitmap(bmp);
+        using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    private static Package PkgWithTexture(string interfaceXml, byte[] texture)
+    {
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["windows.xml"] = Encoding.UTF8.GetBytes(interfaceXml),
+            ["tex.png"] = texture,
+        };
+        return PackageLoader.Load(files);
+    }
+
+    /// <summary>
+    /// A list box whose template carries the header block, plus a background
+    /// that fills whatever box it is handed with one colour.
+    /// </summary>
+    private const string ListBoxWithHeader = """
+        <Interface>
+          <Texture><Name>tex</Name><File>tex.png</File></Texture>
+          <FullResizeImageTemplate><Name>frame</Name>
+            <MiddleWidth>1</MiddleWidth><MiddleHeight>1</MiddleHeight>
+            <Texture><TextureName>tex</TextureName>
+              <MiddleMiddle><X>0</X><Y>0</Y></MiddleMiddle>
+            </Texture>
+          </FullResizeImageTemplate>
+          <ListBoxHeaderTemplate><Name>head_name</Name>
+            <Texture><Name>tex</Name>
+              <Size><X>4</X><Y>4</Y></Size>
+              <Normal><X>4</X><Y>0</Y></Normal>
+            </Texture>
+          </ListBoxHeaderTemplate>
+          <ListBoxTemplate><Name>liste</Name>
+            <BackgroundTemplate>frame</BackgroundTemplate>
+            <HeaderHorizResizeTemplate>egal</HeaderHorizResizeTemplate>
+            <HeaderHeight>20</HeaderHeight>
+            <HeaderTopOffset>0</HeaderTopOffset>
+            <HeaderLeftOffset>0</HeaderLeftOffset>
+            <HeaderRightOffset>0</HeaderRightOffset>
+            <HeaderControl><Column>1</Column><TemplateName>head_name</TemplateName></HeaderControl>
+          </ListBoxTemplate>
+        </Interface>
+        """;
+
+    private const string ListBoxDefXml = """
+        <ListBoxDef>
+          <Position><X>0</X><Y>0</Y></Position>
+          <Width>60</Width><Height>60</Height>
+          <TemplateName>liste</TemplateName>
+        </ListBoxDef>
+        """;
+
+    [Fact]
+    public void AListBoxWithAColumnHeader_DrawsItsBodyBelowTheHeaderBand()
+    {
+        /* DAoCEd's ControlListboxdef hands drawFullAtHeight the height
+           "H - HeaderHeight" and the start "HeaderHeight", then paints the
+           header band over the top with a template of its own. One frame
+           across the whole height put the body's upper edge behind the header
+           row instead of below it — which is what made the guild list of
+           community_window come out unlike DAoCEd's rendering of it. */
+        var pkg = PkgWithTexture(ListBoxWithHeader, TwoHalvesPng());
+
+        using var bmp = new SKBitmap(new SKImageInfo(60, 60, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Transparent);
+        using var ctx = new RenderContext(pkg, new RenderOptions { ShowSampleData = false });
+        ElementRenderer.Render(canvas, ctx, Def(ListBoxDefXml), 60, 60);
+
+        // The body frame ends where the box does, not 20 px short of it: it
+        // starts at HeaderHeight and is H - HeaderHeight tall.
+        Assert.Equal(Body, bmp.GetPixel(30, 59));
+
+        /* And the header icon sits in the band, at its declared 4x4 — the
+           template names its texture <Texture><Name>, which is the spelling
+           only ListBoxHeaderTemplate uses. */
+        Assert.Equal(Head, bmp.GetPixel(1, 1));
+        Assert.Equal(Body, bmp.GetPixel(30, 1));   // beside it: the header band
+    }
+
+    [Fact]
+    public void WithoutAHeaderHorizResizeTemplate_TheListBoxHasNoHeaderBand()
+    {
+        /* The counter-check for the rule above. DAoCEd's
+           ListboxtemplateNode reads HeaderHeight and the HeaderControls only
+           inside "if (getChild(e, "HeaderHorizResizeTemplate") != null)", and
+           hasSpecialStuff() asks nothing else — so a HeaderHeight on its own
+           must change nothing at all. */
+        var pkg = PkgWithTexture(
+            ListBoxWithHeader.Replace(
+                "<HeaderHorizResizeTemplate>egal</HeaderHorizResizeTemplate>", ""),
+            TwoHalvesPng());
+
+        using var bmp = new SKBitmap(new SKImageInfo(60, 60, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Transparent);
+        using var ctx = new RenderContext(pkg, new RenderOptions { ShowSampleData = false });
+        ElementRenderer.Render(canvas, ctx, Def(ListBoxDefXml), 60, 60);
+
+        // The background fills the box by itself, and no header icon is drawn
+        // although the HeaderHeight and the HeaderControl are still there.
+        Assert.Equal(Body, bmp.GetPixel(30, 59));
+        Assert.Equal(Body, bmp.GetPixel(1, 1));
+    }
+
+    [Fact]
+    public void TheTextureOfAListBoxHeader_IsNamedByTextureName()
+    {
+        /* ListBoxHeaderTemplate spells its texture <Texture><Name>, where
+           every other template type spells it <Texture><TextureName>:
+           DAoCEd's ListboxheadertemplateNode.loadTexture reads
+           new StringProperty(e, "Name"), and it is the only one of its ten
+           node classes that does. Without that spelling every column header
+           of community_window came out as a hatched "texture missing" cell.
+           The <Name> one level up still names the TEMPLATE. */
+        var tpl = XElement.Parse("""
+            <ListBoxHeaderTemplate><Name>head_name</Name>
+              <Texture><Name>page4</Name><Size><X>4</X><Y>4</Y></Size></Texture>
+            </ListBoxHeaderTemplate>
+            """);
+
+        Assert.Equal("page4", NineSlice.TextureNameOf(tpl));
+
+        // The usual spelling keeps precedence where both are present.
+        var both = XElement.Parse("""
+            <FullResizeImageTemplate><Name>frame</Name>
+              <Texture><Name>falsch</Name><TextureName>richtig</TextureName></Texture>
+            </FullResizeImageTemplate>
+            """);
+        Assert.Equal("richtig", NineSlice.TextureNameOf(both));
+    }
 }

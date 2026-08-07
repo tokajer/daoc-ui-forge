@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using DaocUiForge.Core.Model;
 using SkiaSharp;
 using static DaocUiForge.Core.Render.RenderMath;
@@ -132,7 +133,41 @@ public static partial class ElementRenderer
         string bgN = Xml.Tx(tpl, "BackgroundTemplate");
         var bgT = bgN.Length > 0 && bgN != "none" ? s.Find(bgN) : null;
 
-        bool drewBg = bgT is not null && NineSlice.DrawTemplate(c, s.Tex, bgT, s.W, s.H);
+        /* A COLUMN HEADER splits the box in two, and the switch for it is
+           <HeaderHorizResizeTemplate>: DAoCEd's ListboxtemplateNode reads
+           HeaderHeight, HeaderBackgroundTemplate, the HeaderControls and the
+           two row templates ONLY inside "if (getChild(e,
+           "HeaderHorizResizeTemplate") != null)", and its hasSpecialStuff()
+           asks nothing else. The body background is then not the box: its
+           ControlListboxdef hands drawFullAtHeight the height
+           "H - HeaderHeight" and the start "HeaderHeight", and paints the
+           header band over the top with a template of its own. Drawing one
+           frame across the whole height put the body's upper edge behind the
+           header row instead of below it. */
+        bool hasHeader = Xml.Tx(tpl, "HeaderHorizResizeTemplate").Length > 0;
+        double headH = hasHeader ? Num(Xml.Tx(tpl, "HeaderHeight"), 39) : 0;
+        if (headH <= 0 || headH >= s.H) headH = 0;
+
+        bool drewBg;
+        if (headH > 0)
+        {
+            c.Save();
+            c.Translate(0, (float)headH);
+            drewBg = bgT is not null && NineSlice.DrawTemplate(c, s.Tex, bgT, s.W, s.H - headH);
+            c.Restore();
+
+            // No header background of its own -> the body's, as in DAoCEd.
+            string hbN = Xml.Tx(tpl, "HeaderBackgroundTemplate");
+            var hbT = hbN.Length > 0 && hbN != "none"
+                ? s.Find(hbN, "FullResizeImageTemplate") : null;
+            hbT ??= bgT;
+            drewBg |= hbT is not null && NineSlice.DrawTemplate(c, s.Tex, hbT, s.W, headH);
+        }
+        else
+        {
+            drewBg = bgT is not null && NineSlice.DrawTemplate(c, s.Tex, bgT, s.W, s.H);
+        }
+
         if (!drewBg)
         {
             Placeholders.Fill(c, s.Box, Placeholders.PanelDark);
@@ -141,7 +176,11 @@ public static partial class ElementRenderer
         }
         s.Drew |= drewBg;
 
-        if (!s.Opt.ShowSampleData || s.W <= 20 || s.H <= 12) return;
+        // The header columns are declared structure, not a run-time value —
+        // they are drawn whether or not sample data is switched on.
+        if (headH > 0 && s.W > 20) ListBoxHeader(c, s, tpl, headH);
+
+        if (!s.Opt.ShowSampleData || s.W <= 20 || s.H - headH <= 12) return;
 
         var icoT = s.Find(Xml.Tx(tpl, "IconTemplate"), "IconTemplate", "ImageAreaTemplate");
         var isz = Pt(icoT, "Size");
@@ -158,7 +197,20 @@ public static partial class ElementRenderer
 
         // keep the scroll bar space on the right free
         double sb = Flag(tpl, "DrawScroll") ? 8 : 0;
-        int rows = (int)Math.Max(0, Math.Floor((s.H - tto) / rowH));
+        double top = headH + tto;
+        int rows = (int)Math.Max(0, Math.Floor((s.H - top) / rowH));
+
+        /* <AlternateRowName>/<SelectedRowName> are HorizontalResizeImage
+           templates laid under every other row and under the selected one.
+           DAoCEd puts them at "HeaderHeight + LinePadding + AlternateRowOffset"
+           and spaces them by the TEMPLATE's own height while its text rows
+           advance by the font height — the two therefore drift apart in its
+           preview. Here one row pitch serves both. */
+        var altT = RowStripe(s, Xml.Tx(tpl, "AlternateRowName"));
+        var selT = RowStripe(s, Xml.Tx(tpl, "SelectedRowName")) ?? altT;
+        double altOff = Num(Xml.Tx(tpl, "AlternateRowOffset"), -2);
+        double selOff = Num(Xml.Tx(tpl, "SelectedRowOffset"), -2);
+        bool showAlt = altT is not null && Flag(tpl, "DisplayAlternateRow");
 
         /* Columns (TreeControlDef only): <Column1Offset>/<Column1Width> and
            <Column2Offset>/<Column2Width> say where the two text columns start
@@ -172,7 +224,23 @@ public static partial class ElementRenderer
 
         for (int r = 0; r < Math.Min(rows, 6); r++)
         {
-            double y = tto + r * rowH;
+            double y = top + r * rowH;
+
+            // Row 0 stands for the selected one, every other row after it for
+            // the alternating background.
+            var stripe = r == 0 ? selT : (showAlt && r % 2 == 1 ? altT : null);
+            if (stripe is not null)
+            {
+                double sh = Num(Xml.Tx(stripe, "Height"), rowH - lp);
+                double sw = Math.Max(0, s.W - 2 * cp);
+                if (sh > 0 && sw > 0)
+                {
+                    c.Save();
+                    c.Translate((float)cp, (float)(y + (r == 0 ? selOff : altOff)));
+                    NineSlice.DrawHResize(c, s.Tex, stripe, sw, sh);
+                    c.Restore();
+                }
+            }
 
             if (iw > 0 && ih > 0)
             {
@@ -221,6 +289,108 @@ public static partial class ElementRenderer
             };
             c.DrawLine(bar.Left + 0.5f, 0, bar.Left + 0.5f, (float)s.H, p);
         }
+    }
+
+    /// <summary>
+    /// The row background named by <c>AlternateRowName</c>/
+    /// <c>SelectedRowName</c> — a HorizontalResizeImage template, or nothing
+    /// when the name is empty or "none".
+    /// </summary>
+    private static XElement? RowStripe(ElState s, string name) =>
+        name.Length > 0 && name != "none"
+            ? s.Find(name, "HorizontalResizeImageTemplate")
+            : null;
+
+    /// <summary>
+    /// The column header of a list box (DAoCEd's <c>Listboxheader</c>). Every
+    /// &lt;HeaderControl&gt; names a &lt;ListBoxHeaderTemplate&gt;, whose
+    /// &lt;Texture&gt; holds the column icon at &lt;Size&gt; and whose
+    /// &lt;TextFont&gt; carries the caption colour; the caption sits directly
+    /// BELOW the icon (<c>labelPosY = current.getHeight()</c>).
+    ///
+    /// <para>Where the columns sit horizontally is the one thing the format
+    /// does not say. It declares &lt;HeaderLeftOffset&gt; and
+    /// &lt;HeaderRightOffset&gt; — and DAoCEd reads neither: its
+    /// ControlListboxdef puts header <c>i</c> at the hard-coded
+    /// <c>10 + 50 * i</c>, which is why seven columns end halfway across the
+    /// list in its preview. The client sizes them from the run-time table (the
+    /// HeaderHorizResizeTemplate is the handle to drag them by), so any
+    /// preview has to choose. Here they are spread evenly between the two
+    /// offsets the format does declare, which at least fills the box the way
+    /// the game does.</para>
+    /// </summary>
+    private static void ListBoxHeader(SKCanvas c, ElState s, XElement? tpl, double headH)
+    {
+        var heads = tpl?.Elements()
+            .Where(e => e.Name.LocalName.Equals("HeaderControl", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(e => Num(Xml.Tx(e, "Column")))
+            .ToList();
+        if (heads is null || heads.Count == 0) return;
+
+        double lo = Num(Xml.Tx(tpl, "HeaderLeftOffset"), 3);
+        double ro = Num(Xml.Tx(tpl, "HeaderRightOffset"), 3);
+        double to = Num(Xml.Tx(tpl, "HeaderTopOffset"), 2);
+        double avail = s.W - lo - ro;
+        if (avail <= 0 || headH - to <= 0) return;
+        double colW = avail / heads.Count;
+
+        for (int i = 0; i < heads.Count; i++)
+        {
+            string name = Xml.Tx(heads[i], "TemplateName");
+            var ht = s.Find(name, "ListBoxHeaderTemplate");
+            if (ht is null)
+            {
+                // Into the inspection report with it, as for any other
+                // template a package names and does not have.
+                if (name.Length > 0 && name != "none")
+                    s.Ctx.Package.MissingTemplates.Add(name);
+                continue;
+            }
+
+            var isz = Pt(Xml.Sub(ht, "Texture"), "Size");
+            double iw = isz?.X ?? 0, ih = isz?.Y ?? 0;
+
+            var cell = new SKRect((float)(lo + i * colW), (float)to,
+                (float)(lo + (i + 1) * colW), (float)headH);
+            c.Save();
+            c.ClipRect(cell);
+            c.Translate(cell.Left, cell.Top);
+
+            if (iw > 0 && ih > 0 && !NineSlice.DrawArea(c, s.Tex, ht, iw, ih, "Normal"))
+                Placeholders.ContentAtRuntimeCell(c,
+                    new SKRect(0, 0, (float)iw, (float)ih), 71);
+
+            /* The caption comes from the run-time table, so it is a sample
+               like any other; DAoCEd's own answer is the literal word "Test"
+               for every column. The template name says more than that and
+               costs nothing — "listboxheader_level" reads as "Level". */
+            if (s.Opt.ShowSampleData)
+            {
+                var tf = Xml.Sub(ht, "TextFont");
+                var box = new SKRect(0, (float)ih, cell.Width, (float)(headH - to));
+                if (box.Height > 0)
+                    TextDrawer.Draw(c, s.Fonts, Xml.NameOf(tf, "TokaFontBold10"),
+                        HeaderCaption(name), box,
+                        ColorOf(tf, "ColorNormal", TextDefault),
+                        HAlign.Start, VAlign.Top, shadowAlpha: 0);
+            }
+
+            c.Restore();
+            s.Drew = true;
+        }
+    }
+
+    /// <summary>
+    /// Readable caption for a header template name: the tail after the last
+    /// underscore, capitalised. A naming convention, not the format — see
+    /// <see cref="ListBoxHeader"/> for why a preview has to invent one at all.
+    /// </summary>
+    private static string HeaderCaption(string templateName)
+    {
+        int cut = templateName.LastIndexOf('_');
+        string tail = cut >= 0 && cut < templateName.Length - 1
+            ? templateName[(cut + 1)..] : templateName;
+        return tail.Length == 0 ? "—" : char.ToUpperInvariant(tail[0]) + tail[1..];
     }
 
     /// <summary>

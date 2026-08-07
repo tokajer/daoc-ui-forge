@@ -222,6 +222,35 @@ checklist.
   window list from it. Loading here stays on the root-depth rule above, because
   the chain hides 58 of the reference package's 105 files; the difference is
   reported, not enforced.
+- **`ListBoxHeaderTemplate` names its texture `<Texture><Name>`**, where every
+  other template type names it `<Texture><TextureName>`. DAoCEd's
+  `ListboxheadertemplateNode.loadTexture` reads `new StringProperty(e, "Name")`
+  and it is the only one of its ten node classes that does; the reference
+  package has 111 `<Texture><Name>` blocks, 103 of them the top-level texture
+  registry and the remaining 8 exactly these header templates. Reading only the
+  usual spelling left all seven column headers of `community_window`'s guild
+  list as hatched "texture missing" cells. `NineSlice.TextureNameOf` resolves
+  both, and takes `<Name>` only INSIDE a `<Texture>` block so it cannot collide
+  with the template's own name one level up.
+- **A list box with a column header draws its body BELOW the header band, not
+  behind it.** The switch is `<HeaderHorizResizeTemplate>`: DAoCEd's
+  `ListboxtemplateNode` reads `HeaderHeight`, `HeaderBackgroundTemplate`, the
+  `HeaderControl`s and the two row templates only inside
+  `if (getChild(e, "HeaderHorizResizeTemplate") != null)`, and `hasSpecialStuff()`
+  asks nothing else — a `<HeaderHeight>` on its own changes nothing.
+  `ControlListboxdef` then hands `drawFullAtHeight` the height
+  `H − HeaderHeight` and the start `HeaderHeight`, and paints the header band
+  over the top from `HeaderBackgroundTemplate` (falling back to the body's own
+  background). **Where the columns sit horizontally is the one thing the format
+  does not say**: it declares `HeaderLeftOffset`/`HeaderRightOffset` and DAoCEd
+  reads neither, putting header *i* at the hard-coded `10 + 50 * i` — which is
+  why seven columns end halfway across the list in its preview. The client
+  sizes them from the run-time table (`HeaderHorizResizeTemplate` is the handle
+  to drag them by), so any preview has to choose; here they are spread evenly
+  between the two offsets the format does declare. The caption is a sample like
+  any other — DAoCEd's own answer is the literal word "Test" for every column.
+  Pinned by `ElementRendererTests.AListBoxWithAColumnHeader_…` plus its
+  counter-check and `RealPackageTests.TheGuildListOfCommunity_…`.
 - Textures referring into the Atlantis game folder
   (`atlantis/emoticons.tga`, `atlantis/smallarrows.dds`) are **correct**, merely
   unloadable without the game folder → mark the element with hatching and report

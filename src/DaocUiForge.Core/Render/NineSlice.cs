@@ -22,6 +22,29 @@ namespace DaocUiForge.Core.Render;
 public static class NineSlice
 {
     /// <summary>
+    /// The texture a template draws from. Normally <c>&lt;TextureName&gt;</c>,
+    /// either inside the <c>&lt;Texture&gt;</c> block or beside it — but
+    /// <c>ListBoxHeaderTemplate</c> spells it <c>&lt;Texture&gt;&lt;Name&gt;</c>
+    /// instead, and it is the only template type that does:
+    /// DAoCEd's <c>ListboxheadertemplateNode.loadTexture</c> reads
+    /// <c>new StringProperty(e, "Name")</c> where all nine other node classes
+    /// read "TextureName". Missing that spelling left every column header of
+    /// <c>community_window</c> as a hatched "texture not found" cell.
+    ///
+    /// <para>The fallback is only taken INSIDE a <c>&lt;Texture&gt;</c> block,
+    /// so it cannot collide with the <c>&lt;Name&gt;</c> that carries the
+    /// template's own name one level up.</para>
+    /// </summary>
+    public static string TextureNameOf(XElement? tpl)
+    {
+        var t = Xml.Sub(tpl, "Texture");
+        string n = Xml.Tx(t, "TextureName");
+        if (n.Length == 0 && t is not null) n = Xml.Tx(t, "Name");
+        if (n.Length == 0) n = Xml.Tx(tpl, "TextureName");
+        return n;
+    }
+
+    /// <summary>
     /// Which of the four functions a template wants, read off its
     /// &lt;Texture&gt; block rather than off its type name. There are around
     /// forty template types and no list of them anywhere (SKILL §4), and the
@@ -44,8 +67,7 @@ public static class NineSlice
             return TemplateShape.IconSheet;
         }
 
-        string tex = Xml.Tx(t ?? tpl, "TextureName");
-        if (tex.Length == 0) tex = Xml.Tx(tpl, "TextureName");
+        string tex = TextureNameOf(tpl);
         return tex.Length == 0 || tex == "none" ? TemplateShape.None : TemplateShape.Area;
     }
 
@@ -72,7 +94,7 @@ public static class NineSlice
         var t = Xml.Sub(tpl, "Texture");
         if (t is null) return false;
 
-        string texName = Xml.Tx(t, "TextureName");
+        string texName = TextureNameOf(tpl);
         double h = Num(Xml.Tx(tpl, "Height"), H);
         if (h == 0) h = H;
 
@@ -120,7 +142,7 @@ public static class NineSlice
         var t = Xml.Sub(tpl, "Texture");
         if (t is null) return false;
 
-        string texName = Xml.Tx(t, "TextureName");
+        string texName = TextureNameOf(tpl);
         double w = Num(Xml.Tx(tpl, "Width"), W);
         if (w == 0) w = W;
 
@@ -169,7 +191,7 @@ public static class NineSlice
         var t = Xml.Sub(tpl, "Texture");
         if (t is null) return false;
 
-        string texName = Xml.Tx(t, "TextureName");
+        string texName = TextureNameOf(tpl);
         double lw = Num(Xml.Tx(tpl, "LeftWidth"));
         double rw = Num(Xml.Tx(tpl, "RightWidth"));
         double th = Num(Xml.Tx(tpl, "TopHeight"));
@@ -234,8 +256,7 @@ public static class NineSlice
 
         // Some templates carry a <Texture> block, others the fields directly.
         var t = Xml.Sub(tpl, "Texture") ?? tpl;
-        string texName = Xml.Tx(t, "TextureName");
-        if (texName.Length == 0) texName = Xml.Tx(tpl, "TextureName");
+        string texName = TextureNameOf(tpl);
 
         // "none" means deliberately invisible (pure click areas, say).
         if (texName.Length == 0 || texName == "none") return false;
