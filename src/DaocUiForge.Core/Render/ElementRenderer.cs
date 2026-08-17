@@ -117,6 +117,32 @@ public static partial class ElementRenderer
             if (s.H > 0 && Flag(s.Align, "GrowHeight")) s.H += Math.Max(0, ctx.GrowH - winH);
         }
 
+        /* The "chat" window's type-to-chat row (ControlId 1001-1004) is not
+           where its own <Position> says. DAoCEd does not read this from the
+           format either — ControlFullresizeimagedef/ControlLabeldef/
+           ControlHorizontalresizeimagebuttondef each carry a
+           handleChatWindow() that only fires for a window literally named
+           "chat", keyed on these four exact ids, decompiled from daoced.jar:
+
+             1002 (background) / 1003 (label): y = winH - declaredH - 4,
+                                                x = 50, width -= 50
+             1001 (emote button):              y = winH - 22, x = 28
+             1004 (channel button):            y = winH - 22, x = 6
+
+           So this is package-specific chrome the client positions itself,
+           the same way a TabsDef lands at twice its position above — not a
+           layout rule this renderer can derive from the XML in general, and
+           not something to "fix" by rewriting the package (its <Position>
+           of <Y>0</Y> is correct, DAoCEd's own editor just does not draw it
+           there). Preview only; the XML is untouched. */
+        if (ctx.WindowId.Equals("chat", StringComparison.OrdinalIgnoreCase))
+        {
+            string cid = Xml.Tx(def, "ControlId");
+            if (cid == "1002" || cid == "1003") { top = winH - s.H - 4; left = 50; s.W -= 50; }
+            else if (cid == "1001") { top = winH - 22; left = 28; }
+            else if (cid == "1004") { top = winH - 22; left = 6; }
+        }
+
         // Read display text WITHOUT trimming: in DAoC packages leading
         // spaces are alignment, not an accident (see Xml.TxDisplay).
         s.Text = FirstDisplay(def, "Data", "Label", "Text");

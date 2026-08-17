@@ -77,6 +77,7 @@ public static class WindowRenderer
         // Missing size: 300 × 200, as in the original (line 2007).
         double declW = Num(Xml.Tx(node, "Width"), 300);
         double declH = Num(Xml.Tx(node, "Height"), 200);
+        ctx.WindowId = Xml.NameOf(node);
 
         // Only children whose name ends in "Def" are elements. Anything else
         // (TabsDef siblings such as TabControl, metadata) is not.
@@ -92,6 +93,17 @@ public static class WindowRenderer
         var (contentW, contentH) = MeasureContent(ctx, kids, tabMap, declW, declH);
         ctx.GrowW = contentW;
         ctx.GrowH = contentH;
+
+        // Native <TabName> tags (no real TabsDef): see NativeTabBandHeight.
+        // Has to be known before the elements are drawn, because it changes
+        // where some of them land.
+        var nativeTabs = node.Elements()
+            .Where(e => e.Name.LocalName.Equals("TabName", StringComparison.OrdinalIgnoreCase))
+            .Select(e => (e.Value ?? "").Trim())
+            .Where(s => s.Length > 0)
+            .ToList();
+        ctx.NativeTabBandHeight = ctx.Options.ShowNativeTabs && nativeTabs.Count > 0
+            ? NativeTabBarHeight : 0;
 
         // --- Record the elements (original 2124–2137) -------------------
         var elements = new List<RenderedElement>();
@@ -171,6 +183,24 @@ public static class WindowRenderer
                 Placeholders.TitleZone(canvas, new SKRect(padL, padT,
                     padL + (float)titleW, padT + (float)titleH));
 
+            /* The native tab row sits behind the elements too, like the title
+               zone above: chat_window.xml puts its real type-to-chat line
+               (a LabelDef + its background, ControlId 1002/1003) in exactly
+               the band this placeholder covers, at <Y>0</Y> — the client
+               shows one or the other there at runtime, and a static preview
+               cannot choose between them. Drawing the placeholder first lets
+               that real, declared content paint over it instead of being
+               hidden under it; only the strip a window carries no such
+               content for stays the placeholder's dashed boxes. */
+            if (ctx.NativeTabBandHeight > 0)
+            {
+                int active = ctx.Options.ActiveTab is { } want
+                    ? Math.Max(0, nativeTabs.FindIndex(n => n.Equals(want, StringComparison.OrdinalIgnoreCase)))
+                    : 0;
+                Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
+                    padL + (float)declW, padT + NativeTabBarHeight), nativeTabs, active);
+            }
+
             canvas.Save();
             canvas.Translate(padL, padT);
             canvas.DrawPicture(picture);
@@ -188,18 +218,6 @@ public static class WindowRenderer
 
             // The guide goes above the elements (z-index:1 in the original).
             if (overflow) Placeholders.DeclaredFrame(canvas, frame);
-
-            if (ctx.Options.ShowNativeTabs)
-            {
-                var nativeTabs = node.Elements()
-                    .Where(e => e.Name.LocalName.Equals("TabName", StringComparison.OrdinalIgnoreCase))
-                    .Select(e => (e.Value ?? "").Trim())
-                    .Where(s => s.Length > 0)
-                    .ToList();
-                if (nativeTabs.Count > 0)
-                    Placeholders.NativeTabBar(canvas, new SKRect(padL, padT,
-                        padL + (float)declW, padT + NativeTabBarHeight), nativeTabs);
-            }
         }
 
         return new RenderedWindow

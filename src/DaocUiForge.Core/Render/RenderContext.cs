@@ -41,6 +41,26 @@ public sealed class RenderContext : IDisposable
     internal double GrowH { get; set; }
 
     /// <summary>
+    /// Height of the native &lt;TabName&gt; placeholder band (see
+    /// <see cref="Placeholders.NativeTabBar"/>), 0 when the window has none.
+    /// Set by <see cref="WindowRenderer"/> once per pass, so the placeholder
+    /// can be drawn BEFORE the elements: a window can carry real, declared
+    /// content in that same band (see <see cref="WindowId"/>), and it must
+    /// win over the placeholder rather than be painted over.
+    /// </summary>
+    internal double NativeTabBandHeight { get; set; }
+
+    /// <summary>
+    /// The window currently being drawn (<c>&lt;Name&gt;</c>/<c>&lt;n&gt;</c>),
+    /// empty for a window with none. Set by <see cref="WindowRenderer"/> once
+    /// per pass. <see cref="ElementRenderer"/> reads it for the one
+    /// window-specific hack DAoCEd itself hardcodes (see the "chat" window's
+    /// ControlId 1001-1004 there) — keyed on the id the same way DAoCEd's own
+    /// <c>handleChatWindow()</c> is, so it cannot fire for any other window.
+    /// </summary>
+    internal string WindowId { get; set; } = "";
+
+    /// <summary>
     /// Tabs of the window being drawn; empty when it has none. Filled while
     /// drawing a &lt;TabsDef&gt;. Public because the app builds the tab row
     /// above the preview from it (<c>drawTabBar</c> in the original).

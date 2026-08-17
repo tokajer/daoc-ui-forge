@@ -228,11 +228,11 @@ internal static class Placeholders
     /// from anywhere in the format — this is a labelled approximation (dashed
     /// border, like the other reconstructed zones), not a reconstruction.
     /// </summary>
-    public static void NativeTabBar(SKCanvas canvas, SKRect r, IReadOnlyList<string> names)
+    public static void NativeTabBar(SKCanvas canvas, SKRect r, IReadOnlyList<string> names, int active = 0)
     {
         if (names.Count == 0 || r.Width <= 0 || r.Height <= 0) return;
 
-        using var p = new SKPaint
+        using var pInactive = new SKPaint
         {
             Color = new SKColor(230, 220, 190, 230),
             TextSize = 10,
@@ -240,17 +240,31 @@ internal static class Placeholders
             TextAlign = SKTextAlign.Center,
             Typeface = SKTypeface.Default,
         };
-        var m = p.FontMetrics;
+        using var pActive = new SKPaint
+        {
+            Color = new SKColor(255, 255, 255, 255),
+            TextSize = 10,
+            IsAntialias = true,
+            TextAlign = SKTextAlign.Center,
+            Typeface = SKTypeface.Default,
+        };
+        var m = pInactive.FontMetrics;
         float baseline = r.MidY + (-m.Ascent - m.Descent) / 2f;
 
         float x = r.Left;
-        foreach (var name in names)
+        for (int i = 0; i < names.Count; i++)
         {
             if (x >= r.Right) break;
+            string name = names[i];
+            bool on = i == active;
+            var p = on ? pActive : pInactive;
             float w = p.MeasureText(name) + 12;
             var box = new SKRect(x, r.Top, Math.Min(x + w, r.Right), r.Bottom);
-            Fill(canvas, box, Brass(46));
-            Dashed(canvas, box, Brass(140));
+            // The active tab reads as raised/pressed (solid fill, no dash);
+            // the rest stay the dim outline they always were.
+            Fill(canvas, box, on ? Brass(90) : Brass(46));
+            if (on) Border(canvas, box, Brass(200));
+            else Dashed(canvas, box, Brass(140));
             if (box.Width >= 10) canvas.DrawText(name, box.MidX, baseline, p);
             x = box.Right;
         }

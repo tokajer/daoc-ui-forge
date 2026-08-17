@@ -665,6 +665,21 @@ public partial class MainWindow : Window
             _undo.Watch(pkg);
             _reachable = IncludeChain.Reachable(pkg);
 
+            // A DAoC package always lives at "…/ui/<name>", the game's own
+            // interface (atlantis, …) right beside it as a sibling folder —
+            // this repository's own ui-files/custom and ui-files/atlantis are
+            // exactly that pair. So on a fresh install, with no game folder
+            // set yet, the parent of whatever folder was just opened is
+            // almost always the right guess; a user who wants none can still
+            // clear it in the settings. Never overrides a folder the user (or
+            // a previous guess) already set.
+            if (string.IsNullOrWhiteSpace(_settings.GameFolder) && Directory.Exists(source))
+            {
+                string? guess = Path.GetDirectoryName(source.TrimEnd('/', '\\'));
+                if (guess is not null && Directory.Exists(guess))
+                    _settings.GameFolder = guess;
+            }
+
             // Before the render context: the caches resolve through the
             // package, and a texture asked for before the folder is indexed
             // would be cached as missing.
