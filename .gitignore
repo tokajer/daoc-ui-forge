@@ -18,6 +18,7 @@ ui-files/
 publish/
 Releases/
 *.nupkg
+*.AppImage
 
 # IDE
 .vs/
