@@ -97,6 +97,11 @@ apart.
 - `GrowWidth`/`GrowHeight`: the element fills the window. In the content
   calculation only the **starting point** of such elements counts, otherwise the
   size ratchets up.
+  > **Superseded 2026-08-04** — the format rule is in skill §4: the element grows
+  > by **what the window gained** over its declared size, it does not stretch to
+  > the window edge. The reading above is the original's, and it made
+  > `community_window` come out unlike the game.
+
 - The content extent may only take **visible elements** into account. Otherwise
   hidden tabs stretch the window (community: 690 instead of 605).
 - A label's `<Height>` is a **clipping frame**, not a layout size. 185 of 944
@@ -109,6 +114,14 @@ apart.
 - The fonts of this package: 1.30 em → `Height 12` gives about 9.2 px. Without the
   conversion everything is drawn about 25 % too large.
 - `ttfLineHeight()` reads the `head` and `hhea` tables straight out of the TTF.
+
+> **Superseded 2026-08-07** — the format rule is in skill §4: `<TTFFont><Height>`
+> is the **font size in pixels**, and the line advance follows from it as
+> `Height × lineHeightEm`. The division above is the original's approximation,
+> because a browser can be given a font size and a `line-height` but never a
+> baseline; carried into the port it drew every label ~25 % too small and 1-3 px
+> too high. Settled by measuring `summary.xml` against the running game.
+> `ttfLineHeight()` itself is unchanged and lives on as `TtfMetrics.LineHeightEm`.
 
 ### 3.5 Textures
 - Browsers cannot read TGA and DDS natively → decoders of our own

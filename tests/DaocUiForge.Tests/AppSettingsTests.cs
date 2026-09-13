@@ -120,6 +120,117 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(150, AppSettings.Load(File_).Zoom);
     }
 
+    // ---------------------------------------------------------------
+    // Validation of a hand-edited file
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void A_value_outside_its_range_is_taken_as_the_nearest_one()
+    {
+        /* Until 2026-09-08 a Zoom of 9000 was clamped when it reached the
+           slider and written back as 9000 — the file kept a value nothing
+           would ever use. */
+        var s = new AppSettings { Zoom = 9000, ListPaneWidth = 5, InspectorPaneWidth = 9999 };
+
+        var repairs = s.Validate();
+
+        Assert.Equal(AppSettings.MaxZoom, s.Zoom);
+        Assert.Equal(AppSettings.MinListPaneWidth, s.ListPaneWidth);
+        Assert.Equal(AppSettings.MaxInspectorPaneWidth, s.InspectorPaneWidth);
+        Assert.Equal(3, repairs.Count);
+    }
+
+    [Fact]
+    public void A_value_inside_its_range_is_left_alone_and_said_nothing_about()
+    {
+        var s = new AppSettings { Zoom = 150, ListPaneWidth = 300, SelectionColor = "#abc" };
+
+        Assert.Empty(s.Validate());
+        Assert.Equal(150, s.Zoom);
+        Assert.Equal("#abc", s.SelectionColor);   // the short form is a colour too
+    }
+
+    [Fact]
+    public void A_colour_that_cannot_be_read_goes_back_to_its_default()
+    {
+        var s = new AppSettings { SelectionColor = "reddish", StageColor = "#12345" };
+
+        var repairs = s.Validate();
+
+        Assert.Equal(AppSettings.DefaultSelectionColor, s.SelectionColor);
+        Assert.Null(s.StageColor);   // null is the gradient, not another colour
+        Assert.Equal(2, repairs.Count);
+    }
+
+    [Fact]
+    public void A_stage_colour_of_null_is_a_value_and_not_a_fault()
+    {
+        // null means "keep the gradient of the original", which is what the
+        // checkbox in the dialog writes.
+        var s = new AppSettings { StageColor = null };
+
+        Assert.Empty(s.Validate());
+        Assert.Null(s.StageColor);
+    }
+
+    [Fact]
+    public void A_language_this_build_does_not_have_goes_back_to_the_systems()
+    {
+        // Otherwise it falls back to English on every start without saying so.
+        var s = new AppSettings { Language = "fr" };
+
+        Assert.Single(s.Validate());
+        Assert.Null(s.Language);
+
+        var known = new AppSettings { Language = "de" };
+        Assert.Empty(known.Validate());
+        Assert.Equal("de", known.Language);
+    }
+
+    [Fact]
+    public void Blank_and_duplicate_skipped_folders_are_dropped()
+    {
+        var s = new AppSettings
+        {
+            SkipFolders = new List<string> { "node_modules", "  ", "NODE_MODULES", " build " },
+        };
+
+        Assert.Single(s.Validate());
+        Assert.Equal(new[] { "node_modules", "build" }, s.SkipFolders);
+    }
+
+    [Fact]
+    public void Paths_are_not_checked_here()
+    {
+        /* A folder that is not there is not a value that cannot be read: a
+           drive gets mounted, an installation moves, and clearing the setting
+           would lose what the user typed over a condition that mends itself.
+           They are checked where they are used. */
+        var s = new AppSettings
+        {
+            PackageFolder = "/nowhere/at/all",
+            GameFolder = "/nor/here",
+            BackdropImage = "/nor/this.png",
+            LastPackage = "/gone.zip",
+        };
+
+        Assert.Empty(s.Validate());
+        Assert.Equal("/nowhere/at/all", s.PackageFolder);
+    }
+
+    [Fact]
+    public void Loading_repairs_the_file_it_read()
+    {
+        Directory.CreateDirectory(_dir);
+        System.IO.File.WriteAllText(File_,
+            """{ "Zoom": 9000, "SelectionColor": "reddish" }""");
+
+        var back = AppSettings.Load(File_);
+
+        Assert.Equal(AppSettings.MaxZoom, back.Zoom);
+        Assert.Equal(AppSettings.DefaultSelectionColor, back.SelectionColor);
+    }
+
     [Fact]
     public void Copy_lets_a_dialog_be_cancelled()
     {

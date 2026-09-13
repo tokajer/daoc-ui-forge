@@ -160,6 +160,8 @@
                 BorderBrush="#000" BorderThickness="0,0,0,1">
           <WrapPanel Orientation="Horizontal">
             <TextBlock Name="ZoomLabel" Classes="hint" Text="Zoom" Margin="0,0,6,0" />
+            <!-- Minimum/Maximum mirror AppSettings.MinZoom/MaxZoom, which is
+                 the range a hand-edited settings file is repaired into. -->
             <Slider Name="ZoomSlider" Minimum="50" Maximum="300" Value="100"
                     Width="110" VerticalAlignment="Center" Margin="0,0,6,0" />
             <TextBlock Name="ZoomText" Classes="hint" Text="100%" Width="42"

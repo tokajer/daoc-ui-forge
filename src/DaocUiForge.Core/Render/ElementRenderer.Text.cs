@@ -51,8 +51,39 @@ public static partial class ElementRenderer
                 col = StateColors[st];
         }
 
+        /* The text has to be resolved before the height is: without <Height>
+           the box is content-sized, and content-sized means every line. */
+        string shown = s.Text;
+        bool fromSample = false;
+        if (shown.Length == 0)
+        {
+            string ad = SampleData.AdapterOf(s.Def);
+            if (s.Opt.ShowSampleData && ad.Length > 0)
+            {
+                shown = SampleData.For(ad, (int)Num(Xml.Tx(s.Def, "MaxCharacters")),
+                    s.Ctx.Reference) ?? "";
+                fromSample = shown.Length > 0;
+            }
+            else if (s.Tag == "ScalarLabelDef") shown = "0";
+        }
+
         float px = s.Fonts.SizePx(s.FontName);
-        if (s.H == 0) s.H = px + 3;
+
+        /* Without <Height> the box is as tall as the text. The first line keeps
+           the original's px + 3; every further one adds a line advance, which
+           was missing until 2026-09-08 — a two-line label got a box one line
+           tall, so half of it could not be clicked and the overflow
+           measurement counted it short (white-space:pre, nothing is wrapped,
+           so the line count is the number of breaks plus one). */
+        if (s.H == 0)
+        {
+            int lines = shown.Length == 0 ? 1 : shown.Count(ch => ch == '\n') + 1;
+            s.H = px + 3 + (lines - 1) * s.Fonts.LinePx(s.FontName);
+        }
+
+        // An empty label has no text to draw, but it keeps the box above: the
+        // element is there and can be selected.
+        if (shown.Length == 0) return;
 
         /* Alignment: <TextCentered> sits in the Def itself,
            CenterHorizontally/Right in the <Alignment> block.
@@ -75,20 +106,6 @@ public static partial class ElementRenderer
         // then any horizontal alignment has no effect.
         if (s.W == 0) hAlign = HAlign.Start;
 
-        string shown = s.Text;
-        bool fromSample = false;
-        if (shown.Length == 0)
-        {
-            string ad = SampleData.AdapterOf(s.Def);
-            if (s.Opt.ShowSampleData && ad.Length > 0)
-            {
-                shown = SampleData.For(ad, (int)Num(Xml.Tx(s.Def, "MaxCharacters")),
-                    s.Ctx.Reference) ?? "";
-                fromSample = shown.Length > 0;
-            }
-            else if (s.Tag == "ScalarLabelDef") shown = "0";
-        }
-        if (shown.Length == 0) return;
 
         // Sample values a little paler (opacity:.92 in the original).
         if (fromSample) col = col.WithAlpha((byte)(col.Alpha * 235 / 255));

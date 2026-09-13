@@ -177,7 +177,12 @@ checklist.
 - Content extent only from **visible** elements (hidden tabs would stretch the
   window).
 - A label's `<Height>` is a **clipping frame**, not a layout size. Overlaps are
-  normal.
+  normal. **Without one the box is as tall as the text**: `px + 3` for the first
+  line and a line advance for every further one. Nothing wraps
+  (`white-space:pre`), so the line count is the number of breaks plus one. Until
+  2026-09-08 the fallback was one line whatever the text said, which left the
+  lower half of a multi-line label unclickable and short in the overflow
+  measurement.
 
 ### Fonts
 - `<TTFFont><Height>` is the **font size in pixels** — the pixel size the client

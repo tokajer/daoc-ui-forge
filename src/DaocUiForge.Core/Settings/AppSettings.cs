@@ -23,10 +23,11 @@ namespace DaocUiForge.Core.Settings;
 /// game screen, while here a window is drawn at its own size and the stage is
 /// the viewport.</para>
 ///
-/// <para>Colours are stored as text (<c>#rrggbb</c> or <c>#aarrggbb</c>), which
-/// is what they are in DAoCEd's <c>settings.ini</c> too. Core does not parse
-/// them: it has no colour type the interface shares, and a value it cannot read
-/// has to fall back to the default rather than fail to load the file.</para>
+/// <para>Colours are stored as text (<c>#rgb</c> or <c>#rrggbb</c>), which is
+/// what they are in DAoCEd's <c>settings.ini</c> too. Core does not parse them
+/// into a colour: it has no colour type the interface shares. It does check the
+/// shape in <see cref="Validate"/>, so a value the dialog would silently fall
+/// back on is repaired in the file instead of sitting there looking valid.</para>
 /// </summary>
 public sealed class AppSettings
 {
@@ -93,6 +94,11 @@ public sealed class AppSettings
 
     public int Zoom { get; set; } = 100;
 
+    /// <summary>The range the zoom slider offers, and the range the file may hold.</summary>
+    public const int MinZoom = 50;
+
+    public const int MaxZoom = 300;
+
     public bool ShowGrid { get; set; } = true;
 
     public bool ShowBackdrop { get; set; }
@@ -112,8 +118,16 @@ public sealed class AppSettings
     /// </summary>
     public int ListPaneWidth { get; set; } = 270;
 
+    public const int MinListPaneWidth = 170;
+
+    public const int MaxListPaneWidth = 600;
+
     /// <summary>Width of the properties pane on the right.</summary>
     public int InspectorPaneWidth { get; set; } = 280;
+
+    public const int MinInspectorPaneWidth = 200;
+
+    public const int MaxInspectorPaneWidth = 700;
 
     // --- Saving and editing -------------------------------------------
 
@@ -171,6 +185,13 @@ public sealed class AppSettings
     /// rather than an error: settings are a convenience, and refusing to start
     /// over one is out of proportion. The damaged file is left where it is, so
     /// it can still be looked at.</para>
+    ///
+    /// <para>What the file does hold goes through <see cref="Validate"/>, and
+    /// every repair is logged. Until 2026-09-08 a value was only ever read: a
+    /// <c>Zoom</c> of 9000 was clamped when it reached the slider and written
+    /// back as 9000, and a colour the dialog could not parse kept sitting in the
+    /// file looking valid. Loading is where a hand-edited file is first seen, so
+    /// it is where it gets straightened out.</para>
     /// </summary>
     public static AppSettings Load(string? path = null)
     {
@@ -178,13 +199,94 @@ public sealed class AppSettings
         try
         {
             if (!File.Exists(path)) return new AppSettings();
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Format)
-                   ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Format)
+                           ?? new AppSettings();
+
+            foreach (string repair in settings.Validate())
+                Diagnostics.Log.Default.Warn("settings", repair);
+
+            return settings;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
             return new AppSettings();
         }
+    }
+
+    /// <summary>
+    /// Put every value back into the range it is read in, and say what was
+    /// changed. Nothing here throws: a settings file is a convenience, so a
+    /// value out of range is repaired rather than refused.
+    ///
+    /// <para><b>Paths are not checked.</b> A folder that does not exist is not
+    /// the same as a value that cannot be read: an installation moves, a drive
+    /// is not mounted yet, and clearing the setting would lose what the user
+    /// typed over a condition that mends itself. They are checked where they are
+    /// used, which is also the only place that can say so.</para>
+    /// </summary>
+    public IReadOnlyList<string> Validate()
+    {
+        var repairs = new List<string>();
+
+        Zoom = Clamp(Zoom, MinZoom, MaxZoom, nameof(Zoom), repairs);
+        ListPaneWidth = Clamp(ListPaneWidth, MinListPaneWidth, MaxListPaneWidth,
+            nameof(ListPaneWidth), repairs);
+        InspectorPaneWidth = Clamp(InspectorPaneWidth, MinInspectorPaneWidth,
+            MaxInspectorPaneWidth, nameof(InspectorPaneWidth), repairs);
+
+        // StageColor is nullable on purpose: null is "keep the gradient", which
+        // is a value and not a hole. Only a non-null one that cannot be read is
+        // a fault, and it goes back to null rather than to some other colour.
+        if (StageColor is not null && !IsColor(StageColor))
+        {
+            repairs.Add($"StageColor \"{StageColor}\" is not a colour - back to the gradient");
+            StageColor = null;
+        }
+
+        if (!IsColor(SelectionColor))
+        {
+            repairs.Add($"SelectionColor \"{SelectionColor}\" is not a colour - back to {DefaultSelectionColor}");
+            SelectionColor = DefaultSelectionColor;
+        }
+
+        // A language the build does not carry would fall back to English on
+        // every start without ever saying so.
+        if (Language is not null && !Localization.Strings.Languages.Any(l => l.Code == Language))
+        {
+            repairs.Add($"Language \"{Language}\" is not one this build has - back to the system's");
+            Language = null;
+        }
+
+        // Blank and duplicate folder names do nothing, and a blank one in the
+        // settings dialog's list looks like a row that got lost.
+        int before = SkipFolders.Count;
+        SkipFolders = SkipFolders
+            .Where(f => !string.IsNullOrWhiteSpace(f))
+            .Select(f => f.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (SkipFolders.Count != before)
+            repairs.Add($"SkipFolders: {before - SkipFolders.Count} blank or duplicate entries dropped");
+
+        return repairs;
+    }
+
+    private static int Clamp(int value, int min, int max, string name, List<string> repairs)
+    {
+        int clamped = Math.Clamp(value, min, max);
+        if (clamped != value) repairs.Add($"{name} {value} is outside {min}-{max} - taken as {clamped}");
+        return clamped;
+    }
+
+    /// <summary>
+    /// The shape the settings dialog's colour parser reads: <c>#rgb</c> or
+    /// <c>#rrggbb</c>, with the hash optional. Core checks the shape without
+    /// producing a colour, because it has no colour type to produce.
+    /// </summary>
+    private static bool IsColor(string? text)
+    {
+        string v = (text ?? "").Trim().TrimStart('#');
+        return (v.Length == 3 || v.Length == 6) && v.All(Uri.IsHexDigit);
     }
 
     /// <summary>Write the settings. Returns whether it worked.</summary>

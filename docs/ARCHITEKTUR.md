@@ -145,8 +145,11 @@ result for less than (1)'s effort.
 
 ---
 
-## 7. Known limits (as in the original)
+## 7. Known limits
 
-- No undo (DAoCEd had none either).
 - Run-time fields are shown and editable, but not simulated.
 - Subfolder variants (`NF`, `OF`, `Options`) are deliberately not loaded.
+
+Undo was on this list until 2026-08-06 (neither the original nor DAoCEd had it).
+`Core/Editing/UndoStack.cs` records snapshots of the documents an action touched,
+so one stack covers every editor at once.

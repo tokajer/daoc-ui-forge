@@ -13,6 +13,7 @@ using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Inspection;
 using DaocUiForge.Core.Model;
 using DaocUiForge.Core.Render;
+using DaocUiForge.Core.Settings;
 using static DaocUiForge.Core.Localization.Strings;
 
 namespace DaocUiForge.App;
@@ -375,12 +376,15 @@ public partial class MainWindow : Window
         MissingCheck.IsChecked = _settings.MarkMissing;
         ZonesCheck.IsChecked = _settings.ShowZones;
 
-        // Clamped rather than trusted: the file can be edited by hand, and a
-        // pane wider than the window would leave no stage at all.
-        Panes.ColumnDefinitions[0].Width =
-            new GridLength(Math.Clamp(_settings.ListPaneWidth, 170, 600));
-        Panes.ColumnDefinitions[4].Width =
-            new GridLength(Math.Clamp(_settings.InspectorPaneWidth, 200, 700));
+        // Clamped rather than trusted: AppSettings.Validate repairs the file on
+        // load, but a pane wider than the window would leave no stage at all and
+        // the settings object also reaches here straight out of the dialog.
+        Panes.ColumnDefinitions[0].Width = new GridLength(Math.Clamp(
+            _settings.ListPaneWidth,
+            AppSettings.MinListPaneWidth, AppSettings.MaxListPaneWidth));
+        Panes.ColumnDefinitions[4].Width = new GridLength(Math.Clamp(
+            _settings.InspectorPaneWidth,
+            AppSettings.MinInspectorPaneWidth, AppSettings.MaxInspectorPaneWidth));
 
         ApplyLook();
     }

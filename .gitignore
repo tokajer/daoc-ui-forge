@@ -47,3 +47,8 @@ coverage*.info
 *.zip
 !docs/**/*.zip
 /references-daoced
+
+# graphify
+graphify/
+graphify-out/
+

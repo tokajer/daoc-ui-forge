@@ -11,9 +11,11 @@ the requirements are in the skill (`.claude/skills/daoc-format/SKILL.md`, §7) a
   loading and slicing belong together, because the cache sits between them.)
 - `NineSlice.cs` — `drawHResize` / `drawVResize` / `drawFullResize` / `drawArea`
   (stretchable areas are tiled, not stretched).
-- `FontProvider.cs` — typeface and size. `<Height>` is the line height, not the
-  font size.
-- `TextDrawer.cs` — labels with half-leading and a 1 px shadow.
+- `FontProvider.cs` — typeface and size. `<Height>` is the **font size in
+  pixels**; the line advance follows as `Height × TtfMetrics.LineHeightEm`.
+- `TextDrawer.cs` — labels with a 1 px shadow. The first baseline sits one whole
+  ascender below the top of the element, the ascender rounded UP to whole pixels.
+  No half-leading, no centring in `<Height>` (skill §4).
 - `SampleData.cs` — `adapterOf` / `dummyFor`: sample content for fields that only
   the engine fills in the game. It never modifies the XML.
 - `RenderContext.cs`, `RenderOptions.cs` — they replace the global variables of the

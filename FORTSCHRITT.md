@@ -10,8 +10,31 @@
 
 ## Where things stand
 
-**Last updated:** 2026-08-07 (session 18)
-**Current phase:** **The guild list had no column header, and one template
+**Last updated:** 2026-09-08 (session 19)
+**Current phase:** **A settings file is now repaired rather than only read, and
+a two-line label had a box one line tall.**
+Session (19) had no new format question in it: the feature lists have been
+empty since session 10, so this went through what was left under "open
+questions". Two of those entries were stale and are ticked with their reasoning
+(`ui-files/atlantis` has been indexed since 2026-08-04; three documents still
+carried rules that later measurement replaced — `<TTFFont><Height>` as a line
+height in `docs/ARCHITEKTUR-original.md` §3.4 and `Render/README.md`,
+`GrowWidth` as "fills the window" in §3.3, and "no undo" in
+`docs/ARCHITEKTUR.md` §7). Two were real. **Settings**: `AppSettings.Validate`
+repairs ranges, colours, the language and the skip list when the file is read
+and logs every repair, so a hand-written `Zoom` of 9000 no longer sits in the
+file being clamped on every start. Paths stay unchecked on purpose — a drive
+that is not mounted is not a value that cannot be read. **Labels**: the hit area
+of a label without `<Height>` was `px + 3` whatever the text said, so half of a
+two-line label could not be clicked and it counted short when the overflow was
+measured; the fallback now adds a line advance per further line. `ContentH`
+looked like the place for it and is not: it is read for the box, but no drawing
+branch ever leaves the height at zero, so it never applied. Single-line labels
+are unchanged to the pixel, which is why the 469 earlier tests stayed green.
+**480/480 green** (11 new), and the smoke test against `ui-files/custom` still
+reads 107 windows, 3114 elements, 0 exceptions, 0 unknown element types.
+
+**Earlier phase:** **The guild list had no column header, and one template
 spells its texture differently from all the others.**
 Session (18) came from the user saying the community window did not show the
 merit points. It does — they sit on the **Guild** tab (ControlId 1216/1217) and
@@ -1024,24 +1047,43 @@ ticked so the reasoning stays findable.
 - ~~the smoke test lived in a scratchpad and is not in the repository~~ —
   **done:** `tools/DaocUiForge.SmokeTest` (in the solution) plus
   `RealPackageTests.cs` in the test run.
-- **`ui-files/atlantis` is still not loaded along.** `emoticons` refers to
+- ~~**`ui-files/atlantis` is still not loaded along.** `emoticons` refers to
   `atlantis/emoticons.tga` and therefore counts as unloadable — correct per
   SKILL §4, but the folder is right there. This is exactly the case for
   `ClientLoadAction`, and it is why the settings dialog has no game directory
-  yet (see "decisions").
-- **Settings written by hand are not validated beyond "can it be read".** A
+  yet (see "decisions").~~ — **done 2026-08-04 (10).**
+  `Core/Ingest/GameFolder.cs` indexes the installation so those elements draw,
+  and the settings dialog has the game directory. Indexed, never loaded: a DAoC
+  installation is gigabytes, and anything in `Package.Files` would be shipped by
+  a ZIP export (SKILL §5c). `RealPackageTests.TheGameFolderMakesTheAtlantisTexturesDraw`
+  holds it.
+- ~~**Settings written by hand are not validated beyond "can it be read".** A
   colour that does not parse falls back, a backdrop path that leads nowhere is
   said in the status line and ignored, an unknown key is dropped. A `Zoom` of
   9000 is clamped to the slider when it is applied but kept in the file. Good
   enough while the dialog is the only writer; worth a thought if the file ever
-  becomes something people edit.
+  becomes something people edit.~~ — **done 2026-09-08**,
+  `AppSettings.Validate`: ranges, colours, the language and the skip list are
+  repaired on load and every repair is logged. Paths deliberately stay
+  unchecked — a drive that is not mounted is not a value that cannot be read,
+  and clearing the setting would lose what the user typed over a condition that
+  mends itself.
 - ~~**Cosmetics in the future report:** `none` and undeclared names end up in
   `MissingTextures`~~ — **settled 2026-07-31.** `none` is filtered; the undeclared
   names stay, because they are a real finding (see "decisions").
-- In the `ElementRenderer` the hit area of elements **without** `<Width>` is the
+- ~~In the `ElementRenderer` the hit area of elements **without** `<Width>` is the
   measured text width (`ContentW`). For multi-line or subsequently changed text it
   could be off — worth watching now that the preview control makes selection
-  visible.
+  visible.~~ — **looked at 2026-09-08.** The width is right: `TextDrawer` returns
+  the widest of the lines, so a multi-line label is as wide as its longest one.
+  The **height** was wrong, and not in the place the note pointed at: a label
+  without `<Height>` got `px + 3` whatever its text said, so a two-line label
+  had a box one line tall. `ContentH` is not the fix — it is read for the box
+  but no drawing branch ever leaves the height at zero, so it never applied.
+  The fallback in `ElementRenderer.Text.Label` now adds a line advance per
+  further line. Single-line labels are unchanged to the pixel, which is why all
+  469 earlier tests stayed green and the smoke test still reads 107 windows,
+  3114 elements, 0 exceptions.
 - ~~**The property editor has no undo.**~~ — **settled 2026-08-06 (11):**
   `Core/Editing/UndoStack.cs` covers every editor at once, because it records
   the documents an action touched rather than the action. Every change still
@@ -1671,6 +1713,72 @@ ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-09-08 (19) — the leftovers under "open questions"
+
+No new format question. The feature lists have been empty since session 10, so
+this session went through what was still standing under "open questions" and
+"known limits".
+
+**Three documents carried rules that later measurement had replaced.** Found by
+building the knowledge graph over the repository, which put the superseded
+statement and the one that replaced it in the same neighbourhood.
+`docs/ARCHITEKTUR-original.md` §3.4 and `src/DaocUiForge.Core/Render/README.md`
+still read `<TTFFont><Height>` as the line height (replaced 2026-08-07 by "the
+font size in pixels"), §3.3 still had `GrowWidth`/`GrowHeight` as "the element
+fills the window" (replaced 2026-08-04), and `docs/ARCHITEKTUR.md` §7 still
+listed "no undo" as a limit (`UndoStack` since 2026-08-06). The two in
+`ARCHITEKTUR-original.md` are marked as superseded rather than rewritten: that
+file says of itself that it is kept unchanged as the record of how the format
+was worked out, and the correction belongs beside the original reading, not in
+place of it. The `Render/README.md` line describes this port and is simply
+corrected. `ui-files/atlantis` was still listed as not loaded, with the settings
+dialog having no game directory "yet"; both have existed since 2026-08-04.
+
+**Settings are repaired on load, not only read.** `AppSettings.Validate` puts
+every value back into the range it is read in — zoom and the two pane widths,
+the two colours (back to the default and to the gradient respectively), a
+language this build does not carry, and the skip list, which loses its blank and
+duplicate entries. Every repair goes into the log. Before this a `Zoom` of 9000
+was clamped where it reached the slider and written back as 9000, so the file
+kept a value nothing would ever use, and a colour the dialog could not parse sat
+there looking valid. The ranges are constants on `AppSettings` now, because the
+clamp existed twice already: `MainWindow` reads them, and the zoom slider's XAML
+mirrors them with a comment saying so.
+
+**Paths are deliberately not validated**, and that is recorded rather than left
+to be rediscovered: a folder that is not there is not the same as a value that
+cannot be read. An installation moves, a drive is not mounted yet, and clearing
+the setting would lose what the user typed over a condition that mends itself.
+They are checked where they are used, which is also the only place that can say
+anything useful about them.
+
+**A two-line label had a box one line tall.** The note under "open questions"
+suspected the *width* of elements without `<Width>`, and the width is right:
+`TextDrawer` returns the widest of the lines. The height was wrong, and not
+through `ContentH` either — `ElementRenderer` reads `ContentH` for the box, but
+every drawing branch gives the height a fallback of its own, so that path is
+never taken. The fallback in `ElementRenderer.Text.Label` was `px + 3`
+regardless of the text. It now adds a line advance for every line after the
+first, which is what a content-sized box was in the original (nothing wraps,
+`white-space:pre`, so the line count is the number of breaks plus one). The
+first line keeps `px + 3` exactly: it was measured against the game, and only
+the lines after it were ever missing.
+
+That last point is why the change is safe to make at this stage. Single-line
+labels come out to the pixel as before, so the 469 existing tests stayed green
+untouched, and the smoke test against `ui-files/custom` still reads **107
+windows, 3114 elements, 0 exceptions, 0 unknown element types**, with the same
+44 growing and 48 overflowing windows as the session before.
+
+11 new tests, **480/480 green**: the three settings cases that repair, the three
+that must not (a value in range, a null stage colour, a path that leads
+nowhere), the language and the skip list, that `Load` repairs the file it read,
+and for the renderer that a label without `<Height>` is as tall as its lines,
+that a single-line one keeps `px + 3`, and that a declared `<Height>` still
+wins over the line count.
+
+Code signing was left out on request; it stays in `docs/RELEASE.md` as "later".
 
 ### 2026-08-07 (18) — the guild list had no column header
 

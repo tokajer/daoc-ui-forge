@@ -203,6 +203,67 @@ public class ElementRendererTests
     }
 
     [Fact]
+    public void MultiLineLabelWithoutHeight_IsAsTallAsItsLines()
+    {
+        /* The case FORTSCHRITT warned about, and it was wrong until
+           2026-09-08: the fallback height for a label without <Height> was one
+           line regardless of the text, so the lower half of a two-line label
+           could not be clicked and counted short when the overflow was
+           measured. Nothing is wrapped (white-space:pre), so the line count is
+           the number of breaks plus one. */
+        var pkg = Empty();
+
+        var one = Render(pkg, Def("<LabelDef><Label>One</Label></LabelDef>"));
+        var two = Render(pkg, Def("<LabelDef><Label>One\nTwo</Label></LabelDef>"));
+        var three = Render(pkg, Def("<LabelDef><Label>One\nTwo\nThree</Label></LabelDef>"));
+
+        Assert.NotNull(one);
+        Assert.NotNull(two);
+        Assert.NotNull(three);
+
+        using var ctx = new RenderContext(pkg, new RenderOptions());
+        float px = ctx.Fonts.SizePx(null), line = ctx.Fonts.LinePx(null);
+
+        // The box is rounded once, at the end — comparing the differences
+        // instead would put the rounding of a fractional advance into them.
+        Assert.Equal(RenderMath.JsRound(px + 3), one.Bounds.Height, 3);
+        Assert.Equal(RenderMath.JsRound(px + 3 + line), two.Bounds.Height, 3);
+        Assert.Equal(RenderMath.JsRound(px + 3 + 2 * line), three.Bounds.Height, 3);
+        Assert.True(two.Bounds.Height > one.Bounds.Height,
+            "A second line has to make the box taller.");
+    }
+
+    [Fact]
+    public void SingleLineLabel_KeepsTheOriginalsFallbackHeight()
+    {
+        /* The first line is unchanged on purpose: px + 3 is what the original
+           gives a label without <Height>, it was measured against the game,
+           and only the lines after it were ever missing. */
+        var pkg = Empty();
+
+        var el = Render(pkg, Def("<LabelDef><FontName>x</FontName><Label>One</Label></LabelDef>"));
+
+        Assert.NotNull(el);
+        using var ctx = new RenderContext(pkg, new RenderOptions());
+        Assert.Equal(ctx.Fonts.SizePx("x") + 3, el.Bounds.Height, 3);
+    }
+
+    [Fact]
+    public void DeclaredHeightStillWins_OverTheLineCount()
+    {
+        // The line count is the fallback, not a correction: a declared
+        // <Height> is a clipping frame and the box stays that tall.
+        var pkg = Empty();
+
+        var el = Render(pkg, Def(
+            "<LabelDef><Width>40</Width><Height>4</Height><Label>One\nTwo</Label></LabelDef>"));
+
+        Assert.NotNull(el);
+        Assert.Equal(40, el.Bounds.Width);
+        Assert.Equal(4, el.Bounds.Height);
+    }
+
+    [Fact]
     public void LeadingSpacesInDisplayText_ArePreserved()
     {
         /* DAoC packages align text with leading spaces. custom3_window.xml
