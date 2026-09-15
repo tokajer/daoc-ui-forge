@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
     <!-- ISO-8859-1 (the fallback for broken umlauts in old XML) comes from
          the framework as of .NET 10; no separate package needed. -->
   </ItemGroup>

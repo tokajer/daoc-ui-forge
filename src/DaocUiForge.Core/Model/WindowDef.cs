@@ -24,8 +24,8 @@ public sealed class WindowDef
 public sealed class FontRef
 {
     public required string File { get; init; }
-    /// <summary>&lt;TTFFont&gt;&lt;Height&gt; — the line height in pixels, NOT the font size.</summary>
-    public double Height { get; init; }
+    /// <summary>&lt;TTFFont&gt;&lt;Height&gt;: the font size in pixels. The line advance is Height x LineHeight (see TtfMetrics).</summary>
+    public double Height { get; set; }
     public bool Bold { get; init; }
     /// <summary>Line height in em, taken from the TTF metrics (see TtfMetrics).</summary>
     public double LineHeight { get; set; }
