@@ -199,7 +199,10 @@ public static partial class ElementRenderer
 
         if (!s.Opt.ShowSampleData || s.W <= 20 || s.H - headH <= 12) return;
 
-        var icoT = s.Find(Xml.Tx(tpl, "IconTemplate"), "IconTemplate", "ImageAreaTemplate");
+        // the def's IconTemplate, empty included, overrides the template's, as in the game
+        string icoN = Xml.Sub(s.Def, "IconTemplate") is not null
+            ? Xml.Tx(s.Def, "IconTemplate") : Xml.Tx(tpl, "IconTemplate");
+        var icoT = s.Find(icoN, "IconTemplate", "ImageAreaTemplate");
         var isz = Pt(icoT, "Size");
         double iw = isz?.X ?? 0, ih = isz?.Y ?? 0;
         double lp = Num(Xml.Tx(tpl, "LinePadding"), 1);
