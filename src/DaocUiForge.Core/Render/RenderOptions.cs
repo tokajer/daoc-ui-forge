@@ -29,6 +29,14 @@ public sealed class RenderOptions
     public bool ShowZones { get; set; }
 
     /// <summary>
+    /// Editor-only hints that the game never draws: the tinted click area of an
+    /// InvisibleButtonDef, the hatched icon cell in sample list rows, and the
+    /// dark panel stand-in for a list box without a background. On by default
+    /// for the editor; a preview that should look like the game turns it off.
+    /// </summary>
+    public bool ShowEditorHints { get; set; } = true;
+
+    /// <summary>
     /// Draw a placeholder for the client-native tab row of chat-style windows
     /// (&lt;TabName&gt; on the WindowTemplate). Unlike &lt;TabsDef&gt; this is
     /// chrome the client itself paints from a template no package carries —

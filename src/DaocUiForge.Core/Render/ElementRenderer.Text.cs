@@ -185,7 +185,7 @@ public static partial class ElementRenderer
             drewBg = bgT is not null && NineSlice.DrawTemplate(c, s.Tex, bgT, s.W, s.H);
         }
 
-        if (!drewBg)
+        if (!drewBg && s.Opt.ShowEditorHints)
         {
             Placeholders.Fill(c, s.Box, Placeholders.PanelDark);
             Placeholders.Border(c, s.Box, Placeholders.Brass(56));
@@ -267,7 +267,7 @@ public static partial class ElementRenderer
                 c.Translate(cell.Left, cell.Top);
                 bool drewIcon = NineSlice.DrawArea(c, s.Tex, icoT, iw, ih);
                 c.Restore();
-                if (!drewIcon) Placeholders.ContentAtRuntimeCell(c, cell, 71);
+                if (!drewIcon && s.Opt.ShowEditorHints) Placeholders.ContentAtRuntimeCell(c, cell, 71);
             }
 
             void Cell(double left, double width, string text)

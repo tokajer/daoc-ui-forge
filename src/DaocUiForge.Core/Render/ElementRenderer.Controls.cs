@@ -26,8 +26,12 @@ public static partial class ElementRenderer
         {
             // A pure click area — invisible in the game, hinted at in the
             // preview so that it can be found at all.
-            Placeholders.Fill(c, s.Box, new SKColor(120, 180, 255, 18));
-            Placeholders.Dotted(c, s.Box, new SKColor(140, 190, 255, 89));
+            if (s.Opt.ShowEditorHints)
+            {
+                Placeholders.Fill(c, s.Box, new SKColor(120, 180, 255, 18));
+                Placeholders.Dotted(c, s.Box, new SKColor(140, 190, 255, 89));
+            }
+            // Also tells ElementRenderer.cs:217 not to look for textures outside the package; a click area has none to look for whether or not the hint is drawn.
             s.ShowedSubstitute = true;
         }
 

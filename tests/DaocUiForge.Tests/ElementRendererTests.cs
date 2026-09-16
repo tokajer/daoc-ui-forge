@@ -373,6 +373,30 @@ public class ElementRendererTests
     }
 
     [Fact]
+    public void InvisibleButton_HintIsHiddenWithShowEditorHintsOff()
+    {
+        // The tinted click area is an editor-only hint, not a game element:
+        // with ShowEditorHints off the bitmap has to stay fully transparent.
+        var pkg = Empty();
+        var def = Def("""
+            <InvisibleButtonDef><TemplateName>none</TemplateName>
+              <Width>20</Width><Height>20</Height></InvisibleButtonDef>
+            """);
+
+        using var offBmp = new SKBitmap(new SKImageInfo(20, 20, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(offBmp))
+        using (var ctx = new RenderContext(Empty(), new RenderOptions { ShowEditorHints = false }))
+            ElementRenderer.Render(canvas, ctx, def, 20, 20);
+        Assert.Equal(0, offBmp.GetPixel(10, 10).Alpha);
+
+        using var onBmp = new SKBitmap(new SKImageInfo(20, 20, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(onBmp))
+        using (var ctx = new RenderContext(pkg, new RenderOptions()))
+            ElementRenderer.Render(canvas, ctx, def, 20, 20);
+        Assert.True(onBmp.GetPixel(10, 10).Alpha > 0);
+    }
+
+    [Fact]
     public void TemplateName_none_IsNotAMissingTemplate()
     {
         // "none" explicitly means "deliberately none" — not a finding.
