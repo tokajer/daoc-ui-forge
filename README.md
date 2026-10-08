@@ -15,13 +15,10 @@ is the rewrite of the original single-file HTML app as a native application
 ## Layout of the repository
 
 ```
+external/
+  daoc-ui-forge-core/ submodule: DaocUiForge.Core, platform-free logic,
+                      SkiaSharp only, testable (decoders, ingest, rendering)
 src/
-  DaocUiForge.Core/   platform-free logic, SkiaSharp only, testable
-    Formats/    TGA/DDS decoders, TTF metrics
-    Model/      Package, WindowDef, FontRef, XML helpers
-    Ingest/     PackageLoader (folder + ZIP), path resolution
-    Render/     element and window rendering (complete)
-    Reference/  sample data from DAoCEd (embedded JSON)
   DaocUiForge.App/    Avalonia interface, Velopack updates
 tests/
   DaocUiForge.Tests/  xUnit tests (decoders, ingest, metrics, rendering)
@@ -42,6 +39,7 @@ Requirement: the .NET SDK (target framework centrally in
 `Directory.Build.props`).
 
 ```bash
+git submodule update --init       # once after cloning, and after pulls that move the core
 dotnet restore
 dotnet build
 dotnet test                       # every format, ingest and rendering test
