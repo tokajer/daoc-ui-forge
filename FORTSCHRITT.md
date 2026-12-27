@@ -17,7 +17,7 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 597/597, forge 16/16 green**, smoke test on the current
+**Core 599/599, forge 16/16 green**, smoke test on the current
 `ui-files/custom`: 105 windows, 3837 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
@@ -1777,7 +1777,8 @@ close it; texts taken from the test client (`infos` in `demo.json`). Buttons and
 clicked. Two opaque images assigned to a tab that does not exist cover them until then and are gone
 after the first click. Checked in the client; the change is in `ui-files/custom` only.
 
-**Open**: after saving, undo clears the dirty mark although the file on disk differs.
+**Undo after saving** left the file unmarked although the disk had the other state, so it could not
+be saved. `UndoStack.Saved` now corrects the marks every step holds.
 
 **Pickers.** Events stand under folding headings, the game commands first, each with a
 description; the filter finds `/bonuses`. Beside the list stands the window the event opens.

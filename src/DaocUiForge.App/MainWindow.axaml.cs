@@ -1768,7 +1768,9 @@ public partial class MainWindow : Window
     {
         try
         {
+            var pending = PackageWriter.PendingFiles(_package!);
             StatusText.Text = action();
+            _undo.Saved(pending.Except(PackageWriter.PendingFiles(_package!)).ToList());
         }
         catch (Exception ex)
         {
