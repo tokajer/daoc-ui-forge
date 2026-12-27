@@ -96,7 +96,8 @@ no XML for them.
 A click shows the element in the property grid there too, and a change is drawn at
 once; Ctrl+Z and Ctrl+Y work as in the editor.
 
-F4 folds the properties away. A click on the title of a group folds the group.
+F4 folds the properties away. The groups start folded, a click on the
+title opens one.
 
 ## Shipping with Velopack
 

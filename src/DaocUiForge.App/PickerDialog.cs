@@ -50,7 +50,10 @@ public sealed class PickerDialog : Window
     private PickerDialog(string title, IReadOnlyList<Choice> items, string? current,
         Func<Choice, (SKBitmap?, string)>? preview)
     {
-        _items = items;
+        // A value the list does not know stays on offer, or the choice would start on "none".
+        bool known = string.IsNullOrEmpty(current)
+            || items.Any(c => string.Equals(c.Value, current, StringComparison.OrdinalIgnoreCase));
+        _items = known ? items : items.Prepend(new Choice(current!, current!)).ToList();
         _preview = preview;
 
         Title = title;
@@ -126,7 +129,7 @@ public sealed class PickerDialog : Window
         {
             var hit = _list.ItemsSource?.Cast<Choice>()
                 .FirstOrDefault(c => string.Equals(c.Value, current, StringComparison.OrdinalIgnoreCase));
-            if (hit is { } h && h.Value.Length > 0) _list.SelectedItem = h;
+            if (hit is { Value.Length: > 0 } h) _list.SelectedItem = h;
         }
 
         ShowPreview();

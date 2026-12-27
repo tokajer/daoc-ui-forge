@@ -83,15 +83,15 @@ public static class FieldControls
         g.Children.Add(cell);
     }
 
-    /// <summary>The groups folded by a click on their title. They stay so for every element.</summary>
-    private static readonly HashSet<string> Folded = new();
+    /// <summary>The groups opened or folded by a click on their title. They stay so for every element.</summary>
+    private static readonly Dictionary<string, bool> Opened = new();
 
     /// <summary>A section of the grid: a line with the title, and the rows below it.</summary>
     /// <param name="id">What a folded group is remembered by, where the title is a name.</param>
-    public static Control Group(string title, Grid rows, string? id = null)
+    public static Control Group(string title, Grid rows, string? id = null, bool open = true)
     {
         id ??= title;
-        rows.IsVisible = !Folded.Contains(id);
+        rows.IsVisible = Opened.GetValueOrDefault(id, open);
 
         var arrow = new PathIcon
         {
@@ -125,8 +125,7 @@ public static class FieldControls
         head.PointerPressed += (_, _) =>
         {
             rows.IsVisible = !rows.IsVisible;
-            if (rows.IsVisible) Folded.Remove(id);
-            else Folded.Add(id);
+            Opened[id] = rows.IsVisible;
             arrow.RenderTransform = rows.IsVisible ? null : new RotateTransform(-90);
         };
 

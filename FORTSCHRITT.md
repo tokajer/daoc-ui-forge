@@ -1757,6 +1757,12 @@ newest entry of `conc_list` covers the rest. Its icons take the list's own
 `<IconSize>` (32 px). A chant is the last entry ("Pulse: Clear..", from the
 OpenDAoC source); it was not sung in the client.
 
+**The picker crashed on a value its list does not know** (`FirstOrDefault` on the
+`Choice` struct leaves `Value` null). `ToggleMount` was such a value: DAoCEd's
+event table lacks 202 events of the client, which `events.json` now has, without a
+description. An unknown value is offered as the first row. The property groups
+start folded.
+
 **Open**: undo in a text field goes back one keystroke at a time; the page
 arrows of the quickbars do nothing; Eden's fourth quickbar is missing in F11.
 

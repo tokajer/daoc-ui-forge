@@ -317,6 +317,10 @@ public sealed class PropertyEditor : UserControl
         return bar;
     }
 
+    /// <summary>Folded until its title is clicked, and then as it was left.</summary>
+    private static Control Group(string title, Grid rows, string? id = null) =>
+        FieldControls.Group(title, rows, id, open: false);
+
     private Control GeometryGroup(XElement def)
     {
         var g = NewRows();
@@ -366,7 +370,7 @@ public sealed class PropertyEditor : UserControl
             SchemaField(g, def, field);
         }
 
-        return Group(T("{0} properties", ControlSchema.NameOf(def.Name.LocalName)), g);
+        return Group(T("{0} properties", ControlSchema.NameOf(def.Name.LocalName)), g, "properties");
     }
 
     private static string FirstLine(string text) =>
@@ -459,7 +463,7 @@ public sealed class PropertyEditor : UserControl
                     () => ChoiceList.Events(_ctx!.Reference), T("Choose an event"), Write));
 
                 if (value.Length > 0 && _ctx is not null
-                    && _ctx.Reference.Events.TryGetValue(value, out string? description))
+                    && _ctx.Reference.Events.TryGetValue(value, out string? description) && description.Length > 0)
                 {
                     Note(g, ChoiceList.Plain(description), Good);
                 }
@@ -869,7 +873,7 @@ public sealed class PropertyEditor : UserControl
             // window still becomes dirty and the value has to be kept.
             v => { XmlEdit.SetOrRemove(def, v, eventKey); Edited(); }));
 
-        if (action.Length > 0 && _ctx.Reference.Events.TryGetValue(action, out var description))
+        if (action.Length > 0 && _ctx.Reference.Events.TryGetValue(action, out var description) && description.Length > 0)
             Note(g, ChoiceList.Plain(description), Good);
 
         // Fields that only mean something in the running game (sorting, state
