@@ -706,6 +706,29 @@ public class RealPackageTests
         }
     }
 
+    /// <summary>What the picker offers for a template field has to contain what real windows use there.</summary>
+    [Fact]
+    public void EveryTemplateInUseIsOfferedForItsField()
+    {
+        if (PackagePath() is not { } path) return;
+        var pkg = PackageLoader.LoadFromDirectory(path);
+
+        var wrong = new SortedSet<string>(StringComparer.Ordinal);
+        int seen = 0;
+        foreach (var def in pkg.Windows.SelectMany(w => w.Node.Elements()))
+        foreach (string tag in new[] { "TemplateName", "HRButtonTemplateName", "ImageAreaTemplateName", "IconTemplateName", "IconTemplate" })
+        {
+            string name = Xml.Tx(def, tag);
+            if (!def.Name.LocalName.EndsWith("Def", StringComparison.Ordinal) || !pkg.ByNameLc.ContainsKey(name)) continue;
+            seen++;
+            var types = ChoiceList.TemplateTypesFor(def.Name.LocalName, tag);
+            if (!ChoiceList.Templates(pkg, types).Any(c => string.Equals(c.Value, name, StringComparison.OrdinalIgnoreCase)))
+                wrong.Add($"{def.Name.LocalName}/{tag}: {name}");
+        }
+        Assert.True(seen > 0);
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
     private static string[] Lines(byte[] bytes) =>
         PackageLoader.XmlEncodingOf(bytes).GetString(bytes).Split('\n');
 

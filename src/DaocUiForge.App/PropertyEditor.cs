@@ -196,13 +196,12 @@ public sealed class PropertyEditor : UserControl
     };
 
     /// <summary>Text field plus a "…" button opening the filterable list.</summary>
-    /// <param name="templates">
-    /// The list holds template names, so the picker shows a picture of the row
-    /// under the cursor. Names in a real package are the author's own and say
-    /// nothing to anyone else; picking one out of a thousand blind is guesswork.
+    /// <param name="preview">
+    /// What the picker shows of the row under the cursor. Names in a real package are
+    /// the author's own; picking one out of a thousand blind is guesswork.
     /// </param>
     private Control Combo(string value, Func<List<Choice>> items, string title, Action<string> onInput,
-        bool templates = false)
+        PickerPreview preview = PickerPreview.None)
     {
         var box = Field(value, onInput);
 
@@ -216,9 +215,7 @@ public sealed class PropertyEditor : UserControl
         button.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this) is not Window owner) return;
-            string? picked = templates && _ctx is not null
-                ? await PickerDialog.ForTemplates(owner, title, _ctx, box.Text)
-                : await PickerDialog.PickAsync(owner, title, items(), box.Text);
+            string? picked = await PickerDialog.PickAsync(owner, title, items(), box.Text, _ctx, preview);
             if (picked is null) return;     // cancelled — not the same as the empty entry
             box.Text = picked;              // fires TextChanged, which writes the XML
         };
@@ -430,8 +427,9 @@ public sealed class PropertyEditor : UserControl
             {
                 string value = Xml.Tx(def, tag);
                 Row(g, field.Label, Combo(value,
-                    () => ChoiceList.Templates(_ctx!.Package), T("Choose a template"), Write,
-                    templates: true));
+                    () => ChoiceList.Templates(_ctx!.Package,
+                        ChoiceList.TemplateTypesFor(def.Name.LocalName, tag)),
+                    T("Choose a template"), Write, PickerPreview.Template));
 
                 if (value.Length > 0 && value != "none"
                     && _ctx is not null && !_ctx.Package.ByNameLc.ContainsKey(value))
@@ -460,12 +458,13 @@ public sealed class PropertyEditor : UserControl
             {
                 string value = Xml.Tx(def, tag);
                 Row(g, field.Label, Combo(value,
-                    () => ChoiceList.Events(_ctx!.Reference), T("Choose an event"), Write));
+                    () => ChoiceList.Events(_ctx!.Reference), T("Choose an event"), Write,
+                    PickerPreview.Event));
 
                 if (value.Length > 0 && _ctx is not null
                     && _ctx.Reference.Events.TryGetValue(value, out string? description) && description.Length > 0)
                 {
-                    Note(g, ChoiceList.Plain(description), Good);
+                    Note(g, T(ChoiceList.Plain(description)), Good);
                 }
                 break;
             }
@@ -840,9 +839,10 @@ public sealed class PropertyEditor : UserControl
 
         string template = Xml.Tx(def, "TemplateName");
         Row(g, T("Template"), Combo(template,
-            () => ChoiceList.Templates(pkg), T("Choose a template"),
+            () => ChoiceList.Templates(pkg, ChoiceList.TemplateTypesFor(def.Name.LocalName, "TemplateName")),
+            T("Choose a template"),
             v => { XmlEdit.SetOrRemove(def, v, "TemplateName"); Edited(); },
-            templates: true));
+            PickerPreview.Template));
 
         if (template.Length > 0 && template != "none" && !pkg.ByNameLc.ContainsKey(template))
         {
@@ -871,10 +871,10 @@ public sealed class PropertyEditor : UserControl
             () => ChoiceList.Events(_ctx.Reference), T("Choose an event"),
             // Events have no visible effect, so no redraw is needed — but the
             // window still becomes dirty and the value has to be kept.
-            v => { XmlEdit.SetOrRemove(def, v, eventKey); Edited(); }));
+            v => { XmlEdit.SetOrRemove(def, v, eventKey); Edited(); }, PickerPreview.Event));
 
         if (action.Length > 0 && _ctx.Reference.Events.TryGetValue(action, out var description) && description.Length > 0)
-            Note(g, ChoiceList.Plain(description), Good);
+            Note(g, T(ChoiceList.Plain(description)), Good);
 
         // Fields that only mean something in the running game (sorting, state
         // lookup, icon source). They are shown when they are there, so they
@@ -895,7 +895,8 @@ public sealed class PropertyEditor : UserControl
             Row(g, label, Combo(Xml.Tx(def, tag),
                 () => isEvent ? ChoiceList.Events(_ctx.Reference) : ChoiceList.Adapters(_ctx.Reference),
                 T("Choose {0}", label.ToLowerInvariant()),
-                v => { XmlEdit.SetOrRemove(def, v, t); Edited(); }));
+                v => { XmlEdit.SetOrRemove(def, v, t); Edited(); },
+                isEvent ? PickerPreview.Event : PickerPreview.None));
             Note(g, hint, Faint);
         }
 

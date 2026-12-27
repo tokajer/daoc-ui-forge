@@ -10,14 +10,14 @@
 
 ## Where things stand
 
-**Last updated:** 2026-12-27 (session 20)
+**Last updated:** 2026-12-27 (session 21)
 **Current phase:** **Text, lists and window chrome were measured against the
 running client, and the editor can be used like the game.**
 A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 561/561, forge 15/15 green**, smoke test on the current
+**Core 575/575, forge 16/16 green**, smoke test on the current
 `ui-files/custom`: 105 windows, 3843 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
@@ -1765,6 +1765,16 @@ start folded.
 
 **Open**: undo in a text field goes back one keystroke at a time; the page
 arrows of the quickbars do nothing; Eden's fourth quickbar is missing in F11.
+
+**Pickers.** Events stand under folding headings, the game commands first, each with a
+description; the filter finds `/bonuses`. Beside the list stands the window the event opens.
+A button can only trigger the fixed events of the client, no free slash command. The template
+picker offers only the type a field can hold (`ChoiceList.TemplateTypesFor`), checked against
+every template the real package uses. `ToggleBonuses` -> `realm_bonuses` is inferred.
+
+**Character window in F11.** Opens on the attributes instead of the spells. The tooltip of an
+attribute is the one of the Eden launcher, measured from a screenshot: item bonus with cap,
+realm ability bonus, buffs. Resistances use the same frame, their lines on Eden were not seen.
 
 ### 2026-12-27 (20) - measured against the running client, and the game view
 

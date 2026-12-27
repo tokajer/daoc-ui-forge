@@ -1,4 +1,6 @@
+using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -9,6 +11,9 @@ using SkiaSharp;
 using static DaocUiForge.Core.Localization.Strings;
 
 namespace DaocUiForge.App;
+
+/// <summary>What the picker shows of the row under the cursor.</summary>
+public enum PickerPreview { None, Template, Event }
 
 /// <summary>
 /// The filterable list behind the "…" buttons of the property editor. Ported
@@ -22,16 +27,31 @@ namespace DaocUiForge.App;
 /// Avalonia's <see cref="ListBox"/> virtualises, so the cap is unnecessary
 /// here — and a cap that silently hides matches is worse than a long list.</para>
 ///
-/// <para><b>Templates show what they look like</b> (<see cref="ForTemplates"/>).
+/// <para><b>Templates show what they look like</b>, and events the window they open.
 /// Picking one out of a thousand names is guesswork otherwise: the names are
 /// the package author's and say nothing to anyone else. The picture comes from
 /// <see cref="TemplatePreview"/>, which is what the template pane draws
 /// through, so a template cannot look like one thing there and another
 /// here.</para>
+///
+/// <para>Choices with a <see cref="Choice.Group"/> stand under headings that fold.
+/// Only the group of the current value starts open; a filter opens them all.</para>
 /// </summary>
 public sealed class PickerDialog : Window
 {
+    private sealed class Heading(string text, List<Choice> items)
+    {
+        public string Text => text;
+        public List<Choice> Items => items;
+        public bool Open { get; set; }
+    }
+
     private readonly IReadOnlyList<Choice> _items;
+
+    /// <summary>What the list shows: headings and choices.</summary>
+    private AvaloniaList<object> _rows = new();
+
+    private readonly string _openGroup;
     private readonly ListBox _list;
     private readonly TextBox _filter;
 
@@ -41,6 +61,9 @@ public sealed class PickerDialog : Window
     /// </summary>
     private readonly Func<Choice, (SKBitmap? Image, string Note)>? _preview;
 
+    /// <summary>The preview stands beside the list and shrinks its picture to fit: whole windows.</summary>
+    private readonly bool _beside;
+
     private readonly Border? _previewBox;
     private readonly TextBlock? _previewNote;
 
@@ -48,17 +71,22 @@ public sealed class PickerDialog : Window
     private string? _result;
 
     private PickerDialog(string title, IReadOnlyList<Choice> items, string? current,
-        Func<Choice, (SKBitmap?, string)>? preview)
+        Func<Choice, (SKBitmap?, string)>? preview, bool beside)
     {
         // A value the list does not know stays on offer, or the choice would start on "none".
         bool known = string.IsNullOrEmpty(current)
             || items.Any(c => string.Equals(c.Value, current, StringComparison.OrdinalIgnoreCase));
         _items = known ? items : items.Prepend(new Choice(current!, current!)).ToList();
         _preview = preview;
+        _beside = beside;
+
+        Choice? hit = string.IsNullOrEmpty(current) ? null
+            : _items.First(c => string.Equals(c.Value, current, StringComparison.OrdinalIgnoreCase));
+        _openGroup = hit?.Group ?? "";
 
         Title = title;
-        Width = preview is null ? 460 : 560;
-        Height = 560;
+        Width = beside ? 940 : preview is null ? 460 : 560;
+        Height = beside ? 620 : 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _filter = new TextBox { Watermark = T("Filter…"), Margin = new Avalonia.Thickness(0, 0, 0, 6) };
@@ -66,7 +94,21 @@ public sealed class PickerDialog : Window
 
         _list = new ListBox
         {
-            ItemTemplate = new FuncDataTemplate<Choice>((c, _) => Row(c), true),
+            ItemTemplate = new FuncDataTemplate<object>((o, _) => o switch
+            {
+                Heading h => HeadingRow(h),
+                Choice c => Row(c),
+                _ => null,
+            }),
+        };
+        ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
+        _list.ContainerPrepared += (_, e) =>
+        {
+            // The arrow keys step over a heading.
+            bool heading = _rows[e.Index] is Heading;
+            e.Container.Focusable = !heading;
+            if (heading) ((ListBoxItem)e.Container).Padding = new Avalonia.Thickness(0);
+            else e.Container.ClearValue(PaddingProperty);
         };
         _list.DoubleTapped += (_, _) => Accept();
 
@@ -87,8 +129,8 @@ public sealed class PickerDialog : Window
         var root = new DockPanel { Margin = new Avalonia.Thickness(10) };
         DockPanel.SetDock(_filter, Dock.Top);
         DockPanel.SetDock(foot, Dock.Bottom);
-        root.Children.Add(_filter);
         root.Children.Add(foot);
+        if (!beside) root.Children.Add(_filter);
 
         if (preview is not null)
         {
@@ -104,61 +146,114 @@ public sealed class PickerDialog : Window
             {
                 BorderBrush = Palette.Outline,
                 BorderThickness = new Avalonia.Thickness(1),
-                Background = FieldControls.Checkerboard,
-                Height = 130,
+                Background = beside ? Palette.Surface : FieldControls.Checkerboard,
             };
 
-            // Above the list rather than beside it: a row is a name and the
-            // list is the point of the dialog, so the width belongs to it.
-            var head = new StackPanel { Margin = new Avalonia.Thickness(0, 0, 0, 8) };
-            head.Children.Add(_previewBox);
+            // A template stands above the list, a whole window needs the room beside it.
+            var head = new DockPanel
+            {
+                Margin = beside ? new Avalonia.Thickness(10, 0, 0, 0) : new Avalonia.Thickness(0, 0, 0, 8),
+            };
+            if (beside) head.Width = 440;
+            else _previewBox.Height = 130;
+            DockPanel.SetDock(_previewNote, Dock.Bottom);
             head.Children.Add(_previewNote);
-            DockPanel.SetDock(head, Dock.Top);
+            head.Children.Add(_previewBox);
+            DockPanel.SetDock(head, beside ? Dock.Right : Dock.Top);
             root.Children.Add(head);
 
             _list.SelectionChanged += (_, _) => ShowPreview();
         }
 
+        if (beside) root.Children.Add(_filter);
         root.Children.Add(_list);
         Content = root;
 
         Fill();
 
         // Preselect what is set, so the list opens where the user already is.
-        if (current is not null)
-        {
-            var hit = _list.ItemsSource?.Cast<Choice>()
-                .FirstOrDefault(c => string.Equals(c.Value, current, StringComparison.OrdinalIgnoreCase));
-            if (hit is { Value.Length: > 0 } h) _list.SelectedItem = h;
-        }
+        if (hit is { } h) _list.SelectedItem = h;
 
         ShowPreview();
         Opened += (_, _) => _filter.Focus();
     }
 
     /// <summary>One row: the name, and the hint dimmed behind it.</summary>
-    private static Control Row(Choice c) => new StackPanel
+    private static Control Row(Choice c)
     {
-        Orientation = Orientation.Horizontal,
-        Spacing = 8,
-        Children =
+        var name = new TextBlock { Text = c.Label, Margin = new Avalonia.Thickness(c.Group.Length > 0 ? 14 : 0, 0, 8, 0) };
+        DockPanel.SetDock(name, Dock.Left);
+        return new DockPanel
         {
-            new TextBlock { Text = c.Label },
-            new TextBlock
+            Children =
             {
-                Text = c.Hint,
-                Foreground = Palette.Faint,
-                FontSize = 11,
-                VerticalAlignment = VerticalAlignment.Center,
+                name,
+                new TextBlock
+                {
+                    Text = c.Hint,
+                    Foreground = Palette.Faint,
+                    FontSize = 11,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
             },
-        },
-    };
+        };
+    }
+
+    /// <summary>A heading; a click folds what stands under it.</summary>
+    private Control HeadingRow(Heading h)
+    {
+        var arrow = new TextBlock { Text = h.Open ? "▾" : "▸", Width = 14, Foreground = Palette.Dim };
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children =
+            {
+                arrow,
+                new TextBlock { Text = h.Text, FontWeight = FontWeight.SemiBold },
+                new TextBlock
+                {
+                    Text = h.Items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Margin = new Avalonia.Thickness(8, 0, 0, 0),
+                    Foreground = Palette.Faint,
+                    FontSize = 11,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            },
+        };
+        var box = new Border { Background = Brushes.Transparent, Padding = new Avalonia.Thickness(8, 7), Child = row };
+        box.PointerPressed += (_, e) =>
+        {
+            e.Handled = true;       // or the list selects the heading
+            h.Open = !h.Open;
+            arrow.Text = h.Open ? "▾" : "▸";
+            int at = _rows.IndexOf(h) + 1;
+            if (h.Open) _rows.InsertRange(at, h.Items.Cast<object>());
+            else _rows.RemoveRange(at, h.Items.Count);
+        };
+        box.DoubleTapped += (_, e) => e.Handled = true;
+        return box;
+    }
 
     private void Fill()
     {
-        var shown = ChoiceList.Filter(_items, _filter.Text).ToList();
-        _list.ItemsSource = shown;
-        if (shown.Count > 0 && _list.SelectedItem is null) _list.SelectedIndex = 0;
+        bool filtered = !string.IsNullOrWhiteSpace(_filter.Text);
+        var rows = new AvaloniaList<object>();
+        foreach (var group in ChoiceList.Filter(_items, _filter.Text).GroupBy(c => c.Group))
+        {
+            var items = group.ToList();
+            bool open = true;
+            if (group.Key.Length > 0)
+            {
+                open = filtered || group.Key == _openGroup;
+                rows.Add(new Heading(group.Key, items) { Open = open });
+            }
+            if (open) rows.AddRange(items.Cast<object>());
+        }
+
+        _rows = rows;
+        _list.ItemsSource = rows;
+        _list.SelectedItem = rows.FirstOrDefault(r => r is Choice);
     }
 
     /// <summary>Draw the row under the cursor into the box at the top.</summary>
@@ -184,6 +279,18 @@ public sealed class PickerDialog : Window
 
         using (bmp)
         {
+            if (_beside)
+            {
+                _previewBox.Child = new Image
+                {
+                    Source = SkiaImage.ToAvalonia(bmp),
+                    Stretch = Stretch.Uniform,
+                    StretchDirection = StretchDirection.DownOnly,
+                    Margin = new Avalonia.Thickness(8),
+                };
+                return;
+            }
+
             // Whole-number steps and nearest neighbour, as on the template
             // pane: an enlargement must add no pixel the texture does not have.
             int zoom = 1;
@@ -202,8 +309,8 @@ public sealed class PickerDialog : Window
 
             _previewBox.Child = new ScrollViewer
             {
-                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Content = image,
             };
         }
@@ -211,7 +318,8 @@ public sealed class PickerDialog : Window
 
     private void Accept()
     {
-        if (_list.SelectedItem is Choice c) _result = c.Value;
+        if (_list.SelectedItem is not Choice c) return;
+        _result = c.Value;
         Close();
     }
 
@@ -222,21 +330,32 @@ public sealed class PickerDialog : Window
     /// </summary>
     public static async Task<string?> PickAsync(
         Window owner, string title, IReadOnlyList<Choice> items, string? current,
-        Func<Choice, (SKBitmap?, string)>? preview = null)
+        RenderContext? ctx = null, PickerPreview preview = PickerPreview.None)
     {
-        var dlg = new PickerDialog(title, items, current, preview);
+        // Drawing a window leaves its traces in the context, so not in the one of the main window.
+        using var own = ctx is null || preview != PickerPreview.Event ? null : new RenderContext(ctx.Package,
+            new Core.Render.RenderOptions { ShowEditorHints = false, MarkMissing = false }, ctx.Reference);
+
+        Func<Choice, (SKBitmap?, string)>? shot = ctx is null ? null : preview switch
+        {
+            PickerPreview.Template => c => TemplateShot(ctx, c.Value),
+            PickerPreview.Event => c => EventShot(own!, c),
+            _ => null,
+        };
+        var dlg = new PickerDialog(title, items, current, shot, shot is not null && preview == PickerPreview.Event);
         await dlg.ShowDialog(owner);
         return dlg._result;
     }
 
-    /// <summary>
-    /// The picker for template names, with a picture of the row under the
-    /// cursor. The one place a name and its appearance meet.
-    /// </summary>
-    public static Task<string?> ForTemplates(
-        Window owner, string title, RenderContext ctx, string? current) =>
-        PickAsync(owner, title, ChoiceList.Templates(ctx.Package), current,
-            c => TemplateShot(ctx, c.Value));
+    /// <summary>The window an event opens, and what the event does.</summary>
+    private static (SKBitmap?, string) EventShot(RenderContext ctx, Choice c)
+    {
+        if (WindowEvents.Target(ctx.Package, c.Value) is not { } win)
+            return (null, c.Hint + "\n" + T("This event opens no window."));
+
+        using var drawn = WindowRenderer.Render(ctx, win);
+        return (drawn.Bitmap.Copy(), c.Hint + "\n" + win.Id);
+    }
 
     /// <summary>
     /// Draw one template by name, and say what came of it. "none" is a real

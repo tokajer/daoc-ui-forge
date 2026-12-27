@@ -73,6 +73,10 @@ uses is marked "not used".
 **Keys in the preview:** arrows move by 1 px, with Shift by 10 px. Ctrl+C, X, V
 and D copy, cut, paste and duplicate. Delete, Esc and Ctrl+S do the usual.
 
+**Pickers ("...")** show what is chosen: a template as its picture, an event as the
+window it opens. Events are grouped and found by the game command too (`/bonuses`).
+A field only offers the type of template it can hold.
+
 **Game view (F11)** shows a Full HD screen with the windows a player has open
 in the game, each at its place. "Default layout" (R) restores that arrangement,
 Esc toggles the main menu. Buttons open their windows, X closes them, dragging any
