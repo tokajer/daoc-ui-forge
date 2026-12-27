@@ -210,7 +210,8 @@ public sealed partial class PreviewWindow : Window
     private void OnKey(object? sender, KeyEventArgs e)
     {
         // A field takes its keys itself; only what leaves it or the view is for us.
-        if (_pane.IsKeyboardFocusWithin && e.Key is not (Key.F11 or Key.F4))
+        bool undo = e.Key is Key.Z or Key.Y && e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (_pane.IsKeyboardFocusWithin && !undo && e.Key is not (Key.F11 or Key.F4))
         {
             if (e.Key != Key.Escape) return;
             _stage.Focus();
@@ -396,7 +397,7 @@ public sealed partial class PreviewWindow : Window
     private Picture Draw(WindowDef def, WindowStack.Entry entry, XElement? hovered, bool down)
     {
         var o = _ctx.Options;
-        if (ClientWindows.Render(_ctx, def) is { } drawn)
+        if (ClientWindows.Render(_ctx, def, entry.Page) is { } drawn)
         {
             using var page = drawn;
             var size = new Size(page.Width, page.Height);
@@ -444,6 +445,7 @@ public sealed partial class PreviewWindow : Window
             if (page != item.Def) _stack.Replace(item.Entry, page.Id);
             Refill();
         }
+        else if (WindowEvents.InfoCommand(def) is { } command) ShowInfo(command);
         else if (WindowEvents.Target(_pkg, def) is { } target) Toggle(target);
         else if (FourthQuickbar.BarSwitches(item.Def.Node).FirstOrDefault(s => s.Box == def).Bar is { } bar) ToggleBar(bar);
         else if (WindowEvents.Closes(def))
@@ -455,6 +457,16 @@ public sealed partial class PreviewWindow : Window
         {
             if (!_ctx.Options.Checked.Remove(def)) _ctx.Options.Checked.Add(def);
         }
+    }
+
+    /// <summary>Print the answer of a command into the info window, over what stands there.</summary>
+    private void ShowInfo(string command)
+    {
+        if (Find("info") is not { } def) return;
+        Open(def.Id);
+        _stack.Find(def.Id)!.Info = command;
+        foreach (var area in def.Node.Elements("TextAreaDef")) _ctx.Options.Scrolled.Remove(area);
+        Refill();
     }
 
     private void Edit(Item item, XElement? def)
@@ -721,6 +733,11 @@ public sealed partial class PreviewWindow : Window
             if (!shift && item.Picture.ChatTabs.FirstOrDefault(t => t.Cell.Contains((float)at.X, (float)at.Y)).Name is { } chatTab)
             {
                 item.Entry.ActiveTab = chatTab;
+                _host.Refill();
+            }
+            else if (!shift && ClientBars.PageStep(item.Def, at.X, at.Y) is var step and not 0)
+            {
+                item.Entry.Page = (item.Entry.Page + step + ClientBars.Pages) % ClientBars.Pages;
                 _host.Refill();
             }
             else if (!shift && Grip(item, at)) (_resizing, _grabbedAt) = (item, p);

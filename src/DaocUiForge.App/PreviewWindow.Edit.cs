@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using DaocUiForge.Core.Editing;
 using DaocUiForge.Core.Model;
 using DaocUiForge.Core.Render;
 using DaocUiForge.Core.Settings;
@@ -119,13 +120,23 @@ public sealed partial class PreviewWindow
         _properties.Show(_ctx, item.Def, def);
     }
 
-    /// <summary>Undo or redo. The nodes are new ones afterwards, so nothing is picked any more.</summary>
+    /// <summary>Undo or redo. The nodes are new ones afterwards, so what was picked comes back by its place.</summary>
     private void Step(bool redo)
     {
+        var was = _picked;
+        int at = was?.Def is { } def && _shown is not null ? ElementEditor.ElementsOf(_shown.Node).ToList().IndexOf(def) : -1;
         if (!_host.Step(redo)) return;
+
         (_picked, _shown) = (null, null);
-        _pane.IsVisible = false;
+        if (was is { } old && Find(old.Entry.Id) is { } window)
+        {
+            var again = at < 0 ? null : ElementEditor.ElementsOf(window.Node).ElementAtOrDefault(at);
+            (_picked, _shown) = ((old.Entry, again), window);
+            _properties.Show(_ctx, window, again);
+        }
+        _pane.IsVisible = _picked is not null && _settings.ShowGameInspector;
         _adapters.Clear();
         Refill();
+        _stage.Focus();
     }
 }

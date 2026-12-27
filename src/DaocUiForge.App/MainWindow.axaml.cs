@@ -1512,7 +1512,7 @@ public partial class MainWindow : Window
     private PreviewWindow.Host GameViewHost() => new(
         e =>
         {
-            _undo.Close(e.Structure ? T("Edit the element") : T("Edit a value"));
+            _undo.Close(e.Structure ? T("Edit the element") : T("Edit a value"), FieldControls.Typing);
             if (e.WindowList) FillWindowList(force: true);
             UpdateSaveButtons();
         },
@@ -2271,7 +2271,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnTemplateEdited(object? sender, TemplateEditEventArgs e)
     {
-        _undo.Close(e.ListChanged ? T("Edit the template list") : T("Edit the template"));
+        _undo.Close(e.ListChanged ? T("Edit the template list") : T("Edit the template"), FieldControls.Typing);
         _currentTemplate = e.Entry;
 
         if (e.ListChanged)
@@ -2733,7 +2733,7 @@ public partial class MainWindow : Window
         // is already open and only wants a name (UndoStack, "Use").
         _undo.Close(e.WindowDeleted ? T("Delete the window")
             : e.Structure ? T("Edit the element")
-            : T("Edit a value"));
+            : T("Edit a value"), FieldControls.Typing);
 
         if (e.WindowDeleted)
         {

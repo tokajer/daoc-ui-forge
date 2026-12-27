@@ -201,6 +201,12 @@ public static class FieldControls
     // -----------------------------------------------------------------
 
     /// <summary>
+    /// While a field reports a letter: the visit it was typed in, from entering the field to
+    /// leaving it. Undo takes back a visit as a whole.
+    /// </summary>
+    public static object? Typing { get; private set; }
+
+    /// <summary>
     /// A text field that reports only real changes.
     ///
     /// <para><b>Why the comparison.</b> Attaching the handler after the initial
@@ -213,10 +219,16 @@ public static class FieldControls
     ///
     /// <para>Writing back the same value is not an edit anyway, so the guard is
     /// right on its own terms — this is only where it was noticed.</para>
+    ///
+    /// <para>The undo of the box itself is off: Ctrl+Z belongs to the undo of the package,
+    /// which would otherwise record the undone letters as another edit.</para>
     /// </summary>
     public static TextBox Field(string value, Action<string> onInput)
     {
-        var box = new TextBox { Text = value, FontSize = 12, Padding = new Thickness(6, 3) };
+        var box = new TextBox { Text = value, FontSize = 12, Padding = new Thickness(6, 3), IsUndoEnabled = false };
+
+        object visit = new();
+        box.LostFocus += (_, _) => visit = new object();
 
         string last = value;
         box.TextChanged += (_, _) =>
@@ -224,7 +236,9 @@ public static class FieldControls
             string now = box.Text ?? "";
             if (now == last) return;
             last = now;
+            Typing = box.IsFocused ? visit : null;
             onInput(now);
+            Typing = null;
         };
         return box;
     }

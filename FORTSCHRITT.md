@@ -17,7 +17,7 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 590/590, forge 16/16 green**, smoke test on the current
+**Core 597/597, forge 16/16 green**, smoke test on the current
 `ui-files/custom`: 105 windows, 3837 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
@@ -1763,8 +1763,21 @@ event table lacks 202 events of the client, which `events.json` now has, without
 description. An unknown value is offered as the first row. The property groups
 start folded.
 
-**Open**: undo in a text field goes back one keystroke at a time; the page
-arrows of the quickbars do nothing.
+**Undo in a text field** takes back a whole visit to the field (`UndoStack.Close` with a run,
+`FieldControls.Typing`). The undo of the text box itself is off, it recorded undone letters as new
+edits. In the game view Ctrl+Z works inside the pane too, and the selection stays.
+
+**The page arrows of the quickbars** turn 10 pages, right forward, left back, and go round at both
+ends, as measured in the test client. A page belongs to the session; "Default layout" goes back to 1.
+
+**`/bonuses`, `/realm` and `/relic`** print into the one info window, each over the last, and never
+close it; texts taken from the test client (`infos` in `demo.json`). Buttons and chat both do it.
+
+**Crafting Journal of the package.** The client shows all pages of a custom window until a tab is
+clicked. Two opaque images assigned to a tab that does not exist cover them until then and are gone
+after the first click. Checked in the client; the change is in `ui-files/custom` only.
+
+**Open**: after saving, undo clears the dirty mark although the file on disk differs.
 
 **Pickers.** Events stand under folding headings, the game commands first, each with a
 description; the filter finds `/bonuses`. Beside the list stands the window the event opens.
@@ -1792,8 +1805,8 @@ fourth bar belong to the Eden launcher and could not be compared.
 
 **The fourth quickbar in F11.** Off at the start as on Eden. The check box in the bar, the key 4 and
 the "4" of the options window show it, and `AppSettings.ShowFourthQuickbar` keeps the choice. The
-switches 1 to 3 work the same way. Its place, 50 px below the third, is assumed: the character files
-of Eden do not store it.
+switches 1 to 3 work the same way. It starts 50 px below the third, which
+matches a screenshot of Eden, and stays where the player drags it.
 
 ### 2026-12-27 (20) - measured against the running client, and the game view
 

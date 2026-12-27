@@ -135,13 +135,14 @@ the element selected.
 **Windows** have their own context menu on a right click: transparency of window and
 text, font size, default channel, new, renamed and deleted chat windows, messages and
 channels with their colours. The chat takes text, its two buttons offer channels and
-emoticons, and it can be resized at its corners. The wheel scrolls lists and chats.
+emoticons, and it can be resized at its corners. `/realm`, `/relic` and `/bonuses`
+answer in the info window. The wheel scrolls lists and chats.
 
 **Quickbars** and the row of spell effects are drawn as the client draws them, which
 has no XML for them. The fourth quickbar of the Eden server is optional: "4th quickbar"
 in the bar, the key 4 or the "4" in the options window shows it, and the choice is
 kept. The switches 1 to 3 there show and hide the other bars. Each bar has its key, and
-choosing one that is taken swaps the two.
+choosing one that is taken swaps the two. The arrows turn the ten pages of a bar.
 
 The icons, zone maps and some textures come from an installed game. Its folder is set
 in the settings; without it placeholders stand in.

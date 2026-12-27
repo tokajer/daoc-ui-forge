@@ -68,6 +68,8 @@ public sealed partial class PreviewWindow
             ["font_alpha_value"] = look.FontAlpha.ToString(),
         };
         if (_typed is not null && entry == Chat) texts["chat_entry"] = $"{Channel(entry).Label}: {_typed}|";
+        if (entry.Info is { } info && _ctx.Reference.Infos.TryGetValue(info, out var answer))
+            (texts["info_title"], texts["info_text"]) = (answer[0], answer[1]);
         return texts;
     }
 
@@ -121,6 +123,11 @@ public sealed partial class PreviewWindow
             int cut = text.IndexOf(' ');
             command = (cut < 0 ? text[1..] : text[1..cut]).ToLowerInvariant();
             text = cut < 0 ? "" : text[(cut + 1)..].Trim();
+            if (command is "bonuses" or "realm" or "relic")
+            {
+                ShowInfo(command);
+                return;
+            }
             if (command == "send")
             {
                 cut = text.IndexOf(' ');

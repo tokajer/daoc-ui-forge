@@ -48,6 +48,12 @@ public sealed class WindowStack
         /// <summary>The tab this window shows; null means its first.</summary>
         public string? ActiveTab { get; set; }
 
+        /// <summary>The page of a quickbar, counted from 0.</summary>
+        public int Page { get; set; }
+
+        /// <summary>The command whose answer the info window shows, null for the first one.</summary>
+        public string? Info { get; set; }
+
         /// <summary>The chat tab shown, 0 for all other windows.</summary>
         public int Tab => Math.Max(0, Tabs.FindIndex(t => t == ActiveTab));
 
