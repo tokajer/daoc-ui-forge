@@ -50,17 +50,20 @@ public sealed class PreviewControl : Control
         },
     };
 
-    /// <summary>A hint of the game world behind the window (sky, grass, ground).</summary>
+    /// <summary>
+    /// The stand-in for the game world. Pure greys: most windows are translucent,
+    /// and a coloured backdrop would tint them.
+    /// </summary>
     internal static readonly IBrush GameBackgroundBrush = new LinearGradientBrush
     {
         StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
         EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
         GradientStops =
         {
-            new GradientStop(Color.Parse("#5d7ea0"), 0),
-            new GradientStop(Color.Parse("#7a8f7a"), 0.45),
-            new GradientStop(Color.Parse("#3d4a35"), 0.70),
-            new GradientStop(Color.Parse("#232a1e"), 1),
+            new GradientStop(Color.Parse("#6a6a6a"), 0),
+            new GradientStop(Color.Parse("#565656"), 0.45),
+            new GradientStop(Color.Parse("#363636"), 0.70),
+            new GradientStop(Color.Parse("#202020"), 1),
         },
     };
 

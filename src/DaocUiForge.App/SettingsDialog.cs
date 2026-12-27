@@ -162,7 +162,7 @@ public sealed class SettingsDialog : Window
             v => s.BackdropImage = Blank(v),
             T("Choose a picture to put behind the window"),
             file: true));
-        Note(g, T("Shown when “Game backdrop” is ticked. Without one the backdrop is the painted stand-in: sky, grass, ground and no more."), Faint);
+        Note(g, T("Your own picture for “Game backdrop” and the game view. Scenes from the three realms are there without it."), Faint);
 
         return g;
     }

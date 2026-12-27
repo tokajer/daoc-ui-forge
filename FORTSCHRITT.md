@@ -1769,6 +1769,20 @@ reported a pick), and Esc in the delete question went to the preview behind it.
 HTML original and lay on the border of the window, which looked brown instead of
 the grey the package has.
 
+**The game backdrop is a scene from the game.** The sky and grass gradient of
+the HTML original shone through the translucent windows and turned them brown.
+`src/DaocUiForge.App/Assets/` holds three screenshots without the interface
+(Midgard snow, Albion hills, Hibernia meadows; 1920x1080, taken on the local
+test server). The list beside "Game backdrop" and the one in the bar of the
+game view choose among them, the player's own picture from the settings and no
+picture, which is a grey gradient. `AppSettings.Backdrop` keeps the choice; a
+newly set own picture is taken at once.
+
+**The "+" buttons moved to the lists they add to.** Window, template, texture,
+font and file each sit beside the count of their own tab instead of all five in
+the toolbar. Going back to the windows tab now also restores its count, which
+kept the number of the list shown before.
+
 **Two windows of the package look wrong in the game too**: `custom14_window`
 (crafting) and `custom12_window` (target resists) open with no active tab, so the
 contents of all tabs overlap until one is clicked. The editor shows the first tab.

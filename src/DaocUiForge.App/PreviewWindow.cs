@@ -48,7 +48,7 @@ public sealed class PreviewWindow : Window
 
     private EditRequest? _edit;
 
-    private PreviewWindow(RenderContext ctx, WindowStack stack, IImage? backdrop, IBrush? stageColor)
+    private PreviewWindow(RenderContext ctx, WindowStack stack, PreviewControl look, ComboBox scenes)
     {
         _ctx = ctx;
         _pkg = ctx.Package;
@@ -59,7 +59,7 @@ public sealed class PreviewWindow : Window
         WindowState = WindowState.FullScreen;
         Background = Brushes.Black;
 
-        _stage = new Stage(this, backdrop, stageColor)
+        _stage = new Stage(this, look)
         {
             MaxWidth = ScreenW, MaxHeight = ScreenH, ClipToBounds = true,
         };
@@ -82,6 +82,13 @@ public sealed class PreviewWindow : Window
         var again = BarButton(T("Default layout"), T("Open and place the windows as at the start (R)"));
         again.Click += (_, _) => Arrange();
 
+        scenes.FontSize = 11.5;
+        scenes.Focusable = false;
+        scenes.VerticalAlignment = VerticalAlignment.Center;
+        ToolTip.SetTip(scenes, T("Game backdrop"));
+        scenes.SelectionChanged += (_, _) => _stage.InvalidateVisual();
+        scenes.DropDownClosed += (_, _) => _stage.Focus();
+
         var leave = BarButton(T("Back to the editor (F11)"), null);
         leave.Click += (_, _) => Close();
 
@@ -89,7 +96,7 @@ public sealed class PreviewWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { add, closeAll, again },
+            Children = { add, closeAll, again, scenes },
         };
 
         var right = new StackPanel
@@ -365,9 +372,9 @@ public sealed class PreviewWindow : Window
     /// arrangement survives closing and reopening. Returns what to edit, or null.
     /// </summary>
     public static async Task<EditRequest?> ShowAsync(Window owner, RenderContext ctx, WindowStack stack,
-        IImage? backdrop, IBrush? stageColor)
+        PreviewControl look, ComboBox scenes)
     {
-        var view = new PreviewWindow(ctx, stack, backdrop, stageColor);
+        var view = new PreviewWindow(ctx, stack, look, scenes);
         await view.ShowDialog(owner);
         ctx.Options.Checked.Clear();
         return view._edit;
@@ -397,8 +404,7 @@ public sealed class PreviewWindow : Window
     private sealed class Stage : Control
     {
         private readonly PreviewWindow _host;
-        private readonly IImage? _backdrop;
-        private readonly IBrush _color;
+        private readonly PreviewControl _look;
 
         private IReadOnlyList<Item> _items = Array.Empty<Item>();
 
@@ -408,11 +414,10 @@ public sealed class PreviewWindow : Window
         private (Item Item, XElement Def)? _hot;
         private bool _down;
 
-        public Stage(PreviewWindow host, IImage? backdrop, IBrush? stageColor)
+        public Stage(PreviewWindow host, PreviewControl look)
         {
             _host = host;
-            _backdrop = backdrop;
-            _color = stageColor ?? PreviewControl.GameBackgroundBrush;
+            _look = look;
             Focusable = true;
         }
 
@@ -426,8 +431,8 @@ public sealed class PreviewWindow : Window
         public override void Render(DrawingContext context)
         {
             var full = new Rect(Bounds.Size);
-            if (_backdrop is not null) PreviewControl.DrawCovering(context, _backdrop, full);
-            else context.FillRectangle(_color, full);
+            if (_look.Backdrop is { } picture) PreviewControl.DrawCovering(context, picture, full);
+            else context.FillRectangle(_look.StageOverride ?? PreviewControl.GameBackgroundBrush, full);
 
             using (context.PushRenderOptions(new Avalonia.Media.RenderOptions
                    {

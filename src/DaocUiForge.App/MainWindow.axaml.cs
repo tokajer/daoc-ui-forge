@@ -542,7 +542,39 @@ public partial class MainWindow : Window
         Preview.SelectionColor = ToAvalonia(SettingsDialog.Parse(
             _settings.SelectionColor, new SkiaSharp.SKColor(255, 80, 60)));
 
-        Preview.Backdrop = LoadBackdrop(_settings.BackdropImage);
+        Preview.Backdrop = LoadBackdrop();
+        FillScenes(SceneBox);
+    }
+
+    /// <summary>The scenes on offer, screenshots of the game without its interface.</summary>
+    private static readonly string[] Scenes = { "midgard", "albion", "hibernia" };
+
+    private const string NoScene = "none";
+
+    /// <summary>Fill a list with the backdrops and let it choose among them.</summary>
+    private void FillScenes(ComboBox box)
+    {
+        var choices = new List<(string? Id, string Name)>
+        {
+            ("midgard", T("Midgard, snow")),
+            ("albion", T("Albion, hills")),
+            ("hibernia", T("Hibernia, meadows")),
+            (NoScene, T("No picture")),
+        };
+        if (_settings.BackdropImage is not null) choices.Insert(0, (null, T("Own picture")));
+
+        box.SelectionChanged -= OnScene;
+        box.ItemsSource = choices.Select(c => c.Name).ToList();
+        box.SelectedIndex = Math.Max(0, choices.FindIndex(c => c.Id == _settings.Backdrop));
+        box.Tag = choices;
+        box.SelectionChanged += OnScene;
+    }
+
+    private void OnScene(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ComboBox { SelectedIndex: >= 0 and var i, Tag: List<(string? Id, string Name)> choices }) return;
+        _settings.Backdrop = choices[i].Id;
+        Preview.Backdrop = LoadBackdrop();
     }
 
     private static Color ToAvalonia(SkiaSharp.SKColor c) => Color.FromRgb(c.Red, c.Green, c.Blue);
@@ -552,9 +584,18 @@ public partial class MainWindow : Window
     /// Avalonia cannot decode falls back to the painted stand-in rather than
     /// taking the window down — it is decoration.
     /// </summary>
-    private IImage? LoadBackdrop(string? path)
+    private IImage? LoadBackdrop()
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+        string? path = _settings.BackdropImage;
+        if (_settings.Backdrop == NoScene) return null;
+        if (_settings.Backdrop is not null || path is null)
+        {
+            string scene = Scenes.Contains(_settings.Backdrop) ? _settings.Backdrop! : Scenes[0];
+            return new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(
+                new Uri($"avares://DaocUiForge/Assets/{scene}.jpg")));
+        }
+
+        if (!File.Exists(path)) return null;
         try
         {
             return new Avalonia.Media.Imaging.Bitmap(path);
@@ -568,13 +609,14 @@ public partial class MainWindow : Window
 
     private async void OnSettings(object? sender, RoutedEventArgs e)
     {
-        string? gameWas = _settings.GameFolder;
+        string? gameWas = _settings.GameFolder, pictureWas = _settings.BackdropImage;
         string languageWas = Core.Localization.Strings.Current;
 
         if (await SettingsDialog.EditAsync(this, _settings) is not Core.Settings.AppSettings edited)
             return;
 
         _settings = edited;
+        if (pictureWas != _settings.BackdropImage) _settings.Backdrop = null;
         ApplyLook();
 
         // The whole interface, not only the toolbar: the panels build their
@@ -1402,8 +1444,11 @@ public partial class MainWindow : Window
     {
         if (_context is null || _package is null || _package.Windows.Count == 0) return;
 
-        if (await PreviewWindow.ShowAsync(this, _context, _stack,
-                Preview.Backdrop, Preview.StageOverride) is not { } edit) return;
+        var scenes = new ComboBox();
+        FillScenes(scenes);
+        var edit = await PreviewWindow.ShowAsync(this, _context, _stack, Preview, scenes);
+        FillScenes(SceneBox);
+        if (edit is null) return;
 
         GoToWindow(edit.Window);
         _options.ActiveTab = edit.Tab;
@@ -1749,7 +1794,11 @@ public partial class MainWindow : Window
         if (_package is null) return;
 
         string filter = FilterBox.Text ?? "";
-        if (!force && WindowList.ItemsSource is not null && filter == _lastFilter) return;
+        if (!force && WindowList.ItemsSource is not null && filter == _lastFilter)
+        {
+            SetCount(WindowList.ItemCount, _package.Windows.Count, T("windows"));
+            return;
+        }
         _lastFilter = filter;
 
         var keep = WindowList.SelectedItem as WindowDef ?? _current;
@@ -1796,6 +1845,12 @@ public partial class MainWindow : Window
         TextureList.IsVisible = pane == ListPane.Textures;
         FontList.IsVisible = pane == ListPane.Fonts;
         FileList.IsVisible = pane == ListPane.Files;
+
+        NewWindowButton.IsVisible = pane == ListPane.Windows;
+        NewTemplateButton.IsVisible = pane == ListPane.Templates;
+        NewTextureButton.IsVisible = pane == ListPane.Textures;
+        NewFontButton.IsVisible = pane == ListPane.Fonts;
+        ImportFileButton.IsVisible = pane == ListPane.Files;
 
         FilterBox.Watermark = pane switch
         {

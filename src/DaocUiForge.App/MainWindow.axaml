@@ -25,6 +25,10 @@
       <Setter Property="FontSize" Value="11.5" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="Button.new">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Padding" Value="8,3" />
+    </Style>
     <Style Selector="CheckBox">
       <Setter Property="FontSize" Value="12" />
     </Style>
@@ -61,25 +65,6 @@
                 ToolTip.Tip="Take back the last change (Ctrl+Z)" />
         <Button Margin="0,0,8,4" Name="RedoButton" Content="Redo" IsEnabled="False"
                 ToolTip.Tip="Put back what was taken (Ctrl+Y)" />
-
-        <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
-
-        <!-- #bNewTpl and #mAsset of the original (DAoCEd's AddTemplateAction
-             and AddAssetAction), plus DAoCEd's AddWindowAction, which the
-             original has no counterpart for: a browser cannot create a file. -->
-        <Button Margin="0,0,8,4" Name="NewWindowButton" Content="+ Window…" IsEnabled="False"
-                ToolTip.Tip="Create a custom window in a file of its own" />
-        <Button Margin="0,0,8,4" Name="NewTemplateButton" Content="+ Template" IsEnabled="False"
-                ToolTip.Tip="Create a template in the current file" />
-        <Button Margin="0,0,8,4" Name="NewTextureButton" Content="+ Texture…" IsEnabled="False"
-                ToolTip.Tip="Declare a texture so the XML can refer to it by name" />
-        <!-- DAoCEd's CreateFontAction, done as the format needs it: a
-             &lt;TTFFont&gt; declaration rather than its unfinished JPEG tool. -->
-        <Button Margin="0,0,8,4" Name="NewFontButton" Content="+ Font…" IsEnabled="False"
-                ToolTip.Tip="Declare a TTF font so the XML can refer to it by name" />
-        <!-- DAoCEd's ImportFileAction: copy a file into the package. -->
-        <Button Margin="0,0,8,4" Name="ImportFileButton" Content="+ File…" IsEnabled="False"
-                ToolTip.Tip="Copy a texture or a font into the package" />
 
         <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
 
@@ -138,8 +123,24 @@
         </WrapPanel>
         <TextBox Name="FilterBox" DockPanel.Dock="Top" Margin="0,0,0,2"
                  Watermark="Filter windows…" />
-        <TextBlock Name="ListCount" DockPanel.Dock="Top" Classes="hint"
-                   Margin="2,0,0,4" Text="" />
+        <!-- #bNewTpl and #mAsset of the original (DAoCEd's AddTemplateAction and
+             AddAssetAction) and DAoCEd's AddWindowAction, CreateFontAction and
+             ImportFileAction. Each belongs to its list and shows only there. -->
+        <DockPanel DockPanel.Dock="Top" Margin="2,2,0,6">
+          <Panel DockPanel.Dock="Right">
+            <Button Name="NewWindowButton" Classes="new" Content="+ Window…" IsEnabled="False"
+                    ToolTip.Tip="Create a custom window in a file of its own" ToolTip.ShowOnDisabled="True" />
+            <Button Name="NewTemplateButton" Classes="new" Content="+ Template" IsEnabled="False" IsVisible="False"
+                    ToolTip.Tip="Create a template in the current file" />
+            <Button Name="NewTextureButton" Classes="new" Content="+ Texture…" IsEnabled="False" IsVisible="False"
+                    ToolTip.Tip="Declare a texture so the XML can refer to it by name" />
+            <Button Name="NewFontButton" Classes="new" Content="+ Font…" IsEnabled="False" IsVisible="False"
+                    ToolTip.Tip="Declare a TTF font so the XML can refer to it by name" />
+            <Button Name="ImportFileButton" Classes="new" Content="+ File…" IsEnabled="False" IsVisible="False"
+                    ToolTip.Tip="Copy a texture or a font into the package" />
+          </Panel>
+          <TextBlock Name="ListCount" Classes="hint" Text="" />
+        </DockPanel>
 
         <!-- All five fill the same space; only one is visible at a time. -->
         <Grid>
@@ -170,6 +171,8 @@
                       Margin="0,0,10,0" />
             <CheckBox Name="BackgroundCheck" Content="Game backdrop"
                       Margin="0,0,10,0" />
+            <ComboBox Name="SceneBox" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"
+                      IsVisible="{Binding #BackgroundCheck.IsChecked}" />
             <CheckBox Name="SampleDataCheck" Content="Sample data" IsChecked="True"
                       Margin="0,0,10,0" />
             <CheckBox Name="MissingCheck" Content="Mark missing" IsChecked="True"
