@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using DaocUiForge.Core.Model;
 using DaocUiForge.Core.Reference;
 using DaocUiForge.Core.Render;
+using DaocUiForge.Core.Settings;
 using SkiaSharp;
 using static DaocUiForge.Core.Localization.Strings;
 
@@ -16,8 +17,9 @@ namespace DaocUiForge.App;
 /// <summary>
 /// The game view: a Full HD screen at 1:1, with the package's windows behaving the way
 /// they do in game. Escape brings up the main menu, its buttons open the other
-/// windows, the X closes one, the title zone drags it, tabs switch. DAoCEd's
-/// <c>PreviewAction</c> and <c>WindowStack</c>, made to work.
+/// windows, the X closes one, tabs switch. DAoCEd's <c>PreviewAction</c> and
+/// <c>WindowStack</c>, made to work. Two things are for the editor's sake: any spot
+/// drags a window, and a click shows the properties of what is there.
 ///
 /// <para>A right click opens the context menu of the window as in game. With Ctrl it
 /// leaves for the editor with that very element selected: find something out of place
@@ -50,8 +52,11 @@ public sealed partial class PreviewWindow : Window
 
     private EditRequest? _edit;
 
-    private PreviewWindow(RenderContext ctx, WindowStack stack, PreviewControl look, ComboBox scenes, TestValues tests)
+    private PreviewWindow(RenderContext ctx, WindowStack stack, PreviewControl look, ComboBox scenes, TestValues tests,
+        AppSettings settings, Host host)
     {
+        _settings = settings;
+        _host = host;
         _ctx = ctx;
         _pkg = ctx.Package;
         _stack = stack;
@@ -106,7 +111,7 @@ public sealed partial class PreviewWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { add, closeAll, again, values, _play, scenes },
+            Children = { add, closeAll, again, values, _play, _editing, scenes },
         };
 
         var right = new StackPanel
@@ -141,7 +146,9 @@ public sealed partial class PreviewWindow : Window
             Child = row,
         };
 
-        Content = new Grid { Children = { _stage, _bar } };
+        BuildPane();
+        _bar.SizeChanged += (_, _) => _pane.Margin = new Thickness(0, 0, 0, _bar.Bounds.Height);
+        Content = new Grid { Children = { _stage, _pane, _bar } };
 
         KeyDown += OnKey;
         TextInput += (_, e) =>
@@ -200,6 +207,14 @@ public sealed partial class PreviewWindow : Window
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        // A field takes its keys itself; only what leaves it or the view is for us.
+        if (_pane.IsKeyboardFocusWithin && e.Key is not (Key.F11 or Key.F4))
+        {
+            if (e.Key != Key.Escape) return;
+            _stage.Focus();
+            e.Handled = true;
+            return;
+        }
         if (TypeKey(e.Key))
         {
             e.Handled = true;
@@ -222,6 +237,18 @@ public sealed partial class PreviewWindow : Window
             case Key.Escape:
             case Key.F11:
                 Close();
+                break;
+
+            case Key.Z when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                Step(redo: e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                break;
+
+            case Key.Y when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                Step(redo: true);
+                break;
+
+            case Key.F4:
+                ShowPane(!_settings.ShowGameInspector);
                 break;
 
             case Key.Enter:
@@ -349,7 +376,7 @@ public sealed partial class PreviewWindow : Window
             _chips.Children.Add(chip);
         }
 
-        _hint.Text = T("Esc main menu  ·  Enter chat  ·  Right click with Ctrl: edit, with Shift: value  ·  H hides this bar");
+        _hint.Text = T("Click: properties  ·  Drag: move the window  ·  Shift + right click: value  ·  Esc main menu  ·  H hides this bar");
     }
 
     /// <summary>
@@ -364,7 +391,7 @@ public sealed partial class PreviewWindow : Window
             using var page = drawn;
             var size = new Size(page.Width, page.Height);
             return new Picture(SkiaImage.ToAvalonia(page), size, default, Array.Empty<RenderedElement>(),
-                SKRect.Empty, default, null, Array.Empty<(string, SKRect)>());
+                SKRect.Empty, null, Array.Empty<(string, SKRect)>());
         }
 
         var was = (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar);
@@ -381,7 +408,7 @@ public sealed partial class PreviewWindow : Window
             using var r = WindowRenderer.Render(_ctx, def, entry.Size, entry.Tabs);
             return new Picture(SkiaImage.ToAvalonia(r.Bitmap), new Size(r.Bitmap.Width, r.Bitmap.Height),
                 new Point(r.Origin.X, r.Origin.Y), r.Elements, r.CloseBox,
-                new Size(r.Chrome.TitleWidth, r.Chrome.TitleHeight), r.ActiveTab, r.ChatTabs);
+                r.ActiveTab, r.ChatTabs);
         }
         finally
         {
@@ -447,10 +474,13 @@ public sealed partial class PreviewWindow : Window
     /// arrangement survives closing and reopening. Returns what to edit, or null.
     /// </summary>
     public static async Task<EditRequest?> ShowAsync(Window owner, RenderContext ctx, WindowStack stack,
-        PreviewControl look, ComboBox scenes, TestValues tests)
+        PreviewControl look, ComboBox scenes, TestValues tests, AppSettings settings, PropertyEditor editor, Host host)
     {
-        var view = new PreviewWindow(ctx, stack, look, scenes, tests);
+        var view = new PreviewWindow(ctx, stack, look, scenes, tests, settings, host);
+        // One clipboard for both.
+        view._properties.Clipboard = editor.Clipboard;
         await view.ShowDialog(owner);
+        editor.Clipboard = view._properties.Clipboard;
         ctx.Options.Checked.Clear();
         ctx.Options.Picked.Clear();
         ctx.Options.Toggled.Clear();
@@ -464,7 +494,7 @@ public sealed partial class PreviewWindow : Window
 
     /// <summary>One drawing pass, copied out so the bitmap can go.</summary>
     private sealed record Picture(IImage Image, Size Size, Point Origin,
-        IReadOnlyList<RenderedElement> Elements, SKRect CloseBox, Size Title, string? ActiveTab,
+        IReadOnlyList<RenderedElement> Elements, SKRect CloseBox, string? ActiveTab,
         IReadOnlyList<(string Name, SKRect Cell)> ChatTabs);
 
     private sealed class Item(WindowStack.Entry entry, WindowDef def, Picture picture)
@@ -507,7 +537,8 @@ public sealed partial class PreviewWindow : Window
         /// <summary>The open menu of a combo box, <c>Row</c> being the one under the mouse.</summary>
         private (XElement Combo, IImage Image, Rect Box, int Row)? _menu;
 
-        private (XElement Def, IImage Image, Rect Box)? _tip;
+        /// <summary>The tooltip, and the element or the spell effect it belongs to.</summary>
+        private (object Of, IImage Image, Rect Box)? _tip;
 
         /// <summary>Where the mouse was last.</summary>
         public Point Mouse { get; private set; }
@@ -545,7 +576,10 @@ public sealed partial class PreviewWindow : Window
                 item.Picture = _host.Draw(item.Def, item.Entry, hot ? _hot!.Value.Def : null, hot && _down);
                 any = true;
             }
-            if (any) InvalidateVisual();
+            if (!any) return;
+            // The time left runs in the tooltip of an effect as well.
+            if (_tip?.Of is int) ShowTip(WindowAt(Mouse), WindowAt(Mouse) is { } over ? Mouse - over.Box.Position : default, again: true);
+            InvalidateVisual();
         }
 
         /// <summary>The adapter of the topmost element there that has one.</summary>
@@ -589,6 +623,13 @@ public sealed partial class PreviewWindow : Window
             {
                 foreach (var item in _items.Concat(_context))
                     context.DrawImage(item.Picture.Image, new Rect(item.Picture.Size), item.Box);
+                if (_host._pane.IsVisible && _host._picked is { } picked && _items.FirstOrDefault(i => i.Entry == picked.Entry) is { } marked)
+                {
+                    var el = marked.Picture.Elements.FirstOrDefault(x => ReferenceEquals(x.Def, picked.Def));
+                    var box = el is null ? new Rect(marked.Entry.Position, DeclaredSize(marked))
+                        : new Rect(marked.Box.X + el.Bounds.Left, marked.Box.Y + el.Bounds.Top, el.Bounds.Width, el.Bounds.Height);
+                    context.DrawRectangle(null, _look.SelectionPen, box.Deflate(0.5));
+                }
                 if (_menu is { } menu) context.DrawImage(menu.Image, new Rect(menu.Box.Size), menu.Box);
                 if (_tip is { } tip) context.DrawImage(tip.Image, new Rect(tip.Box.Size), tip.Box);
             }
@@ -649,11 +690,15 @@ public sealed partial class PreviewWindow : Window
                 return;
             }
 
+            _pressedAt = p;
+            _host.Pick(item, PreviewControl.TopmostAt(item.Picture.Elements, at)?.Def);
+
             // Raised: the list order changed, the pictures did not.
             _items = _items.Where(i => i != item).Append(item).ToList();
             InvalidateVisual();
 
-            // Shift moves a window by any spot, also by one that would react to a click.
+            // Any spot moves the window, a control once it is dragged. With Shift also a
+            // slider, a tab or whatever else reacts to the press alone.
             bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
             if (!shift && item.Picture.ChatTabs.FirstOrDefault(t => t.Cell.Contains((float)at.X, (float)at.Y)).Name is { } chatTab)
             {
@@ -673,17 +718,31 @@ public sealed partial class PreviewWindow : Window
                 _down = true;
                 SetHot((item, def), force: true);
             }
-            else if (shift || Drags(item, at))
-            {
-                _dragging = item.Entry;
-                _grabbedAt = p - item.Entry.Position;
-            }
+            else Take(item, p);
+        }
+
+        /// <summary>Where the left button went down.</summary>
+        private Point _pressedAt;
+
+        private void Take(Item item, Point p)
+        {
+            _dragging = item.Entry;
+            _grabbedAt = p - item.Entry.Position;
         }
 
         protected override void OnPointerMoved(PointerEventArgs e)
         {
             base.OnPointerMoved(e);
-            var p = e.GetPosition(this);
+            var p = Mouse = e.GetPosition(this);
+
+            // A control that is dragged takes the window along instead of being clicked.
+            if (_down && _hot is { } held && !_context.Contains(held.Item)
+                && (Math.Abs(p.X - _pressedAt.X) >= 5 || Math.Abs(p.Y - _pressedAt.Y) >= 5))
+            {
+                _down = false;
+                SetHot(null, force: true);
+                Take(held.Item, _pressedAt);
+            }
 
             if (_dragging is not null)
             {
@@ -827,11 +886,22 @@ public sealed partial class PreviewWindow : Window
         }
 
         /// <summary>The tooltip stands beside the window: left of it, or right where there is no room.</summary>
-        private void ShowTip(Item? item, Point at)
+        private void ShowTip(Item? item, Point at, bool again = false)
         {
+            if (item?.Def == ClientBars.Effects && ClientBars.EffectAt(_host._ctx, at.X) is { } effect)
+            {
+                int place = (int)(at.X / item.Box.Height);
+                if (!again && _tip?.Of is int shown && shown == place) return;
+                using var bmp = Overlays.Tooltip(_host._ctx, effect);
+                _tip = (place, SkiaImage.ToAvalonia(bmp), new Rect(
+                    Math.Min(item.Box.X + place * item.Box.Height, Bounds.Width - bmp.Width),
+                    item.Box.Bottom + bmp.Height < Bounds.Height ? item.Box.Bottom + 1 : item.Box.Y - bmp.Height, bmp.Width, bmp.Height));
+                InvalidateVisual();
+                return;
+            }
             var over = item?.Picture.Elements.LastOrDefault(el => el.Visible
                 && el.Bounds.Contains((float)at.X, (float)at.Y) && Xml.Tx(el.Def, "ToolTipID").Length > 0);
-            if (ReferenceEquals(over?.Def, _tip?.Def)) return;
+            if (ReferenceEquals(over?.Def, _tip?.Of)) return;
 
             _tip = null;
             if (over is not null)
@@ -899,19 +969,6 @@ public sealed partial class PreviewWindow : Window
                 && (el.Tag == "TabsDef" ? el.TabAt(x, y) is not null
                     : el.Tag is "CheckBoxDef" or "ButtonDef" or "InvisibleButtonDef"
                         or "HorizontalResizeButtonDef" or "HorizontalResizeImageButtonDef"))?.Def;
-        }
-
-        /// <summary>
-        /// By the title zone, or by the grip in the corner. A window that declares
-        /// neither could not be moved at all, so it moves by any free spot.
-        /// </summary>
-        private static bool Drags(Item item, Point at)
-        {
-            var title = item.Picture.Title;
-            var inside = at - item.Picture.Origin;
-            return title.Width <= 0 || title.Height <= 0
-                || new Rect(title).Contains(inside)
-                || new Rect(0, 0, 14, 14).Contains(inside);
         }
     }
 }

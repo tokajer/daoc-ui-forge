@@ -17,7 +17,7 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 552/552, forge 15/15 green**, smoke test on the current
+**Core 560/560, forge 15/15 green**, smoke test on the current
 `ui-files/custom`: 105 windows, 3843 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
@@ -1734,6 +1734,25 @@ ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-12-27 (21) - a logo, a property grid, clicking and dragging in F11
+
+**Tooltips and combat text come from the client.** A stat shows total, base and
+the buff in green or the debuff in red (the client writes "--8"), an effect icon
+its spell with the time left. The combat window shows its own buffer, and the
+simulation writes the client's lines into it.
+
+**Dragging moves the window**, in the editor and in F11. Ctrl + drag or "Move
+elements" moves the element. A click selects; in F11 the properties open beside
+the window (`PreviewWindow.Edit.cs`). The pane is a grid with lines like DAoCEd's.
+
+**Logo**: `Assets/logo.svg/.png/.ico`. The `Window` style sets it for every
+window, `ApplicationIcon` for the exe, `vpk --icon` for setup and AppImage. A
+bare Xvfb shows no `_NET_WM_ICON`: Avalonia only uses atoms that exist, and
+without a window manager they do not.
+
+**Open**: undo in a text field goes back one keystroke at a time; the page
+arrows of the quickbars do nothing; Eden's fourth quickbar is missing in F11.
 
 ### 2026-12-27 (20) - measured against the running client, and the game view
 

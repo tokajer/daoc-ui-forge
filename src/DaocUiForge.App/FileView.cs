@@ -41,7 +41,7 @@ public sealed class FileView : UserControl
     /// <summary>Rebuild the whole panel for this file.</summary>
     public void Show(RenderContext? ctx, PackageFile? file)
     {
-        var stack = new StackPanel { Spacing = 8 };
+        var stack = new StackPanel();
 
         if (ctx is null || file is null)
         {
@@ -51,7 +51,7 @@ public sealed class FileView : UserControl
                 Foreground = Dim,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(4, 6, 4, 6),
+                Margin = new Thickness(8),
             });
         }
         else

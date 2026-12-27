@@ -73,6 +73,9 @@ public sealed class PreviewControl : Control
     private IPen _selectionPen =
         new Pen(new SolidColorBrush(Color.FromArgb(242, 255, 80, 60)), 1);
 
+    /// <summary>The frame around what is selected.</summary>
+    public IPen SelectionPen => _selectionPen;
+
     private IBrush _selectionFill = new SolidColorBrush(Color.FromArgb(41, 255, 80, 60));
 
     private IBrush? _stageOverride;
@@ -208,6 +211,24 @@ public sealed class PreviewControl : Control
                         _imageSize.Height * Zoom + 2 * StageMargin);
     }
 
+    /// <summary>How far the window was dragged from its place at the upper left.</summary>
+    private Vector _moved;
+
+    /// <summary>Does a drag move the element under the mouse rather than the window?</summary>
+    public bool MovesElements { get; set; }
+
+    /// <summary>Where the window is drawn. It stays on the stage, also when that becomes smaller.</summary>
+    private Point Origin
+    {
+        get
+        {
+            double Axis(double moved, double stage, double window) =>
+                Math.Round(Math.Clamp(StageMargin + moved, 0, Math.Max(StageMargin, stage - window)));
+            return new Point(Axis(_moved.X, Bounds.Width, _imageSize.Width * Zoom),
+                Axis(_moved.Y, Bounds.Height, _imageSize.Height * Zoom));
+        }
+    }
+
     public override void Render(DrawingContext context)
     {
         var full = new Rect(Bounds.Size);
@@ -218,8 +239,8 @@ public sealed class PreviewControl : Control
         if (ShowGrid) DrawGrid(context, full);
         if (_image is null) return;
 
-        var dest = new Rect(StageMargin, StageMargin,
-            _imageSize.Width * Zoom, _imageSize.Height * Zoom);
+        var dest = new Rect(Origin,
+            new Size(_imageSize.Width * Zoom, _imageSize.Height * Zoom));
 
         // Scale without smoothing: one window pixel stays a recognisable
         // block. Interpolation would blur exactly what is being inspected.
@@ -236,9 +257,9 @@ public sealed class PreviewControl : Control
         if (Selected is not null) DrawSelection(context, Selected);
 
         if (_guideX is { } gx)
-            context.DrawLine(GuidePen, new Point(StageMargin + gx * Zoom, 0), new Point(StageMargin + gx * Zoom, Bounds.Height));
+            context.DrawLine(GuidePen, new Point(Origin.X + gx * Zoom, 0), new Point(Origin.X + gx * Zoom, Bounds.Height));
         if (_guideY is { } gy)
-            context.DrawLine(GuidePen, new Point(0, StageMargin + gy * Zoom), new Point(Bounds.Width, StageMargin + gy * Zoom));
+            context.DrawLine(GuidePen, new Point(0, Origin.Y + gy * Zoom), new Point(Bounds.Width, Origin.Y + gy * Zoom));
     }
 
     /// <summary>
@@ -278,15 +299,15 @@ public sealed class PreviewControl : Control
             context.DrawRectangle(Brushes.White, _selectionPen, box);
     }
 
-    private Rect ToScreen(SKRect b) => new(StageMargin + b.Left * Zoom, StageMargin + b.Top * Zoom,
+    private Rect ToScreen(SKRect b) => new(Origin.X + b.Left * Zoom, Origin.Y + b.Top * Zoom,
         Math.Max(1, b.Width * Zoom), Math.Max(1, b.Height * Zoom));
 
     /// <summary>Where a point of this control went when the zoom changed from <paramref name="was"/>.</summary>
     public Point Rescale(Point p, double was) => new(
-        (p.X - StageMargin) * Zoom / was + StageMargin, (p.Y - StageMargin) * Zoom / was + StageMargin);
+        (p.X - Origin.X) * Zoom / was + Origin.X, (p.Y - Origin.Y) * Zoom / was + Origin.Y);
 
     /// <summary>From a point on this control to a pixel of the image.</summary>
-    private Point ToImage(Point p) => new((p.X - StageMargin) / Zoom, (p.Y - StageMargin) / Zoom);
+    private Point ToImage(Point p) => new((p.X - Origin.X) / Zoom, (p.Y - Origin.Y) / Zoom);
 
     // -----------------------------------------------------------------
     // Editing with the mouse
@@ -303,6 +324,9 @@ public sealed class PreviewControl : Control
     public sealed record EdgeDrag(RenderedElement Element, double Left, double Top, double Right, double Bottom);
 
     private sealed record Drag(RenderedElement Element, Edge Edges, Point From, SKRect Box);
+
+    /// <summary>The window as a whole is held: where the mouse took it, and where it was.</summary>
+    private (Point From, Point Origin, bool Moved)? _windowDrag;
 
     private Drag? _drag;
     private EdgeDrag? _sent;
@@ -398,6 +422,18 @@ public sealed class PreviewControl : Control
             return;
         }
 
+        if (left && !MovesElements && !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            // Only the release picks: dragging the window keeps the selection.
+            if (at.X < 0 || at.Y < 0 || at.X >= _imageSize.Width || at.Y >= _imageSize.Height) Pick(null);
+            else
+            {
+                _windowDrag = (p, Origin, false);
+                e.Pointer.Capture(this);
+            }
+            return;
+        }
+
         // What is selected can be dragged even where something else covers it,
         // so the press keeps it and only the release picks anew.
         if (Selected is null || !Contains(Selected, at)) Pick(top);
@@ -426,6 +462,19 @@ public sealed class PreviewControl : Control
         base.OnPointerMoved(e);
         var p = e.GetPosition(this);
 
+        if (_windowDrag is { } held)
+        {
+            var off = p - held.From;
+            if (!held.Moved && Math.Abs(off.X) < 4 && Math.Abs(off.Y) < 4) return;
+            _windowDrag = held with { Moved = true };
+            _moved = held.Origin + off - new Point(StageMargin, StageMargin);
+            // Not further than it can go, or it would hang there on the way back.
+            _moved = Origin - new Point(StageMargin, StageMargin);
+            SetCursor(StandardCursorType.SizeAll);
+            InvalidateVisual();
+            return;
+        }
+
         if (_drag is null)
         {
             var at = ToImage(p);
@@ -437,7 +486,8 @@ public sealed class PreviewControl : Control
                 HoverChanged?.Invoke(this, over);
             }
             var edges = GripAt(p);
-            if (edges == Edge.None && Selected is not null && Contains(Selected, at)) edges = Edge.All;
+            if (edges == Edge.None && Selected is not null && Contains(Selected, at)
+                && (MovesElements || e.KeyModifiers.HasFlag(KeyModifiers.Control))) edges = Edge.All;
             SetCursor(CursorOf(edges));
             return;
         }
@@ -525,6 +575,13 @@ public sealed class PreviewControl : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (_windowDrag is { } held)
+        {
+            _windowDrag = null;
+            e.Pointer.Capture(null);
+            if (!held.Moved) PickAt(e.GetPosition(this), Selected);
+            return;
+        }
         if (_drag is not { } drag) return;
 
         _drag = null;
@@ -541,16 +598,26 @@ public sealed class PreviewControl : Control
         }
         if (drag.Edges != Edge.All) return;
 
-        // A click after all. On a tab it switches; the same spot once more
-        // reaches the element underneath.
-        var p = e.GetPosition(this);
+        PickAt(e.GetPosition(this), drag.Element);
+    }
+
+    /// <summary>
+    /// A click after all. On a tab it switches; the same spot once more reaches the
+    /// element underneath <paramref name="held"/>.
+    /// </summary>
+    private void PickAt(Point p, RenderedElement? held)
+    {
         var at = ToImage(p);
         var under = At(_elements, at).ToList();
-        if (under.Count == 0) return;
+        if (under.Count == 0)
+        {
+            Pick(null);
+            return;
+        }
 
         bool again = Math.Abs(p.X - _lastClick.X) < 4 && Math.Abs(p.Y - _lastClick.Y) < 4;
         _lastClick = p;
-        Pick(again ? under[(under.IndexOf(drag.Element) + 1) % under.Count] : under[0]);
+        Pick(again && held is not null ? under[(under.IndexOf(held) + 1) % under.Count] : under[0]);
 
         if (Selected?.TabAt((float)at.X, (float)at.Y) is { } tab) TabPicked?.Invoke(this, tab);
     }

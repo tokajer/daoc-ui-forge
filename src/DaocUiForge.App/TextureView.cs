@@ -57,7 +57,7 @@ public sealed class TextureView : UserControl
         _ctx = ctx;
         _entry = entry;
 
-        var stack = new StackPanel { Spacing = 8 };
+        var stack = new StackPanel();
 
         if (ctx is null || entry is null)
         {
@@ -67,7 +67,7 @@ public sealed class TextureView : UserControl
                 Foreground = Dim,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(4, 6, 4, 6),
+                Margin = new Thickness(8),
             });
         }
         else

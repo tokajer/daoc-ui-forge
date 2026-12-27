@@ -44,7 +44,7 @@ public sealed class FontView : UserControl
     /// <summary>Rebuild the whole panel for this font.</summary>
     public void Show(RenderContext? ctx, FontEntry? entry)
     {
-        var stack = new StackPanel { Spacing = 8 };
+        var stack = new StackPanel();
 
         if (ctx is null || entry is null)
         {
@@ -54,7 +54,7 @@ public sealed class FontView : UserControl
                 Foreground = Dim,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(4, 6, 4, 6),
+                Margin = new Thickness(8),
             });
         }
         else

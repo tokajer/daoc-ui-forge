@@ -166,6 +166,7 @@
                     Width="110" VerticalAlignment="Center" Margin="0,0,6,0" />
             <TextBlock Name="ZoomText" Classes="hint" Text="100%" Width="42"
                        Margin="0,0,10,0" />
+            <CheckBox Name="MoveCheck" Content="Move elements" Margin="0,0,10,0" />
             <CheckBox Name="GridCheck" Content="Grid" IsChecked="True"
                       Margin="0,0,10,0" />
             <CheckBox Name="BackgroundCheck" Content="Game backdrop"
@@ -211,17 +212,16 @@
       <!-- Right: the editor for whatever is selected on the left. -->
       <Button Name="ShowInspectorButton" Grid.Column="4" Classes="tool small only" Tag="{StaticResource IconShow}"
               VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,8,0,0" IsVisible="False" />
-      <Border Name="InspectorPane" Grid.Column="4" Margin="4,8,8,8" Padding="8"
-              Background="{x:Static app:Palette.Surface}" CornerRadius="8">
-      <DockPanel>
-        <DockPanel DockPanel.Dock="Top" Margin="2,0,0,8">
+      <DockPanel Name="InspectorPane" Grid.Column="4" Margin="4,8,8,8">
+        <DockPanel DockPanel.Dock="Top" Margin="2,0,0,6">
           <Button Name="HideInspectorButton" DockPanel.Dock="Right" Classes="tool small only" Tag="{StaticResource IconHide}" />
-          <TextBlock Name="InspectorTitle" FontSize="12.5" Margin="2,0,0,0" Text="Properties"
+          <TextBlock Name="InspectorTitle" FontSize="12.5" Margin="5,0,0,0" Text="Properties"
                      Foreground="{x:Static app:Palette.AccentText}" VerticalAlignment="Center" />
         </DockPanel>
         <!-- All five fill the same space; only one is visible at a time. The
              template, texture, font and file editors take the place of the
              properties, exactly as they write into #insp in the original. -->
+        <Border Background="{x:Static app:Palette.Surface}" CornerRadius="8" ClipToBounds="True">
         <Grid>
           <app:PropertyEditor Name="Properties" />
           <app:TemplateEditor Name="TemplateInspector" IsVisible="False" />
@@ -229,8 +229,8 @@
           <app:FontView Name="FontInspector" IsVisible="False" />
           <app:FileView Name="FileInspector" IsVisible="False" />
         </Grid>
+        </Border>
       </DockPanel>
-      </Border>
 
     </Grid>
   </DockPanel>

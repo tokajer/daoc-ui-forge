@@ -63,17 +63,32 @@ public static class FieldControls
     // Layout
     // -----------------------------------------------------------------
 
-    public static Grid NewRows() => new()
+    public static Grid NewRows() => new() { ColumnDefinitions = new ColumnDefinitions("2*,3*") };
+
+    /// <summary>A cell of the grid, with a line below it.</summary>
+    private static Border Cell(Control content, bool label = false) => new()
     {
-        ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-        Margin = new Thickness(0, 4, 0, 0),
+        Classes = { "cell" },
+        BorderBrush = Palette.Outline,
+        BorderThickness = new Thickness(0, 0, label ? 1 : 0, 1),
+        MinHeight = 26,
+        Child = content,
     };
+
+    private static void Add(Grid g, Control cell, int column, int span = 1)
+    {
+        Grid.SetRow(cell, g.RowDefinitions.Count - 1);
+        Grid.SetColumn(cell, column);
+        Grid.SetColumnSpan(cell, span);
+        g.Children.Add(cell);
+    }
 
     /// <summary>The groups folded by a click on their title. They stay so for every element.</summary>
     private static readonly HashSet<string> Folded = new();
 
+    /// <summary>A section of the grid: a line with the title, and the rows below it.</summary>
     /// <param name="id">What a folded group is remembered by, where the title is a name.</param>
-    public static Border Group(string title, Grid rows, string? id = null)
+    public static Control Group(string title, Grid rows, string? id = null)
     {
         id ??= title;
         rows.IsVisible = !Folded.Contains(id);
@@ -81,25 +96,29 @@ public static class FieldControls
         var arrow = new PathIcon
         {
             Data = Geometry.Parse("M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"),
-            Width = 12, Height = 12, Foreground = Faint,
+            Width = 12, Height = 12, Foreground = Faint, Margin = new Thickness(0, 0, 6, 0),
             RenderTransform = rows.IsVisible ? null : new RotateTransform(-90),
         };
-        DockPanel.SetDock(arrow, Dock.Right);
-        var head = new DockPanel
+        DockPanel.SetDock(arrow, Dock.Left);
+        var head = new Border
         {
-            Background = Brushes.Transparent,
+            Background = GroupBrush,
+            BorderBrush = Palette.Outline,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(6, 5),
             Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
-            Children =
+            Child = new DockPanel
             {
-                arrow,
-                new TextBlock
+                Children =
                 {
-                    Text = title.ToUpperInvariant(),
-                    Foreground = HeadBrush,
-                    FontSize = 11,
-                    FontWeight = FontWeight.SemiBold,
-                    LetterSpacing = 0.6,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    arrow,
+                    new TextBlock
+                    {
+                        Text = title,
+                        Foreground = HeadBrush,
+                        FontSize = 12,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                    },
                 },
             },
         };
@@ -111,17 +130,7 @@ public static class FieldControls
             arrow.RenderTransform = rows.IsVisible ? null : new RotateTransform(-90);
         };
 
-        var stack = new StackPanel();
-        stack.Children.Add(head);
-        stack.Children.Add(rows);
-
-        return new Border
-        {
-            Background = GroupBrush,
-            Padding = new Thickness(12, 10),
-            CornerRadius = new CornerRadius(8),
-            Child = stack,
-        };
+        return new StackPanel { Children = { head, rows } };
     }
 
     /// <summary>What is shown on the left, what can be done with it on the right.</summary>
@@ -131,7 +140,7 @@ public static class FieldControls
         bar.Children.AddRange(actions);
         DockPanel.SetDock(tag, Dock.Left);
         tag.VerticalAlignment = VerticalAlignment.Center;
-        return new DockPanel { Children = { tag, bar } };
+        return new DockPanel { Margin = new Thickness(6), Children = { tag, bar } };
     }
 
     /// <summary>A flat button with a symbol, as above the lists on the left.</summary>
@@ -146,56 +155,46 @@ public static class FieldControls
 
     public static void Row(Grid g, string label, Control control)
     {
-        int r = g.RowDefinitions.Count;
         g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
         var text = new TextBlock
         {
             Text = label,
             Foreground = Dim,
-            FontSize = 11.5,
-            MinWidth = 76,
+            FontSize = 12,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 2, 8, 2),
+            Margin = new Thickness(8, 2),
         };
-        Grid.SetRow(text, r);
-        Grid.SetColumn(text, 0);
+        ToolTip.SetTip(text, label);
+        Add(g, Cell(text, label: true), 0);
 
-        control.Margin = new Thickness(0, 2, 0, 2);
-        Grid.SetRow(control, r);
-        Grid.SetColumn(control, 1);
-
-        g.Children.Add(text);
-        g.Children.Add(control);
+        // A field fills its cell, anything else keeps off the lines.
+        if (control is not (TextBox or DockPanel)) control.Margin = new Thickness(6, 2);
+        // Its template holds the box in a 32 px high part.
+        if (control is CheckBox) control.Margin = new Thickness(6, -3);
+        Add(g, Cell(control), 1);
     }
 
     public static void Wide(Grid g, Control control)
     {
-        int r = g.RowDefinitions.Count;
         g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        Grid.SetRow(control, r);
-        Grid.SetColumn(control, 0);
-        Grid.SetColumnSpan(control, 2);
-        g.Children.Add(control);
+        if (control.Margin == default && control is not TextBox) control.Margin = new Thickness(6, 4);
+        Add(g, control, 0, 2);
     }
 
-    /// <summary>A dim note under a field — a sample value, a warning, a description.</summary>
+    /// <summary>A dim note under a field: a sample value, a warning, a description.</summary>
     public static void Note(Grid g, string text, IBrush brush)
     {
-        int r = g.RowDefinitions.Count;
         g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-
-        var block = new TextBlock
+        Add(g, Cell(new TextBlock
         {
             Text = text,
             Foreground = brush,
             FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 4),
-        };
-        Grid.SetRow(block, r);
-        Grid.SetColumn(block, 1);
-        g.Children.Add(block);
+            Margin = new Thickness(8, 3),
+        }), 0, 2);
     }
 
     // -----------------------------------------------------------------
@@ -301,7 +300,7 @@ public static class FieldControls
                 Convert.ToByte(v[..2], 16), Convert.ToByte(v.Substring(2, 2), 16),
                 Convert.ToByte(v.Substring(4, 2), 16), get().Alpha));
         });
-        hex.Width = 92;
+        hex.Width = 70;
         ToolTip.SetTip(hex, T("Hex value, e.g. #c8a04a"));
 
         var panel = new StackPanel { Orientation = Orientation.Horizontal };
@@ -315,7 +314,7 @@ public static class FieldControls
             var c = get();
             Push(c.WithAlpha((byte)Math.Clamp((int)RenderMath.Num(text, 255), 0, 255)));
         });
-        opacity.Width = 56;
+        opacity.Width = 44;
         opacity.Margin = new Thickness(6, 0, 0, 0);
         ToolTip.SetTip(opacity, T("Opacity (0–255)"));
 

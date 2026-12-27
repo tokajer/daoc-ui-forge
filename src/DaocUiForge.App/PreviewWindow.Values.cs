@@ -44,6 +44,7 @@ public sealed partial class PreviewWindow
 
     private bool Shows(WindowDef def, IReadOnlySet<string> changed)
     {
+        if (def.Id.Equals("chat", StringComparison.OrdinalIgnoreCase) && changed.Contains(Simulation.LogChanged)) return true;
         if (def == ClientBars.Effects) return changed.Contains(Simulation.EffectsChanged);
         if (!_adapters.TryGetValue(def, out var names))
             _adapters[def] = names = def.Node.Descendants()

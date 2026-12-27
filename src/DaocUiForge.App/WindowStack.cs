@@ -26,7 +26,7 @@ public sealed class WindowStack
     /// <summary>One entry: which window, and where its top-left corner is.</summary>
     public sealed class Entry
     {
-        public required string Id { get; init; }
+        public required string Id { get; set; }
 
         public Point Position { get; set; }
 

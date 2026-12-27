@@ -72,7 +72,7 @@ public sealed class TemplateEditor : UserControl
         _pkg = ctx?.Package;
         _entry = entry;
 
-        var stack = new StackPanel { Spacing = 8 };
+        var stack = new StackPanel();
 
         if (ctx is null || entry is null)
         {
@@ -82,7 +82,7 @@ public sealed class TemplateEditor : UserControl
                 Foreground = Dim,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(4, 6, 4, 6),
+                Margin = new Thickness(8),
             });
         }
         else
@@ -130,6 +130,7 @@ public sealed class TemplateEditor : UserControl
         Padding = new Thickness(8, 4),
         CornerRadius = new CornerRadius(6),
         HorizontalAlignment = HorizontalAlignment.Left,
+        Margin = new Thickness(6),
         Child = new TextBlock
         {
             Text = T("{0} · template", t.ShortType),

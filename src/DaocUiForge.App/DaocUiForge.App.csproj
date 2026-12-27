@@ -5,6 +5,7 @@
     <RootNamespace>DaocUiForge.App</RootNamespace>
     <AssemblyName>DaocUiForge</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
     <!-- WinExe suppresses the console window on Windows; on Linux and macOS
          the switch does nothing and does no harm. -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
@@ -12,6 +13,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\*.jpg" />
+    <AvaloniaResource Include="Assets\logo.ico" />
   </ItemGroup>
 
   <ItemGroup>

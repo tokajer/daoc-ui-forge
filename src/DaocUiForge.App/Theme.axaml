@@ -10,6 +10,7 @@
   </Styles.Resources>
 
   <Style Selector="Window">
+    <Setter Property="Icon" Value="avares://DaocUiForge/Assets/logo.ico" />
     <Setter Property="Background" Value="{x:Static app:Palette.Window}" />
     <Setter Property="Foreground" Value="{x:Static app:Palette.Text}" />
     <Setter Property="FontSize" Value="13" />
@@ -130,6 +131,17 @@
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{x:Static app:Palette.AccentTone}" />
     <Setter Property="Foreground" Value="{x:Static app:Palette.Text}" />
+  </Style>
+
+  <!-- The property grid: fields without a frame of their own, the lines are the cells'. -->
+  <Style Selector="Border.cell TextBox">
+    <Setter Property="MinHeight" Value="25" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="8,3" />
+  </Style>
+  <Style Selector="Border.cell CheckBox">
+    <Setter Property="MinHeight" Value="22" />
   </Style>
 
 </Styles>

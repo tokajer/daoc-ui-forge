@@ -223,6 +223,7 @@ public partial class MainWindow : Window
 
         // Grid and backdrop are pure preview decoration — no redraw needed.
         GridCheck.IsCheckedChanged += (_, _) => Preview.ShowGrid = GridCheck.IsChecked == true;
+        MoveCheck.IsCheckedChanged += (_, _) => Preview.MovesElements = MoveCheck.IsChecked == true;
         BackgroundCheck.IsCheckedChanged += (_, _) =>
             Preview.ShowGameBackground = BackgroundCheck.IsChecked == true;
 
@@ -366,6 +367,7 @@ public partial class MainWindow : Window
         // after ApplySettings, or setting the boxes would count as an edit.
         ZoomSlider.ValueChanged += (_, _) => _settings.Zoom = (int)ZoomSlider.Value;
         GridCheck.IsCheckedChanged += (_, _) => _settings.ShowGrid = GridCheck.IsChecked == true;
+        MoveCheck.IsCheckedChanged += (_, _) => _settings.MoveElements = MoveCheck.IsChecked == true;
         BackgroundCheck.IsCheckedChanged += (_, _) =>
             _settings.ShowBackdrop = BackgroundCheck.IsChecked == true;
         SampleDataCheck.IsCheckedChanged += (_, _) =>
@@ -413,6 +415,7 @@ public partial class MainWindow : Window
     {
         ZoomSlider.Value = Math.Clamp(_settings.Zoom, ZoomSlider.Minimum, ZoomSlider.Maximum);
         GridCheck.IsChecked = _settings.ShowGrid;
+        MoveCheck.IsChecked = _settings.MoveElements;
         BackgroundCheck.IsChecked = _settings.ShowBackdrop;
         SampleDataCheck.IsChecked = _settings.ShowSampleData;
         MissingCheck.IsChecked = _settings.MarkMissing;
@@ -516,6 +519,8 @@ public partial class MainWindow : Window
         FilesTab.Content = T("Files");
 
         ZoomLabel.Text = T("Zoom");
+        MoveCheck.Content = T("Move elements");
+        ToolTip.SetTip(MoveCheck, T("A drag moves the element under the mouse. Otherwise it moves the window, and Ctrl + drag the element."));
         GridCheck.Content = T("Grid");
         BackgroundCheck.Content = T("Game backdrop");
         SampleDataCheck.Content = T("Sample data");
@@ -1479,7 +1484,8 @@ public partial class MainWindow : Window
 
         var scenes = new ComboBox();
         FillScenes(scenes);
-        var edit = await PreviewWindow.ShowAsync(this, _context, _stack, Preview, scenes, _testValues);
+        var edit = await PreviewWindow.ShowAsync(this, _context, _stack, Preview, scenes, _testValues,
+            _settings, Properties, GameViewHost());
         // Values may have been set there, and they apply here as well.
         _context.Reference = _testValues.Apply(Core.Reference.ReferenceData.Default);
         RenderCurrent(Preview.Selected?.Def);
@@ -1491,6 +1497,22 @@ public partial class MainWindow : Window
         RenderCurrent(edit.Element);
         SelectElement(edit.Element, fromPreview: false);
     }
+
+    /// <summary>What the game view needs from here once something is edited in it.</summary>
+    private PreviewWindow.Host GameViewHost() => new(
+        e =>
+        {
+            _undo.Close(e.Structure ? T("Edit the element") : T("Edit a value"));
+            if (e.WindowList) FillWindowList(force: true);
+            UpdateSaveButtons();
+        },
+        redo =>
+        {
+            bool moved = redo ? _undo.Redo() : _undo.Undo();
+            Step(moved);
+            return moved;
+        },
+        (owner, question) => _settings.WarnBeforeDeleting ? AskAsync(question, owner) : Task.FromResult(true));
 
     /// <summary>
     /// Change a texture's name or the file behind it (DAoCEd's "Ressourcen ·
@@ -2736,7 +2758,7 @@ public partial class MainWindow : Window
     /// A yes/no question, for the steps that throw work away. Avalonia brings
     /// no message box of its own, so this is a small modal window.
     /// </summary>
-    private async Task<bool> AskAsync(string question)
+    private async Task<bool> AskAsync(string question, Window? owner = null)
     {
         bool answer = false;
 
@@ -2773,7 +2795,7 @@ public partial class MainWindow : Window
             },
         };
 
-        await dialog.ShowDialog(this);
+        await dialog.ShowDialog(owner ?? this);
         return answer;
     }
 }

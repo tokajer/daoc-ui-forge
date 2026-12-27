@@ -89,7 +89,7 @@ public sealed class PropertyEditor : UserControl
         _win = win;
         _def = def;
 
-        var stack = new StackPanel { Spacing = 8 };
+        var stack = new StackPanel();
 
         if (def is null)
         {
@@ -101,7 +101,7 @@ public sealed class PropertyEditor : UserControl
                 Foreground = Dim,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(4, 6, 4, 6),
+                Margin = new Thickness(8),
             });
         }
         else
@@ -182,6 +182,7 @@ public sealed class PropertyEditor : UserControl
         Padding = new Thickness(8, 4),
         CornerRadius = new CornerRadius(6),
         HorizontalAlignment = HorizontalAlignment.Left,
+        Margin = new Thickness(6),
         Child = new TextBlock
         {
             // "ButtonDef" reads better as "Button" — the original strips the
@@ -254,63 +255,64 @@ public sealed class PropertyEditor : UserControl
     /// </summary>
     private Control Toolbar(XElement def)
     {
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal };
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 2, 4) };
 
-        void Add(string label, string tip, Action onClick) =>
-            bar.Children.Add(Action(label, tip, onClick));
+        Button Add(string icon, string label, string tip, Action onClick)
+        {
+            var b = ToolAction(icon, label, $"{label}: {tip}", onClick);
+            b.Classes.Add("only");
+            b.Padding = new Thickness(4);
+            bar.Children.Add(b);
+            return b;
+        }
 
-        Add(T("Copy"), T("Copy the element to the clipboard"),
+        Add("IconCopy", T("Copy"), T("Copy the element to the clipboard"),
             () => Clipboard = ElementEditor.Copy(def));
 
-        Add(T("Cut"), T("Cut the element out"), () =>
+        Add("IconCut", T("Cut"), T("Cut the element out"), () =>
         {
             Clipboard = ElementEditor.Cut(def);
             Edited(structure: true, select: null);
         });
 
-        Add(T("Paste"), T("Insert the copied element"), () =>
+        Add("IconPaste", T("Paste"), T("Insert the copied element"), () =>
         {
             if (Clipboard is null) return;
             var fresh = ElementEditor.Paste(def, Clipboard);
             Edited(structure: true, select: fresh);
         });
 
-        Add(T("Duplicate"), T("Make a copy right beside it"), () =>
+        Add("IconDuplicate", T("Duplicate"), T("Make a copy right beside it"), () =>
         {
             var copy = ElementEditor.Duplicate(def);
             Edited(structure: true, select: copy);
         });
 
-        Add(T("▲ forward"), T("One place later, so it is drawn on top"),
+        Add("IconForward", T("Forward"), T("One place later, so it is drawn on top"),
             () => { if (ElementEditor.MoveForward(def)) Edited(structure: true); });
 
-        Add(T("▼ back"), T("One place earlier, so it is drawn underneath"),
+        Add("IconBackward", T("Back"), T("One place earlier, so it is drawn underneath"),
             () => { if (ElementEditor.MoveBackward(def)) Edited(structure: true); });
 
-        Add(T("Front"), T("Drawn last of all"),
+        Add("IconToFront", T("To the front"), T("Drawn last of all"),
             () => { if (ElementEditor.MoveToFront(def)) Edited(structure: true); });
 
-        Add(T("Back"), T("Drawn first of all"),
+        Add("IconToBack", T("To the back"), T("Drawn first of all"),
             () => { if (ElementEditor.MoveToBack(def)) Edited(structure: true); });
 
-        Add(T("Position 0"), T("Back to 0,0"),
+        Add("IconOrigin", T("Position 0"), T("Back to 0,0"),
             () => { ElementEditor.ResetPosition(def); Edited(structure: true); });
 
         bool visible = ElementEditor.IsVisible(def);
-        Add(visible ? T("Hide") : T("Show"), T("Toggle <Visible>"),
+        Add(visible ? "IconEyeOff" : "IconEye", visible ? T("Hide") : T("Show"), T("Toggle <Visible>"),
             () => { ElementEditor.ToggleVisible(def); Edited(structure: true); });
 
-        var delete = Action(T("Delete"), T("Remove the element"), async () =>
+        Add("IconDelete", T("Delete"), T("Remove the element"), async () =>
         {
             if (Confirm is not null && !await Confirm(T("Delete this element?"))) return;
             ElementEditor.Delete(def);
             Edited(structure: true, select: null);
         });
-        delete.Foreground = DangerBrush;
-        bar.Children.Add(delete);
-
-        foreach (var child in bar.Children)
-            child.Margin = new Thickness(0, 0, 4, 4);
 
         return bar;
     }
@@ -366,6 +368,9 @@ public sealed class PropertyEditor : UserControl
 
         return Group(T("{0} properties", ControlSchema.NameOf(def.Name.LocalName)), g);
     }
+
+    private static string FirstLine(string text) =>
+        text.IndexOf('\n') is >= 0 and var cut ? text[..cut] + " …" : text;
 
     private void SchemaField(Grid g, XElement def, ControlField field)
     {
@@ -442,7 +447,7 @@ public sealed class PropertyEditor : UserControl
                 {
                     string? sample = SampleData.For(
                         value, (int)RenderMath.Num(Xml.Tx(def, "MaxCharacters")), _ctx.Reference);
-                    if (sample is not null) Note(g, T("Sample value: \"{0}\"", sample), Faint);
+                    if (sample is not null) Note(g, T("Sample value: \"{0}\"", FirstLine(sample)), Faint);
                 }
                 break;
             }
@@ -489,17 +494,14 @@ public sealed class PropertyEditor : UserControl
     /// <summary>An alignment block as its seven flags: DAoCEd's AlignEditor.</summary>
     private Control AlignGroup(XElement def, string tag, string title)
     {
-        var panel = new WrapPanel { Orientation = Orientation.Horizontal };
+        var g = NewRows();
 
         foreach (var (flag, label) in ControlSchema.AlignmentFlags)
         {
             string f = flag;
             var check = new CheckBox
             {
-                Content = label,
                 IsChecked = ControlSchema.Flag(def, tag, f),
-                Margin = new Thickness(0, 0, 10, 0),
-                MinWidth = 118,
             };
             ToolTip.SetTip(check, Hints.TryGetValue(f, out string? hint) ? hint : $"<{f}>");
 
@@ -510,11 +512,9 @@ public sealed class PropertyEditor : UserControl
                 // fields above go stale.
                 Edited(structure: true);
             };
-            panel.Children.Add(check);
+            Row(g, label, check);
         }
 
-        var g = NewRows();
-        Wide(g, panel);
         return Group(title, g);
     }
 
@@ -858,7 +858,7 @@ public sealed class PropertyEditor : UserControl
         {
             string? sample = SampleData.For(
                 adapter, (int)RenderMath.Num(Xml.Tx(def, "MaxCharacters")), _ctx.Reference);
-            if (sample is not null) Note(g, T("Sample value: “{0}”", sample), Faint);
+            if (sample is not null) Note(g, T("Sample value: “{0}”", FirstLine(sample)), Faint);
         }
 
         string eventKey = XmlEdit.EventKey(def);
@@ -983,12 +983,7 @@ public sealed class PropertyEditor : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        var delete = Action(T("Delete window"), T("Remove the window from the package"), async () => await DeleteWindowAsync());
-        delete.Foreground = DangerBrush;
-        delete.HorizontalAlignment = HorizontalAlignment.Left;
-        Row(g, "", delete);
-
-        return Group(T("Window — {0}", win.Id), g);
+        return Group(T("Window — {0}", win.Id), g, "window");
     }
 
     /// <summary>Ask, then take the window shown out of the package.</summary>

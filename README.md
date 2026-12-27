@@ -1,3 +1,5 @@
+<img src="src/DaocUiForge.App/Assets/logo.svg" width="96" alt="">
+
 # DAoC UI Forge
 
 Preview and editor for user-interface packages of *Dark Age of Camelot* — a
@@ -60,7 +62,8 @@ uses is marked "not used".
 | Action | Effect |
 |---|---|
 | Click, click again | select an element, then the one underneath |
-| Drag | move; edges snap to neighbours (Ctrl: no snapping, Shift: one axis) |
+| Drag | move the whole window on the stage |
+| Ctrl + drag, or drag with "Move elements" on | move the element; edges snap to neighbours |
 | Drag a handle | resize |
 | Double click | open the window a button leads to |
 | Click on a tab | switch the tab |
@@ -72,10 +75,9 @@ and D copy, cut, paste and duplicate. Delete, Esc and Ctrl+S do the usual.
 
 **Game view (F11)** shows a Full HD screen with the windows a player has open
 in the game, each at its place. "Default layout" (R) restores that arrangement,
-Esc toggles the main menu. Buttons open their windows, X closes
-them, the title moves them, tabs and check boxes react. Shift and the mouse move a
-window from anywhere. Tooltips, drop-down lists, the zone map, the war map and the
-inventory work as in the game.
+Esc toggles the main menu. Buttons open their windows, X closes them, dragging any
+spot moves them, tabs and check boxes react. Tooltips of values and spell effects,
+drop-down lists, the zone map, the war map and the inventory work as in the game.
 
 A right click opens the window's own context menu: transparency of window and
 text, font size, default channel, new, renamed and deleted chat windows, messages
@@ -85,13 +87,16 @@ wheel scrolls lists and chats. Ctrl + right click on an element goes back to the
 editor with it selected. C closes all windows, H hides the bar, F11 leaves.
 
 The view plays by itself: health, power, endurance, the group, the target, buffs
-and clocks move as if someone were running and fighting. P stops it and starts it
-again. V sets the value of any adapter by hand, Shift + right click that of the
-element under the mouse; a value set by hand stays. The three quickbars and the
-row of spell effects are drawn as the client draws them, which has no XML for them.
+and clocks move as if someone were running and fighting, and the combat window logs
+it. P stops it and starts it again. V sets the value of any adapter by hand, Shift +
+right click that of the element under the mouse; a value set by hand stays. The three
+quickbars and the row of spell effects are drawn as the client draws them, which has
+no XML for them.
 
-F4 folds the properties on the right away. A click on the title of a group folds
-the group.
+A click shows the element in the property grid there too, and a change is drawn at
+once; Ctrl+Z and Ctrl+Y work as in the editor.
+
+F4 folds the properties away. A click on the title of a group folds the group.
 
 ## Shipping with Velopack
 
@@ -106,11 +111,11 @@ dotnet tool install -g vpk
 
 # Windows
 dotnet publish src/DaocUiForge.App -c Release -r win-x64 -o publish
-vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge.exe
+vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge.exe --icon src/DaocUiForge.App/Assets/logo.ico
 
 # Linux
 dotnet publish src/DaocUiForge.App -c Release -r linux-x64 -o publish
-vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge
+vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge --icon src/DaocUiForge.App/Assets/logo.png
 ```
 
 Details in [`docs/RELEASE.md`](docs/RELEASE.md).

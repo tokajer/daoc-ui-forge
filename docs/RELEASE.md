@@ -49,7 +49,8 @@ vpk pack \
   --packId DaocUiForge \
   --packVersion 0.1.0 \
   --packDir publish \
-  --mainExe DaocUiForge.exe
+  --mainExe DaocUiForge.exe \
+  --icon src/DaocUiForge.App/Assets/logo.ico
 ```
 
 Produces, in the `Releases/` folder: a setup, a full and a delta package, plus
@@ -63,7 +64,8 @@ vpk pack \
   --packId DaocUiForge \
   --packVersion 0.1.0 \
   --packDir publish \
-  --mainExe DaocUiForge
+  --mainExe DaocUiForge \
+  --icon src/DaocUiForge.App/Assets/logo.png
 ```
 
 Produces an AppImage. Velopack does not manage plain `.deb`/`.rpm` packages;
