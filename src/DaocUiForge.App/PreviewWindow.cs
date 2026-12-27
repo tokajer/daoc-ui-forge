@@ -18,8 +18,9 @@ namespace DaocUiForge.App;
 /// windows, the X closes one, the title zone drags it, tabs switch. DAoCEd's
 /// <c>PreviewAction</c> and <c>WindowStack</c>, made to work.
 ///
-/// <para>A right click leaves for the editor with that very element selected:
-/// find something out of place while using the interface, and go and fix it.</para>
+/// <para>A right click opens the context menu of the window as in game. With Ctrl it
+/// leaves for the editor with that very element selected: find something out of place
+/// while using the interface, and go and fix it.</para>
 ///
 /// <para><b>The arrangement is the session's, not the package's.</b> A
 /// &lt;WindowTemplate&gt; declares no screen position; the client remembers where
@@ -27,7 +28,7 @@ namespace DaocUiForge.App;
 /// (<see cref="ScreenLayout"/>). Dragging here therefore changes nothing in the XML, see
 /// <see cref="WindowStack"/>.</para>
 /// </summary>
-public sealed class PreviewWindow : Window
+public sealed partial class PreviewWindow : Window
 {
     /// <summary>What the client opens with Escape.</summary>
     private const string MainMenu = "main_menu_window";
@@ -35,7 +36,7 @@ public sealed class PreviewWindow : Window
     /// <summary>The screen shown. On a larger one it sits in the middle.</summary>
     private const int ScreenW = 1920, ScreenH = 1080;
 
-    /// <summary>The element to edit, when the view was left by a right click.</summary>
+    /// <summary>The element to edit, when the view was left by a Ctrl + right click.</summary>
     public sealed record EditRequest(WindowDef Window, XElement? Element, string? Tab);
 
     private readonly RenderContext _ctx;
@@ -134,6 +135,12 @@ public sealed class PreviewWindow : Window
         Content = new Grid { Children = { _stage, _bar } };
 
         KeyDown += OnKey;
+        TextInput += (_, e) =>
+        {
+            if (_typed is null || string.IsNullOrEmpty(e.Text) || char.IsControl(e.Text[0])) return;
+            Type(_typed + e.Text);
+            e.Handled = true;
+        };
 
         // Not from the constructor: a window is placed by the size of the screen.
         // Some window managers hand that over only after opening, so everything is
@@ -168,6 +175,7 @@ public sealed class PreviewWindow : Window
     /// <summary>The reference arrangement, or the main menu when the package has none of it.</summary>
     private void Arrange()
     {
+        _stage.CloseContext();
         _stack.Arrange(ScreenLayout.Default(_pkg, (int)Screen.Width, (int)Screen.Height));
         if (_stack.Count == 0) Open(MainMenu);
         Refill();
@@ -179,8 +187,20 @@ public sealed class PreviewWindow : Window
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        if (TypeKey(e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
+        // Letters arrive as text input; here they must only not act as shortcuts.
+        if (_typed is not null && e.Key != Key.F11) return;
+
         switch (e.Key)
         {
+            case Key.Escape when _stage.HasContext:
+                _stage.CloseContext();
+                break;
+
             // A package without a main menu has nothing to show for Escape.
             case Key.Escape when Find(MainMenu) is { } menu:
                 Toggle(menu);
@@ -189,6 +209,10 @@ public sealed class PreviewWindow : Window
             case Key.Escape:
             case Key.F11:
                 Close();
+                break;
+
+            case Key.Enter:
+                StartTyping();
                 break;
 
             case Key.C:
@@ -304,7 +328,7 @@ public sealed class PreviewWindow : Window
             _chips.Children.Add(chip);
         }
 
-        _hint.Text = T("Esc main menu  ·  right click edits an element  ·  H hides this bar");
+        _hint.Text = T("Esc main menu  ·  Enter chat  ·  Ctrl + right click edits an element  ·  H hides this bar");
     }
 
     /// <summary>
@@ -319,24 +343,31 @@ public sealed class PreviewWindow : Window
             using var page = Inventory.Render(_ctx);
             var size = new Size(page.Width, page.Height);
             return new Picture(SkiaImage.ToAvalonia(page), size, default, Array.Empty<RenderedElement>(),
-                SKRect.Empty, default, null);
+                SKRect.Empty, default, null, Array.Empty<(string, SKRect)>());
         }
 
         var was = (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar);
+        var values = _ctx.Reference;
         try
         {
+            var texts = TextsFor(entry);
+            _ctx.Reference = values.With(texts, null, texts).With(_values);
+            (o.Look, o.MenuLook) = (entry.Look, _menuOwner?.Look ?? new WindowLook());
+            (o.ChatInput, o.ChatLines) = (entry.Input, entry.Lines);
             (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) =
                 (entry.ActiveTab, false, false, false, true);
             (o.Hovered, o.MouseDown) = (hovered, down);
             using var r = WindowRenderer.Render(_ctx, def, entry.Size, entry.Tabs);
             return new Picture(SkiaImage.ToAvalonia(r.Bitmap), new Size(r.Bitmap.Width, r.Bitmap.Height),
                 new Point(r.Origin.X, r.Origin.Y), r.Elements, r.CloseBox,
-                new Size(r.Chrome.TitleWidth, r.Chrome.TitleHeight), r.ActiveTab);
+                new Size(r.Chrome.TitleWidth, r.Chrome.TitleHeight), r.ActiveTab, r.ChatTabs);
         }
         finally
         {
             (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) = was;
             (o.Hovered, o.MouseDown) = (null, false);
+            (o.Look, o.ChatInput, o.ChatLines) = (null, true, Array.Empty<string>());
+            _ctx.Reference = values;
         }
     }
 
@@ -348,6 +379,7 @@ public sealed class PreviewWindow : Window
             item.Entry.ActiveTab = tab;
             Refill();
         }
+        else if (ClickInChat(item, def)) { }
         else if (WindowEvents.WarMapPage(_pkg, def) is { } page)
         {
             // The page of another realm comes up in the same place.
@@ -370,7 +402,7 @@ public sealed class PreviewWindow : Window
     {
         // The client's own page and its own switch have no XML to edit.
         if (item.Def == Inventory.Window) return;
-        if (def?.Parent is null) def = null;
+        if (def is not null && FourthQuickbar.IsAdded(def)) def = null;
         _edit = new EditRequest(item.Def, def, item.Picture.ActiveTab);
         Close();
     }
@@ -400,6 +432,10 @@ public sealed class PreviewWindow : Window
         await view.ShowDialog(owner);
         ctx.Options.Checked.Clear();
         ctx.Options.Picked.Clear();
+        ctx.Options.Toggled.Clear();
+        ctx.Options.Scrolled.Clear();
+        ctx.Options.Slid.Clear();
+        ctx.Options.ChatColors.Clear();
         return view._edit;
     }
 
@@ -407,7 +443,8 @@ public sealed class PreviewWindow : Window
 
     /// <summary>One drawing pass, copied out so the bitmap can go.</summary>
     private sealed record Picture(IImage Image, Size Size, Point Origin,
-        IReadOnlyList<RenderedElement> Elements, SKRect CloseBox, Size Title, string? ActiveTab);
+        IReadOnlyList<RenderedElement> Elements, SKRect CloseBox, Size Title, string? ActiveTab,
+        IReadOnlyList<(string Name, SKRect Cell)> ChatTabs);
 
     private sealed class Item(WindowStack.Entry entry, WindowDef def, Picture picture)
     {
@@ -431,6 +468,15 @@ public sealed class PreviewWindow : Window
 
         private IReadOnlyList<Item> _items = Array.Empty<Item>();
 
+        /// <summary>The open menus, each belonging to the one before it. A click beside them closes all.</summary>
+        private readonly List<Item> _context = new();
+
+        /// <summary>The menus opened so far, which keep their transparency.</summary>
+        private readonly Dictionary<string, WindowStack.Entry> _looks = new();
+
+        /// <summary>The slider whose knob is held.</summary>
+        private (Item Item, RenderedElement Slider)? _sliding;
+
         private WindowStack.Entry? _dragging;
         private Point _grabbedAt;
 
@@ -441,6 +487,13 @@ public sealed class PreviewWindow : Window
         private (XElement Combo, IImage Image, Rect Box, int Row)? _menu;
 
         private (XElement Def, IImage Image, Rect Box)? _tip;
+
+        /// <summary>Where the mouse was last.</summary>
+        public Point Mouse { get; private set; }
+
+        public bool HasContext => _context.Count > 0;
+
+        public bool InContext(Item item) => _context.Contains(item);
 
         public Stage(PreviewWindow host, PreviewControl look)
         {
@@ -455,6 +508,31 @@ public sealed class PreviewWindow : Window
             _hot = null;
             _menu = null;
             _tip = null;
+            for (int i = 0; i < _context.Count; i++)
+                _context[i].Picture = _host.Draw(_context[i].Def, _context[i].Entry, null, false);
+            InvalidateVisual();
+        }
+
+        /// <summary>Open a context menu, over the <paramref name="parent"/> it belongs to or alone.</summary>
+        public void OpenContext(WindowDef def, Point at, Item? parent = null)
+        {
+            int keep = parent is null ? 0 : _context.IndexOf(parent) + 1;
+            _context.RemoveRange(keep, _context.Count - keep);
+
+            if (!_looks.TryGetValue(def.Id, out var entry)) _looks[def.Id] = entry = new WindowStack.Entry { Id = def.Id };
+            var item = new Item(entry, def, _host.Draw(def, entry, null, false));
+            var size = item.Picture.Size;
+            entry.Position = new Point(
+                Math.Round(Math.Clamp(at.X, 0, Math.Max(0, Bounds.Width - size.Width))),
+                Math.Round(Math.Clamp(at.Y, 0, Math.Max(0, Bounds.Height - size.Height))));
+            _context.Add(item);
+            InvalidateVisual();
+        }
+
+        public void CloseContext()
+        {
+            if (_context.Contains(_hot?.Item!)) _hot = null;
+            _context.Clear();
             InvalidateVisual();
         }
 
@@ -469,7 +547,7 @@ public sealed class PreviewWindow : Window
                        BitmapInterpolationMode = BitmapInterpolationMode.None,
                    }))
             {
-                foreach (var item in _items)
+                foreach (var item in _items.Concat(_context))
                     context.DrawImage(item.Picture.Image, new Rect(item.Picture.Size), item.Box);
                 if (_menu is { } menu) context.DrawImage(menu.Image, new Rect(menu.Box.Size), menu.Box);
                 if (_tip is { } tip) context.DrawImage(tip.Image, new Rect(tip.Box.Size), tip.Box);
@@ -480,7 +558,7 @@ public sealed class PreviewWindow : Window
         {
             base.OnPointerPressed(e);
 
-            var p = e.GetPosition(this);
+            var p = Mouse = e.GetPosition(this);
             _tip = null;
             if (_menu is { } menu)
             {
@@ -490,12 +568,33 @@ public sealed class PreviewWindow : Window
                 _host.Refill();
                 return;
             }
-            if (WindowAt(p) is not { } item) return;
+            bool right = e.GetCurrentPoint(this).Properties.IsRightButtonPressed;
+            var hit = WindowAt(p);
+            if (hit is not null && _context.Contains(hit))
+            {
+                if (right)
+                {
+                    if (Xml.Tx(hit.Def.Node, "ContextTemplateName").Length > 0) _host.OpenContextMenu(hit, p);
+                    return;
+                }
+                e.Pointer.Capture(this);
+                if (SliderUnder(hit, p) is { } held) Slide(hit, held, p);
+                else if (ControlAt(hit, p - hit.Box.Position) is { } entry)
+                {
+                    _down = true;
+                    SetHot((hit, entry), force: true);
+                }
+                return;
+            }
+            CloseContext();
+            if (hit is not { } item) return;
             var at = p - item.Box.Position;
 
-            if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+            if (right)
             {
-                _host.Edit(item, PreviewControl.TopmostAt(item.Picture.Elements, at)?.Def);
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                    _host.Edit(item, PreviewControl.TopmostAt(item.Picture.Elements, at)?.Def);
+                else _host.OpenContextMenu(item, p);
                 return;
             }
 
@@ -515,7 +614,19 @@ public sealed class PreviewWindow : Window
 
             // Shift moves a window by any spot, also by one that would react to a click.
             bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            if (!shift && ComboAt(item, at) is { } combo) OpenMenu(item, combo);
+            if (!shift && item.Picture.ChatTabs.FirstOrDefault(t => t.Cell.Contains((float)at.X, (float)at.Y)).Name is { } chatTab)
+            {
+                item.Entry.ActiveTab = chatTab;
+                _host.Refill();
+            }
+            else if (!shift && Grip(item, at)) (_resizing, _grabbedAt) = (item, p);
+            else if (!shift && GroupUnder(item, at) is { } row)
+            {
+                if (!_host._ctx.Options.Toggled.Remove(row)) _host._ctx.Options.Toggled.Add(row);
+                _host.Refill();
+            }
+            else if (!shift && SliderUnder(item, p) is { } slider) Slide(item, slider, p);
+            else if (!shift && ComboAt(item, at) is { } combo) OpenMenu(item, combo);
             else if (!shift && ControlAt(item, at) is { } def)
             {
                 _down = true;
@@ -542,6 +653,16 @@ public sealed class PreviewWindow : Window
                 return;
             }
 
+            if (_resizing is { } sized)
+            {
+                Resize(sized, p);
+                return;
+            }
+            if (_sliding is { } slide)
+            {
+                Slide(slide.Item, slide.Slider, p);
+                return;
+            }
             if (_down) return;
             if (_menu is { } menu)
             {
@@ -565,6 +686,8 @@ public sealed class PreviewWindow : Window
             base.OnPointerReleased(e);
             e.Pointer.Capture(null);
             _dragging = null;
+            _sliding = null;
+            _resizing = null;
 
             if (!_down || _hot is not { } hot) return;
             _down = false;
@@ -585,6 +708,81 @@ public sealed class PreviewWindow : Window
         {
             base.OnPointerExited(e);
             ShowTip(null, default);
+        }
+
+        /// <summary>The wheel scrolls the list under the mouse, the chat from its end.</summary>
+        protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+        {
+            base.OnPointerWheelChanged(e);
+            var p = e.GetPosition(this);
+            if (WindowAt(p) is not { } item) return;
+            var at = p - item.Box.Position;
+            if (item.Picture.Elements.LastOrDefault(el => el.Visible && el.HiddenRows > 0
+                    && el.Bounds.Contains((float)at.X, (float)at.Y)) is not { } list) return;
+
+            int by = Math.Sign(e.Delta.Y) * (list.Tag == "ChatControlDef" ? 1 : -1);
+            var scrolled = _host._ctx.Options.Scrolled;
+            scrolled[list.Def] = Math.Clamp(scrolled.GetValueOrDefault(list.Def) + by, 0, list.HiddenRows);
+            item.Picture = _host.Draw(item.Def, item.Entry, null, false);
+            InvalidateVisual();
+            e.Handled = true;
+        }
+
+        private static (XElement, int)? GroupUnder(Item item, Point at)
+        {
+            foreach (var el in item.Picture.Elements)
+                if (el.Visible && el.GroupAt((float)at.X, (float)at.Y) is { } group) return (el.Def, group);
+            return null;
+        }
+
+        private static RenderedElement? SliderUnder(Item item, Point p)
+        {
+            var at = p - item.Box.Position;
+            return item.Picture.Elements.LastOrDefault(el => el.Visible
+                && el.Tag is "HorizontalSliderDef" or "VerticalSliderDef" && el.Bounds.Contains((float)at.X, (float)at.Y));
+        }
+
+        private void Slide(Item item, RenderedElement slider, Point p)
+        {
+            _sliding = (item, slider);
+            var at = p - item.Box.Position;
+            _host.Slide(item, slider, ElementRenderer.SliderTick(_host._ctx, slider, (float)at.X, (float)at.Y));
+        }
+
+        // -------------------------------------------------------------
+        // Resizing
+        // -------------------------------------------------------------
+
+        private Item? _resizing;
+
+        /// <summary>
+        /// The grip of a window: the lower right corner where the window can be
+        /// resized, on the chat the button in its upper right one.
+        /// </summary>
+        private static bool Grip(Item item, Point at)
+        {
+            if (item.Picture.Elements.Any(el => Xml.Tx(el.Def, "ControlId") == "TwoWayResizeTopRight"
+                    && el.Bounds.Contains((float)at.X, (float)at.Y))) return true;
+            var size = DeclaredSize(item);
+            var inside = at - item.Picture.Origin;
+            return Xml.Tx(item.Def.Node, "BottomRightResizeButton") == "true"
+                && new Rect(size.Width - 16, size.Height - 16, 16, 16).Contains(inside);
+        }
+
+        private void Resize(Item item, Point p)
+        {
+            var entry = item.Entry;
+            bool chat = item.Picture.ChatTabs.Count > 0;
+            var size = DeclaredSize(item);
+            int Least(string tag) => (int)Math.Max(40, RenderMath.Num(Xml.Tx(item.Def.Node, tag)));
+            int w = Math.Max(Least("MinWidth"), (int)Math.Round(size.Width + p.X - _grabbedAt.X));
+            int h = Math.Max(Least("MinHeight"), (int)Math.Round(size.Height + (chat ? _grabbedAt.Y - p.Y : p.Y - _grabbedAt.Y)));
+            // By the upper corner the lower edge stays where it is.
+            if (chat) entry.Position += new Point(0, size.Height - h);
+            _grabbedAt += new Point(w - size.Width, chat ? size.Height - h : h - size.Height);
+            entry.Size = (w, h);
+            item.Picture = _host.Draw(item.Def, entry, null, false);
+            InvalidateVisual();
         }
 
         /// <summary>The tooltip stands beside the window: left of it, or right where there is no room.</summary>
@@ -643,7 +841,7 @@ public sealed class PreviewWindow : Window
             InvalidateVisual();
         }
 
-        private Item? WindowAt(Point p) => _items.LastOrDefault(i =>
+        private Item? WindowAt(Point p) => _items.Concat(_context).LastOrDefault(i =>
             i.Box.Contains(p)
             && (new Rect(i.Entry.Position, DeclaredSize(i)).Contains(p)
                 || PreviewControl.TopmostAt(i.Picture.Elements, p - i.Box.Position) is not null));

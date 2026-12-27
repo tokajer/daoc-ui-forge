@@ -51,6 +51,10 @@ dotnet run --project src/DaocUiForge.App -- path/to/package community
 
 ## Working in the editor
 
+The windows are listed on the left and the controls of the selected window below
+them, with the divider between the two movable. A window the client no longer
+uses is marked "not used".
+
 **Mouse in the preview**
 
 | Action | Effect |
@@ -71,9 +75,14 @@ in the game, each at its place. "Default layout" (R) restores that arrangement,
 Esc toggles the main menu. Buttons open their windows, X closes
 them, the title moves them, tabs and check boxes react. Shift and the mouse move a
 window from anywhere. Tooltips, drop-down lists, the zone map, the war map and the
-inventory work as in the game. A right click on an
-element goes back to the editor with it selected. C closes all windows, H hides
-the bar, F11 leaves.
+inventory work as in the game.
+
+A right click opens the window's own context menu: transparency of window and
+text, font size, default channel, new, renamed and deleted chat windows, messages
+and channels with their colours. The chat takes text (Enter sends), its two
+buttons offer channels and emoticons, and it can be resized at its corners. The
+wheel scrolls lists and chats. Ctrl + right click on an element goes back to the
+editor with it selected. C closes all windows, H hides the bar, F11 leaves.
 
 ## Shipping with Velopack
 

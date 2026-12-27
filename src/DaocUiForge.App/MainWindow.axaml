@@ -101,8 +101,6 @@
              ImportFileAction. Each belongs to its list and shows only there. -->
         <DockPanel DockPanel.Dock="Top" Margin="2,2,0,6">
           <Panel DockPanel.Dock="Right">
-            <Button Name="NewWindowButton" Classes="new" Content="+ Window…" IsEnabled="False"
-                    ToolTip.Tip="Create a custom window in a file of its own" ToolTip.ShowOnDisabled="True" />
             <Button Name="NewTemplateButton" Classes="new" Content="+ Template" IsEnabled="False" IsVisible="False"
                     ToolTip.Tip="Create a template in the current file" />
             <Button Name="NewTextureButton" Classes="new" Content="+ Texture…" IsEnabled="False" IsVisible="False"
@@ -112,16 +110,44 @@
             <Button Name="ImportFileButton" Classes="new" Content="+ File…" IsEnabled="False" IsVisible="False"
                     ToolTip.Tip="Copy a texture or a font into the package" />
           </Panel>
-          <TextBlock Name="ListCount" Classes="hint" Text="" />
+          <WrapPanel Name="WindowsBar" DockPanel.Dock="Left" Orientation="Horizontal">
+            <Button Name="NewWindowButton" Classes="tool small" Tag="{StaticResource IconAdd}" Content="Add" IsEnabled="False"
+                    ToolTip.Tip="Create a custom window in a file of its own" ToolTip.ShowOnDisabled="True" />
+            <Button Name="EditWindowButton" Classes="tool small" Tag="{StaticResource IconEdit}" Content="Edit" IsEnabled="False"
+                    ToolTip.Tip="Show the properties of the window" />
+            <Button Name="DeleteWindowButton" Classes="tool small" Tag="{StaticResource IconDelete}" Content="Delete" IsEnabled="False"
+                    ToolTip.Tip="Remove the window from the package" />
+          </WrapPanel>
+          <TextBlock Name="ListCount" Classes="hint" Text="" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" />
         </DockPanel>
 
-        <!-- All five fill the same space; only one is visible at a time. -->
-        <Grid>
+        <!-- All five fill the same space; only one is visible at a time. Below
+             the windows are the controls of the selected one, as in DAoCEd. -->
+        <Grid Name="ListSplit" RowDefinitions="*,7,*">
           <ListBox Name="WindowList" />
           <ListBox Name="TemplateList" IsVisible="False" />
           <ListBox Name="TextureList" IsVisible="False" />
           <ListBox Name="FontList" IsVisible="False" />
           <ListBox Name="FileList" IsVisible="False" />
+          <GridSplitter Name="ControlsSplitter" Grid.Row="1" Background="Transparent" ResizeDirection="Rows" />
+          <DockPanel Name="ControlsPane" Grid.Row="2">
+            <DockPanel DockPanel.Dock="Top" Margin="2,2,0,4">
+              <TextBlock Name="ElementCount" DockPanel.Dock="Right" Classes="hint" Margin="8,0,0,0" />
+              <TextBlock Name="ControlsTitle" FontSize="12.5" Margin="5,0,0,0" Text="Controls"
+                         Foreground="{x:Static app:Palette.AccentText}" VerticalAlignment="Center" />
+            </DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,0,0,4">
+              <Button Name="AddControlButton" Classes="tool small" Tag="{StaticResource IconAdd}" Content="Add"
+                      ToolTip.Tip="Add a control to this window" />
+              <Button Name="EditControlButton" Classes="tool small" Tag="{StaticResource IconEdit}" Content="Edit" IsEnabled="False"
+                      ToolTip.Tip="Edit the selected entry" />
+              <Button Name="DeleteControlButton" Classes="tool small" Tag="{StaticResource IconDelete}" Content="Delete" IsEnabled="False"
+                      ToolTip.Tip="Remove the selected entry" />
+              <Button Name="AddCommentButton" Classes="tool small" Tag="{StaticResource IconComment}" Content="Comment"
+                      ToolTip.Tip="Add a comment between the controls" />
+            </WrapPanel>
+            <app:ElementTreeView Name="ElementTree" />
+          </DockPanel>
         </Grid>
       </DockPanel>
 
@@ -182,36 +208,9 @@
         </ScrollViewer>
       </DockPanel>
 
-      <!-- Right: the property editor, or the window's elements as a list.
-           Same switch as in the original (#piProp / #piTree). -->
+      <!-- Right: the editor for whatever is selected on the left. -->
       <DockPanel Grid.Column="4" Margin="4,8,8,8">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2"
-                    Margin="0,0,0,6">
-          <ToggleButton Name="PropertiesTab" Classes="tab" Content="Properties"
-                        IsChecked="True" />
-          <ToggleButton Name="TreeTab" Classes="tab" Content="Elements" />
-          <TextBlock Name="ElementCount" Classes="hint" Margin="8,0,0,0" Text="" />
-        </StackPanel>
-
-        <!-- The Controls toolbar of DAoCEd (Add / Edit / Delete / Comment).
-             It belongs to the element list, so it shows with it. -->
-        <WrapPanel Name="ControlsBar" DockPanel.Dock="Top" Orientation="Horizontal"
-                   Margin="0,0,0,6" IsVisible="False">
-          <Button Name="AddControlButton" Content="+ Control" FontSize="11"
-                  Padding="7,3" Margin="0,0,4,4"
-                  ToolTip.Tip="Add a control to this window" />
-          <Button Name="EditControlButton" Content="Edit" FontSize="11"
-                  Padding="7,3" Margin="0,0,4,4" IsEnabled="False"
-                  ToolTip.Tip="Edit the selected entry" />
-          <Button Name="AddCommentButton" Content="Comment" FontSize="11"
-                  Padding="7,3" Margin="0,0,4,4"
-                  ToolTip.Tip="Add a comment between the controls" />
-          <Button Name="DeleteControlButton" Content="Delete" FontSize="11"
-                  Padding="7,3" Margin="0,0,4,4" IsEnabled="False"
-                  Foreground="{x:Static app:Palette.Danger}" ToolTip.Tip="Remove the selected entry" />
-        </WrapPanel>
-
-        <!-- All six fill the same space; only one is visible at a time. The
+        <!-- All five fill the same space; only one is visible at a time. The
              template, texture, font and file editors take the place of the
              properties, exactly as they write into #insp in the original. -->
         <Grid>
@@ -220,7 +219,6 @@
           <app:TextureView Name="TextureInspector" IsVisible="False" />
           <app:FontView Name="FontInspector" IsVisible="False" />
           <app:FileView Name="FileInspector" IsVisible="False" />
-          <app:ElementTreeView Name="ElementTree" IsVisible="False" />
         </Grid>
       </DockPanel>
 

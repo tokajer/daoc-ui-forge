@@ -28,15 +28,14 @@ namespace DaocUiForge.App;
 public sealed class ElementTreeView : ListBox
 {
     /// <summary>One row of the list — an element definition, or a comment between two.</summary>
-    /// <param name="Index">Place in drawing order, counted from 1 as in the original. 0 for a comment.</param>
     /// <param name="Node">The XML node — what the property editor works on.</param>
-    /// <param name="Type">Element type without the "Def" suffix.</param>
+    /// <param name="Type">Element type as in the XML, empty for a comment.</param>
     /// <param name="Label">Text, adapter or template — whatever identifies it.</param>
     /// <param name="Tab">Name of the tab it belongs to, empty when it belongs to none.</param>
     /// <param name="Hidden">Carries &lt;Visible&gt;false&lt;/Visible&gt;.</param>
     /// <param name="Drawn">Was on screen in the last pass.</param>
     public sealed record Entry(
-        int Index, XNode Node, string Type, string Label, string Tab, bool Hidden, bool Drawn)
+        XNode Node, string Type, string Label, string Tab, bool Hidden, bool Drawn)
     {
         /// <summary>The element, or null when this row is a comment.</summary>
         public XElement? Def => Node as XElement;
@@ -45,9 +44,7 @@ public sealed class ElementTreeView : ListBox
         public XComment? Comment => Node as XComment;
     }
 
-    private static readonly IBrush Dim = Palette.Dim;
     private static readonly IBrush Faint = Palette.Faint;
-    private static readonly IBrush Accent = Palette.Gold;
     private static readonly IBrush CommentBrush = Palette.Good;
 
     /// <summary>Raised when an element row is picked, with its XML node.</summary>
@@ -96,71 +93,78 @@ public sealed class ElementTreeView : ListBox
             SelectedItem = row.DataContext;
     }
 
+    /// <summary>As DAoCEd shows it: a symbol, what identifies the control, and its type in brackets.</summary>
     private static Control Row(Entry e)
     {
-        if (e.Comment is XComment comment) return CommentRow(comment);
-
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-
-        panel.Children.Add(new TextBlock
+        var panel = new DockPanel();
+        void Add(Control c, Dock side)
         {
-            Text = e.Index.ToString(),
-            Foreground = Faint,
-            FontSize = 10.5,
-            Width = 26,
-            TextAlignment = TextAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        panel.Children.Add(new TextBlock
-        {
-            Text = e.Type,
-            Foreground = Accent,
-            FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        if (e.Label.Length > 0)
-        {
-            panel.Children.Add(new TextBlock
-            {
-                Text = e.Label,
-                Foreground = Dim,
-                FontSize = 11,
-                MaxWidth = 130,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
+            DockPanel.SetDock(c, side);
+            panel.Children.Add(c);
         }
 
-        void Tag(string text, IBrush brush) => panel.Children.Add(new Border
+        Add(new PathIcon
+        {
+            Width = 14,
+            Height = 14,
+            Margin = new Thickness(0, 0, 7, 0),
+            Foreground = e.Comment is null ? Palette.AccentText : CommentBrush,
+            Data = Application.Current?.FindResource("Icon" + IconOf(e.Type)) as Geometry ?? new StreamGeometry(),
+        }, Dock.Left);
+
+        void Tag(string text, IBrush brush) => Add(new Border
         {
             Background = Palette.AccentTone,
             Padding = new Thickness(4, 1),
+            Margin = new Thickness(4, 0, 0, 0),
             CornerRadius = new CornerRadius(4),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = text, Foreground = brush, FontSize = 10 },
-        });
+        }, Dock.Right);
 
         if (e.Tab.Length > 0) Tag(e.Tab, Faint);
-        if (e.Hidden) Tag("off", Palette.Danger);
+        if (e.Hidden) Tag(T("off"), Palette.Danger);
         // Not hidden and still not drawn: another tab, or nothing came out of it.
-        else if (!e.Drawn) Tag(T("not drawn"), Faint);
+        else if (e.Def is not null && !e.Drawn) Tag(T("not drawn"), Faint);
 
+        string type = ControlSchema.NameOf(e.Type);
+        var text = new TextBlock
+        {
+            Text = e.Comment is { } comment ? "<!-- " + ElementEditor.CommentText(comment) + " -->"
+                : e.Label.Length > 0 ? $"{e.Label} ({type})" : type,
+            FontSize = 12,
+            // Without the ligatures that make an arrow of "-->".
+            FontFeatures = new FontFeatureCollection { FontFeature.Parse("-calt"), FontFeature.Parse("-liga") },
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (e.Comment is not null) text.Foreground = CommentBrush;
+        panel.Children.Add(text);
         return panel;
     }
 
-    /// <summary>No number: a comment takes no place in the drawing order.</summary>
-    private static Control CommentRow(XComment comment) => new TextBlock
+    private static string IconOf(string type) => type switch
     {
-        // No closing "-->": the interface font renders that as an arrow.
-        Text = "<!-- " + ElementEditor.CommentText(comment),
-        Foreground = CommentBrush,
-        FontSize = 11,
-        FontStyle = FontStyle.Italic,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-        VerticalAlignment = VerticalAlignment.Center,
-        Margin = new Thickness(4, 0, 0, 0),
+        "" => "TypeComment",
+        "LabelDef" => "TypeLabel",
+        "ScalarLabelDef" => "TypeNumber",
+        "ButtonDef" or "HorizontalResizeButtonDef" or "HorizontalResizeImageButtonDef" => "TypeButton",
+        "InvisibleButtonDef" => "TypeClick",
+        "CheckBoxDef" => "TypeCheck",
+        "ImageAreaDef" or "DynamicImageDef" or "StaticFileImageDef" => "TypeImage",
+        "FullResizeImageDef" or "HorizontalResizeImageDef" or "VerticalResizeImageDef" => "TypeStretch",
+        "IconDef" or "IconSetDef" or "StatusIconDef" or "DockableIconDef" => "TypeIcon",
+        "HorizontalSliderDef" or "VerticalSliderDef" => "TypeSlider",
+        "StatusBarDef" or "VerticalStatusbarDef" => "TypeBar",
+        "TabsDef" => "TypeTabs",
+        "ListBoxDef" => "TypeList",
+        "TreeControlDef" => "TypeTree",
+        "TextAreaDef" => "TypeText",
+        "EditBoxDef" or "ClickableEditBoxDef" => "TypeEdit",
+        "ComboBoxDef" => "TypeCombo",
+        "CompassControlDef" => "TypeCompass",
+        "ChatControlDef" => "TypeChat",
+        _ => "TypeOther",
     };
 
     /// <summary>
@@ -182,13 +186,12 @@ public sealed class ElementTreeView : ListBox
             : rendered.Elements.Select(el => el.Def).ToHashSet();
 
         var entries = new List<Entry>();
-        int i = 1;
 
         foreach (var node in ElementEditor.NodesOf(win.Node))
         {
             if (node is not XElement def)
             {
-                entries.Add(new Entry(0, node, "", "", "", false, false));
+                entries.Add(new Entry(node, "", "", "", false, false));
                 continue;
             }
 
@@ -198,11 +201,8 @@ public sealed class ElementTreeView : ListBox
             if (label.Length == 0) label = Xml.Tx(def, "TemplateName");
 
             entries.Add(new Entry(
-                Index: i++,
                 Node: def,
-                Type: def.Name.LocalName.EndsWith("Def", StringComparison.Ordinal)
-                    ? def.Name.LocalName[..^3]
-                    : def.Name.LocalName,
+                Type: def.Name.LocalName,
                 Label: label.Trim(),
                 Tab: TabOf(def, rendered),
                 Hidden: !ElementEditor.IsVisible(def),

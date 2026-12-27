@@ -17,8 +17,8 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 540/540, forge 15/15 green**, smoke test on the current
-`ui-files/custom`: 105 windows, 3838 elements, 0 exceptions, 0 missing templates.
+**Core 552/552, forge 15/15 green**, smoke test on the current
+`ui-files/custom`: 105 windows, 3843 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
 a two-line label had a box one line tall.**
@@ -1803,8 +1803,12 @@ contradicted each other. Texts that repeat a value name its adapter
 (`{stats_name}`), so a test value changes every place it is shown.
 
 **Eden's fourth quickbar** (`Render/FourthQuickbar.cs`): the options window grows
-by 52 px. Label ("Four") and place of the added switch are an assumption, only the
-shift is documented.
+by 52 px. The three switches give way to four, each with a list for its key, and
+"Shift paging". Places measured in a screenshot of the running client, checked by
+pixel comparison. The list entries beyond the four shown are not known.
+
+**Buttons without an event** (`WindowEvents.Buttons`): Commands, Options and Title
+on the attributes page and Mini on the group page are known by control id only.
 
 **Shift + mouse moves a window from anywhere**, also where a click would open
 another one (`floatrealmexp`).
@@ -1814,7 +1818,30 @@ accent, gold for what stands out. All colours are in `App/Palette.cs`, control
 styles in `App/Theme.axaml`, symbols in `App/Icons.axaml` (Material Design Icons,
 Apache 2.0). The status text has a bar of its own at the bottom.
 
-**Open:** a screenshot of Eden's options window with the fourth switch.
+**Windows and controls are one column**, as in DAoCEd: the window list on top, the
+controls of the selected window below. The right column holds only the inspector.
+
+**Icons come from the game's sheets** (`Render/GameIcon.cs`): `icons/spl_*`,
+`cbt_*`, `wpn_*`, `itm_*`, `skl_*`, looked up in the package and then in the game
+folder, with a placeholder when neither has them. `Reference/demo.json` names them
+per list row (`#code|text`) and per adapter (`icons`). Spells, styles, abilities,
+concentration and group effects were compared with the running client.
+
+**`train` and `quest` are leftovers.** The client opens `training_window` and
+`new_quest_journal` (`WindowEvents.ReplacedBy`); the window list marks both.
+
+**The chat in the game view works** (`App/PreviewWindow.Chat.cs`): typing,
+channels, emoticons, context menus, chat windows, colours, transparency.
+
+**The stand-in colours are grey** (`Placeholders.Neutral`), the brown ones came
+from the HTML original.
+
+**Open:** not compared with the game are the contents of the quest journal, the
+quiver, siege ammunition, the hookpoint store, group buffs, the mount window and
+the icons of the pet window. At chat font size 18 the rows are one pixel further
+apart than in the game (25 instead of 24). The core tests are not part of
+`DaocUiForge.slnx`: build `external/daoc-ui-forge-core/tests/DaocUiForge.Core.Tests`
+itself before `dotnet test --no-build`, or old tests run.
 
 
 ### 2026-09-08 (19) — the leftovers under "open questions"

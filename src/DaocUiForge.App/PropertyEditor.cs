@@ -983,18 +983,21 @@ public sealed class PropertyEditor : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        var delete = Action(T("Delete window"), T("Remove the window from the package"), async () =>
-        {
-            if (Confirm is not null && !await Confirm(T("Delete the window “{0}”?", win.Id))) return;
-            if (_ctx is null) return;
-
-            PackageEditor.DeleteWindow(_ctx.Package, win);
-            Changed?.Invoke(this, new EditEventArgs { WindowList = true, WindowDeleted = true });
-        });
+        var delete = Action(T("Delete window"), T("Remove the window from the package"), async () => await DeleteWindowAsync());
         delete.Foreground = DangerBrush;
         delete.HorizontalAlignment = HorizontalAlignment.Left;
         Row(g, "", delete);
 
         return Group(T("Window — {0}", win.Id), g);
+    }
+
+    /// <summary>Ask, then take the window shown out of the package.</summary>
+    public async Task DeleteWindowAsync()
+    {
+        if (_ctx is null || _win is not { } win) return;
+        if (Confirm is not null && !await Confirm(T("Delete the window “{0}”?", win.Id))) return;
+
+        PackageEditor.DeleteWindow(_ctx.Package, win);
+        Changed?.Invoke(this, new EditEventArgs { WindowList = true, WindowDeleted = true });
     }
 }

@@ -287,8 +287,8 @@ public partial class MainWindow : Window
         ElementTree.ContextRequested += (_, e) =>
             OpenElementMenu(ElementTree, ElementTree.SelectedNode as XElement, e);
 
-        PropertiesTab.Click += (_, _) => ShowPane(properties: true);
-        TreeTab.Click += (_, _) => ShowPane(properties: false);
+        EditWindowButton.Click += (_, _) => SelectElement(null, fromPreview: false);
+        DeleteWindowButton.Click += async (_, _) => await Properties.DeleteWindowAsync();
         ElementTree.ElementPicked += (_, def) => SelectElement(def, fromPreview: false);
         ElementTree.NodePicked += (_, _) => UpdateControlButtons();
 
@@ -453,7 +453,11 @@ public partial class MainWindow : Window
         // written where that is known.
         UpdateSaveButtons();
 
-        NewWindowButton.Content = T("+ Window…");
+        NewWindowButton.Content = T("Add");
+        EditWindowButton.Content = T("Edit");
+        ToolTip.SetTip(EditWindowButton, T("Show the properties of the window"));
+        DeleteWindowButton.Content = T("Delete");
+        ToolTip.SetTip(DeleteWindowButton, T("Remove the window from the package"));
         NewTemplateButton.Content = T("+ Template");
         ToolTip.SetTip(NewTemplateButton, T("Create a template in the current file"));
         NewTextureButton.Content = T("+ Texture…");
@@ -495,10 +499,8 @@ public partial class MainWindow : Window
         ToolTip.SetTip(HintsCheck, T("Show click areas and the icons only the game fills in"));
         StateLabel.Text = T("State");
 
-        PropertiesTab.Content = T("Properties");
-        TreeTab.Content = T("Elements");
-
-        AddControlButton.Content = T("+ Control");
+        ControlsTitle.Text = T("Controls");
+        AddControlButton.Content = T("Add");
         ToolTip.SetTip(AddControlButton, T("Add a control to this window"));
         EditControlButton.Content = T("Edit");
         ToolTip.SetTip(EditControlButton, T("Edit the selected entry"));
@@ -1749,17 +1751,20 @@ public partial class MainWindow : Window
            names its file, so the client never opens it (SKILL §4). DAoCEd
            builds its list from the chain and therefore does not show these at
            all — which is exactly the question base.xml raised. */
-        if (!IncludeChain.Reaches(_reachable, w))
+        string? successor = WindowEvents.ReplacedBy(w.Id);
+        if (successor is not null || !IncludeChain.Reaches(_reachable, w))
         {
             var mark = new TextBlock
             {
-                Text = T("not included"),
+                Text = successor is null ? T("not included") : T("not used"),
                 Foreground = Palette.Gold,
                 FontSize = 10.5,
                 Margin = new Thickness(6, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            ToolTip.SetTip(mark, T("No <Include> names {0}, so the game never loads this window.", System.IO.Path.GetFileName(w.File)));
+            ToolTip.SetTip(mark, successor is null
+                ? T("No <Include> names {0}, so the game never loads this window.", System.IO.Path.GetFileName(w.File))
+                : T("The client never opens this window; it uses {0} instead.", successor));
             DockPanel.SetDock(mark, Dock.Right);
             panel.Children.Add(mark);
         }
@@ -1848,7 +1853,9 @@ public partial class MainWindow : Window
         FontList.IsVisible = pane == ListPane.Fonts;
         FileList.IsVisible = pane == ListPane.Files;
 
-        NewWindowButton.IsVisible = pane == ListPane.Windows;
+        bool windows = pane == ListPane.Windows;
+        WindowsBar.IsVisible = ControlsPane.IsVisible = ControlsSplitter.IsVisible = windows;
+        Grid.SetRowSpan(ListOf(pane), windows ? 1 : 3);
         NewTemplateButton.IsVisible = pane == ListPane.Templates;
         NewTextureButton.IsVisible = pane == ListPane.Textures;
         NewFontButton.IsVisible = pane == ListPane.Fonts;
@@ -1865,6 +1872,15 @@ public partial class MainWindow : Window
 
         FillCurrentList();
     }
+
+    private ListBox ListOf(ListPane pane) => pane switch
+    {
+        ListPane.Templates => TemplateList,
+        ListPane.Textures => TextureList,
+        ListPane.Fonts => FontList,
+        ListPane.Files => FileList,
+        _ => WindowList,
+    };
 
     private void FillCurrentList()
     {
@@ -2017,7 +2033,7 @@ public partial class MainWindow : Window
         _currentFont = f;
         _inspector = Inspector.Font;
         FontInspector.Show(_context, f);
-        ShowPane(properties: true);
+        ShowInspector();
     }
 
     private void OnFileSelected(object? sender, SelectionChangedEventArgs e)
@@ -2027,7 +2043,7 @@ public partial class MainWindow : Window
         _currentFile = f;
         _inspector = Inspector.File;
         FileInspector.Show(_context, f);
-        ShowPane(properties: true);
+        ShowInspector();
     }
 
     /// <summary>Go to a font by name.</summary>
@@ -2109,7 +2125,7 @@ public partial class MainWindow : Window
         _currentTemplate = t;
         _inspector = Inspector.Template;
         TemplateInspector.Show(_context, t);
-        ShowPane(properties: true);
+        ShowInspector();
     }
 
     private void OnTextureSelected(object? sender, SelectionChangedEventArgs e)
@@ -2118,7 +2134,7 @@ public partial class MainWindow : Window
 
         _inspector = Inspector.Texture;
         TextureInspector.Show(_context, t);
-        ShowPane(properties: true);
+        ShowInspector();
     }
 
     /// <summary>
@@ -2141,7 +2157,7 @@ public partial class MainWindow : Window
         WindowList.SelectedItem = win;
         _inspector = Inspector.Element;
         Properties.Show(_context, win, null);
-        ShowPane(properties: true);
+        ShowInspector();
     }
 
     /// <summary>
@@ -2243,7 +2259,7 @@ public partial class MainWindow : Window
         // A template or a texture may have been under inspection; the window
         // that was just picked is what the right-hand side is about now.
         _inspector = Inspector.Element;
-        if (PropertiesTab.IsChecked == true) ShowPane(properties: true);
+        ShowInspector();
 
         UpdateSaveButtons();
     }
@@ -2338,24 +2354,16 @@ public partial class MainWindow : Window
     // -----------------------------------------------------------------
 
     /// <summary>
-    /// Switch the right-hand side between the inspector and the element tree
-    /// (<c>switchInsp</c>). Which inspector that is depends on what was picked
-    /// last — an element, a template or a texture.
+    /// Show the editor for what was picked last: an element, a template, a
+    /// texture, a font or a file.
     /// </summary>
-    private void ShowPane(bool properties)
+    private void ShowInspector()
     {
-        PropertiesTab.IsChecked = properties;
-        TreeTab.IsChecked = !properties;
-        ElementTree.IsVisible = !properties;
-        ControlsBar.IsVisible = !properties;
-
-        Properties.IsVisible = properties && _inspector == Inspector.Element;
-        TemplateInspector.IsVisible = properties && _inspector == Inspector.Template;
-        TextureInspector.IsVisible = properties && _inspector == Inspector.Texture;
-        FontInspector.IsVisible = properties && _inspector == Inspector.Font;
-        FileInspector.IsVisible = properties && _inspector == Inspector.File;
-
-        UpdateControlButtons();
+        Properties.IsVisible = _inspector == Inspector.Element;
+        TemplateInspector.IsVisible = _inspector == Inspector.Template;
+        TextureInspector.IsVisible = _inspector == Inspector.Texture;
+        FontInspector.IsVisible = _inspector == Inspector.Font;
+        FileInspector.IsVisible = _inspector == Inspector.File;
     }
 
     /// <summary>
@@ -2365,12 +2373,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void SelectElement(XElement? def, bool fromPreview)
     {
-        // Whatever inspector was showing, an element was just picked. The
-        // element tree stays if it was up: clicking in the preview does not
-        // switch panes in the original either — it only refills the inspector
-        // behind it.
         _inspector = Inspector.Element;
-        if (PropertiesTab.IsChecked == true) ShowPane(properties: true);
+        ShowInspector();
 
         if (!fromPreview)
         {
@@ -2382,6 +2386,8 @@ public partial class MainWindow : Window
         {
             ElementTree.SelectNode(def);
         }
+        if (def is null) ElementTree.SelectNode(null);
+        UpdateControlButtons();
 
         Properties.Show(_context, _current, def);
     }
@@ -2405,7 +2411,7 @@ public partial class MainWindow : Window
             Rebuild: picked =>
             {
                 SelectElement(picked, fromPreview: false);
-                ShowPane(properties: true);
+                ShowInspector();
             },
             AddControl: () => OnAddControl(this, new RoutedEventArgs()),
             AddComment: () => OnAddComment(this, new RoutedEventArgs()),
@@ -2565,6 +2571,8 @@ public partial class MainWindow : Window
         bool window = _current is not null;
         bool picked = window && ElementTree.SelectedNode is not null;
 
+        EditWindowButton.IsEnabled = window;
+        DeleteWindowButton.IsEnabled = window;
         AddControlButton.IsEnabled = window;
         AddCommentButton.IsEnabled = window;
         EditControlButton.IsEnabled = picked;
@@ -2586,7 +2594,7 @@ public partial class MainWindow : Window
         AfterControlEdit(def);
 
         SelectElement(def, fromPreview: false);
-        ShowPane(properties: true);
+        ShowInspector();
         StatusText.Text = T("Added a {0}. It has no size yet, so it stays out of the preview until you give it one.", ControlSchema.NameOf(type));
     }
 
@@ -2607,7 +2615,7 @@ public partial class MainWindow : Window
         {
             case XElement def:
                 SelectElement(def, fromPreview: false);
-                ShowPane(properties: true);
+                ShowInspector();
                 break;
 
             case XComment comment:

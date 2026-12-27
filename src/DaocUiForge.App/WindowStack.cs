@@ -1,5 +1,6 @@
 using Avalonia;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Render;
 
 namespace DaocUiForge.App;
 
@@ -30,13 +31,35 @@ public sealed class WindowStack
         public Point Position { get; set; }
 
         /// <summary>The size the player gave it, null for the declared one.</summary>
-        public (int W, int H)? Size { get; init; }
+        public (int W, int H)? Size { get; set; }
 
         /// <summary>The chat tabs in this window, empty for all others.</summary>
-        public IReadOnlyList<string> Tabs { get; init; } = Array.Empty<string>();
+        public List<string> Tabs { get; init; } = new();
+
+        /// <summary>What was set in the context menu, one for each tab; null for a window left alone.</summary>
+        public List<WindowLook?> Looks { get; init; } = new();
+
+        /// <summary>What was said in this chat window since it opened.</summary>
+        public List<string> Lines { get; } = new();
+
+        /// <summary>Only the chat window of the main tab has the line to type in.</summary>
+        public bool Input { get; init; } = true;
 
         /// <summary>The tab this window shows; null means its first.</summary>
         public string? ActiveTab { get; set; }
+
+        /// <summary>The chat tab shown, 0 for all other windows.</summary>
+        public int Tab => Math.Max(0, Tabs.FindIndex(t => t == ActiveTab));
+
+        public WindowLook? Look
+        {
+            get => Looks.ElementAtOrDefault(Tab);
+            set
+            {
+                while (Looks.Count <= Tab) Looks.Add(null);
+                Looks[Tab] = value;
+            }
+        }
     }
 
     /// <summary>Where a closed window was, so it comes back there as in game.</summary>
@@ -106,7 +129,15 @@ public sealed class WindowStack
         _left.Clear();
         foreach (var p in places)
         {
-            var entry = new Entry { Id = p.WindowId, Position = new Point(p.X, p.Y), Size = p.Size, Tabs = p.Tabs };
+            var entry = new Entry
+            {
+                Id = p.WindowId,
+                Position = new Point(p.X, p.Y),
+                Size = p.Size,
+                Tabs = p.Tabs.ToList(),
+                Looks = p.Looks?.ToList<WindowLook?>() ?? new(),
+                Input = !_entries.Any(e => e.Tabs.Count > 0),
+            };
             if (p.Open) _entries.Add(entry);
             else _left[p.WindowId] = entry;
         }

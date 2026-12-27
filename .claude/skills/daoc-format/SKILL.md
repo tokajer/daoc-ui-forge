@@ -272,7 +272,25 @@ In `Reference/client.json` and `ClientData`, measured or taken from the game.
 - **The inventory page has no XML.** Pure green in `pperdoll.bmp` is transparent.
 - **Eden's fourth quickbar** shifts everything below the switches in
   `options_window` by 52 px, only when the window is exactly 390x600 with the
-  switches in their usual place.
+  switches in their usual place. The three switches are replaced by four with a
+  key list each, plus "Shift paging".
+- **Some buttons carry no event**: the client knows them by window and control id
+  (`stats_attributes` 1001 = options, table in `WindowEvents.Buttons`).
+- **Icons** are 32 px cells, 100 to a sheet (`icons/spl_0.bmp`, ...); the sheet
+  follows from the hundred of the id (`GameIcon.Sheets`). `brdr_0` holds the frames.
+- **A tree** uses `IconTemplateName` + `LinePadding` as its row pitch and starts at
+  `OffsetY`; names too long lose whole letters. Lists use the text line.
+- **Sliders**: the knob runs from 15 px to 16 px before the end (vertical: 11 px
+  each), in `<Numticks>` steps.
+- **Context menus**: `<ContextTemplateName>` of the window, `default_context`
+  without one, `main_chat_context` for the main chat tab. Entries are known by
+  control id (`WindowEvents.SubMenu`). A click beside a menu closes it.
+- **Transparency**: "window alpha" fades all pictures and "font alpha" all text of
+  a window. In the chat only the log and the active tab fade, per tab.
+- **Chat**: broken lines are indented by one space; only the main window has an
+  input line, elsewhere the log runs down to 4 px above the edge.
+- **`train` and `quest` are not read any more**: `training_window` and
+  `new_quest_journal` replaced them.
 
 ### Textures
 - TGA/DDS are decoded by us (done). Nine-slice backgrounds (`FullResizeImage`) are
