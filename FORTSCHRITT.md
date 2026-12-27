@@ -1776,6 +1776,9 @@ every template the real package uses. `ToggleBonuses` -> `realm_bonuses` is infe
 attribute is the one of the Eden launcher, measured from a screenshot: item bonus with cap,
 realm ability bonus, buffs. Resistances use the same frame, their lines on Eden were not seen.
 
+**Game folder gone.** A stored game folder that no longer exists left `atlantis/emoticons.tga`
+unloadable. The folder beside the package now stands in, the setting stays as it is.
+
 ### 2026-12-27 (20) - measured against the running client, and the game view
 
 **The drawing layer.** Measured in the client on the local OpenDAoC server:

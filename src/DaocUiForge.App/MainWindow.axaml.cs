@@ -804,7 +804,7 @@ public partial class MainWindow : Window
             // Before the render context: the caches resolve through the
             // package, and a texture asked for before the folder is indexed
             // would be cached as missing.
-            MountGameFolder(pkg);
+            MountGameFolder(pkg, source);
 
             // The test values belong to the session, not to the package: the
             // adapters are the game's and are the same in every package.
@@ -963,13 +963,23 @@ public partial class MainWindow : Window
     /// <para>The folder is never part of the package: it is indexed, the bytes
     /// are read on demand, and <see cref="PackageWriter"/> does not look at it.
     /// That was the condition for having the setting at all.</para>
+    ///
+    /// <para>When the folder of the settings is gone, the one beside the package
+    /// (<paramref name="source"/>) stands in. The setting stays: the drive may come back.</para>
     /// </summary>
-    private void MountGameFolder(Package pkg)
+    private void MountGameFolder(Package pkg, string? source)
     {
         if (string.IsNullOrWhiteSpace(_settings.GameFolder)) return;
 
         if (!Directory.Exists(_settings.GameFolder))
         {
+            string? beside = Path.GetDirectoryName(source?.TrimEnd('/', '\\'));
+            if (beside is not null && Directory.Exists(Path.Combine(beside, "atlantis")))
+            {
+                Core.Ingest.GameFolder.Mount(pkg, beside);
+                return;
+            }
+
             StatusText.Text = T("The game folder in the settings is not there: ") + _settings.GameFolder;
             return;
         }
@@ -987,7 +997,7 @@ public partial class MainWindow : Window
         if (_package is null) return;
 
         Core.Ingest.GameFolder.Unmount(_package);
-        MountGameFolder(_package);
+        MountGameFolder(_package, _settings.LastPackage);
 
         // The whole cache rather than single entries: which paths failed
         // because of the folder is not something the cache is asked.
