@@ -2,37 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="clr-namespace:DaocUiForge.App"
         x:Class="DaocUiForge.App.MainWindow"
-        Width="1180" Height="760"
+        Width="1360" Height="820"
         Title="DAoC UI Forge">
-
-  <Window.Styles>
-    <!-- Tab row above the stage (.tabrow .tab in the original). -->
-    <Style Selector="ToggleButton.tab">
-      <Setter Property="Background" Value="#2b2620" />
-      <Setter Property="BorderBrush" Value="#17130e" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Foreground" Value="#a99d87" />
-      <Setter Property="Padding" Value="12,4" />
-      <Setter Property="CornerRadius" Value="3,3,0,0" />
-      <Setter Property="FontSize" Value="12.5" />
-    </Style>
-    <Style Selector="ToggleButton.tab:checked /template/ ContentPresenter">
-      <Setter Property="Background" Value="#5c4d33" />
-      <Setter Property="Foreground" Value="#ffffff" />
-    </Style>
-    <Style Selector="TextBlock.hint">
-      <Setter Property="Foreground" Value="#8a8070" />
-      <Setter Property="FontSize" Value="11.5" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.new">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Padding" Value="8,3" />
-    </Style>
-    <Style Selector="CheckBox">
-      <Setter Property="FontSize" Value="12" />
-    </Style>
-  </Window.Styles>
 
   <DockPanel>
 
@@ -40,60 +11,62 @@
          and the two new create buttons it no longer fits 1180 px, and a
          StackPanel clips what sticks out — the settings button was simply gone
          at the default width. The stage bar below wraps for the same reason. -->
-    <Border DockPanel.Dock="Top" Padding="8" Background="#201c17">
+    <Border DockPanel.Dock="Top" Padding="10,8,10,4" Background="{x:Static app:Palette.Surface}">
       <WrapPanel Orientation="Horizontal">
-        <Button Margin="0,0,8,4" Name="OpenFolderButton" Content="Open folder…" />
-        <Button Margin="0,0,8,4" Name="OpenZipButton" Content="Open ZIP…" />
+        <Button Margin="0,0,4,4" Name="OpenFolderButton" Classes="tool" Tag="{StaticResource IconFolderOpen}" Content="Open folder…" />
+        <Button Margin="0,0,4,4" Name="OpenZipButton" Classes="tool" Tag="{StaticResource IconZip}" Content="Open ZIP…" />
 
-        <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
+        <Border Width="1" Background="{x:Static app:Palette.Outline}" Margin="4,4,8,8" />
 
         <!-- #bSave and #bZip of the original. "Save window" writes the one
              file, "Save changes" every changed file into a folder, and the
              export writes the whole package — which the browser could not. -->
-        <Button Margin="0,0,8,4" Name="SaveWindowButton" Content="Save window…" IsEnabled="False"
+        <Button Margin="0,0,4,4" Name="SaveWindowButton" Classes="tool" Tag="{StaticResource IconSave}" Content="Save window…" IsEnabled="False"
                 ToolTip.Tip="Write the file this window lives in" />
-        <Button Margin="0,0,8,4" Name="SaveChangedButton" Content="Save changes…" IsEnabled="False"
+        <Button Margin="0,0,4,4" Name="SaveChangedButton" Classes="tool" Tag="{StaticResource IconSaveAll}" Content="Save changes…" IsEnabled="False"
                 ToolTip.Tip="Write every changed file into a folder" />
-        <Button Margin="0,0,8,4" Name="ExportZipButton" Content="Export ZIP…" IsEnabled="False"
+        <Button Margin="0,0,4,4" Name="ExportZipButton" Classes="tool" Tag="{StaticResource IconExport}" Content="Export ZIP…" IsEnabled="False"
                 ToolTip.Tip="Write the complete package as a ZIP archive" />
 
-        <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
+        <Border Width="1" Background="{x:Static app:Palette.Outline}" Margin="4,4,8,8" />
 
         <!-- Neither the original nor DAoCEd has these: both write straight onto
              the tree, and the only way back is to load the package again. -->
-        <Button Margin="0,0,8,4" Name="UndoButton" Content="Undo" IsEnabled="False"
+        <Button Margin="0,0,4,4" Name="UndoButton" Classes="tool only" Tag="{StaticResource IconUndo}" ToolTip.ShowOnDisabled="True" Content="Undo" IsEnabled="False"
                 ToolTip.Tip="Take back the last change (Ctrl+Z)" />
-        <Button Margin="0,0,8,4" Name="RedoButton" Content="Redo" IsEnabled="False"
+        <Button Margin="0,0,4,4" Name="RedoButton" Classes="tool only" Tag="{StaticResource IconRedo}" ToolTip.ShowOnDisabled="True" Content="Redo" IsEnabled="False"
                 ToolTip.Tip="Put back what was taken (Ctrl+Y)" />
 
-        <Border Width="1" Background="#3a332a" Margin="4,2,12,6" />
+        <Border Width="1" Background="{x:Static app:Palette.Outline}" Margin="4,4,8,8" />
 
         <!-- #bReport of the original. -->
-        <Button Margin="0,0,8,4" Name="ReportButton" Content="Report…" IsEnabled="False"
+        <Button Margin="0,0,4,4" Name="ReportButton" Classes="tool only" Tag="{StaticResource IconReport}" ToolTip.ShowOnDisabled="True" Content="Report…" IsEnabled="False"
                 ToolTip.Tip="Look for missing templates, unloadable textures and faults" />
 
         <!-- DAoCEd's ShowLogAction. Until this existed a loading warning went
              to the status line, where the next message overwrote it. -->
-        <Button Margin="0,0,8,4" Name="LogButton" Content="Log…"
+        <Button Margin="0,0,4,4" Name="LogButton" Classes="tool only" Tag="{StaticResource IconLog}" Content="Log…"
                 ToolTip.Tip="Loading warnings, unreadable files, everything the status line lost" />
 
         <!-- DAoCEd's PreviewAction plus its WindowStack: the screen at 1:1,
              several windows at once, dragged where the player would drag them. -->
-        <Button Margin="0,0,8,4" Name="FullScreenButton" Content="Game view" IsEnabled="False"
+        <Button Margin="0,0,4,4" Name="FullScreenButton" Classes="tool accent" Tag="{StaticResource IconGame}" Content="Game view" IsEnabled="False"
                 ToolTip.Tip="Use the interface as in game: open, drag and close its windows (F11)" />
 
         <!-- DAoCEd's AdapterEditDialog: what an adapter reports while the
              preview draws, so a bar can be looked at empty and full. -->
-        <Button Margin="0,0,8,4" Name="TestValueButton" Content="Test values…" IsEnabled="False"
+        <Button Margin="0,0,4,4" Name="TestValueButton" Classes="tool" Tag="{StaticResource IconTune}" Content="Test values…" IsEnabled="False"
                 ToolTip.Tip="Set what an adapter reports, to try a bar out at any level" />
 
         <!-- DAoCEd's SettingsAction. -->
-        <Button Margin="0,0,8,4" Name="SettingsButton" Content="Settings…"
+        <Button Margin="0,0,4,4" Name="SettingsButton" Classes="tool only" Tag="{StaticResource IconSettings}" Content="Settings…"
                 ToolTip.Tip="Folders, the game installation, preview colours, the language" />
-
-        <TextBlock Name="StatusText" Classes="hint" Text="No package loaded."
-                   Margin="4,0,0,0" />
       </WrapPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Padding="12,5" Background="{x:Static app:Palette.Surface}">
+      <TextBlock Name="StatusText" Classes="hint" Text="No package loaded."
+                 TextTrimming="CharacterEllipsis" />
     </Border>
 
     <!-- The two side panes are draggable. A property row is a label and a box,
@@ -101,19 +74,19 @@
          the widths are remembered between runs. -->
     <Grid Name="Panes">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="270" MinWidth="170" />
+        <ColumnDefinition Width="310" MinWidth="170" />
         <ColumnDefinition Width="5" />
         <ColumnDefinition Width="*" MinWidth="260" />
         <ColumnDefinition Width="5" />
-        <ColumnDefinition Width="280" MinWidth="200" />
+        <ColumnDefinition Width="310" MinWidth="200" />
       </Grid.ColumnDefinitions>
 
-      <GridSplitter Grid.Column="1" Background="#2b2620" ResizeDirection="Columns" />
-      <GridSplitter Grid.Column="3" Background="#2b2620" ResizeDirection="Columns" />
+      <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" />
+      <GridSplitter Grid.Column="3" Background="Transparent" ResizeDirection="Columns" />
 
       <!-- Left: the three lists of the original (#ptWin / #ptTpl / #ptTex).
            One filter box serves all three, as it does there. -->
-      <DockPanel Grid.Column="0" Margin="4">
+      <DockPanel Grid.Column="0" Margin="8,8,4,8">
         <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
           <ToggleButton Name="WindowsTab" Classes="tab" Content="Windows" IsChecked="True" />
           <ToggleButton Name="TemplatesTab" Classes="tab" Content="Templates" />
@@ -157,8 +130,8 @@
 
         <!-- A WrapPanel, because the options do not fit on one line in a
              narrow window and must not spill into the next column. -->
-        <Border DockPanel.Dock="Top" Background="#2b2620" Padding="8,6"
-                BorderBrush="#000" BorderThickness="0,0,0,1">
+        <Border DockPanel.Dock="Top" Background="{x:Static app:Palette.Surface}" Padding="8,6"
+                BorderBrush="{x:Static app:Palette.Outline}" BorderThickness="0,0,0,1">
           <WrapPanel Orientation="Horizontal">
             <TextBlock Name="ZoomLabel" Classes="hint" Text="Zoom" Margin="0,0,6,0" />
             <!-- Minimum/Maximum mirror AppSettings.MinZoom/MaxZoom, which is
@@ -187,14 +160,14 @@
           </WrapPanel>
         </Border>
 
-        <Border DockPanel.Dock="Top" Background="#2b2620" Padding="8,4"
-                BorderBrush="#000" BorderThickness="0,0,0,1">
+        <Border DockPanel.Dock="Top" Background="{x:Static app:Palette.Surface}" Padding="8,4"
+                BorderBrush="{x:Static app:Palette.Outline}" BorderThickness="0,0,0,1">
           <TextBlock Name="DimsText" Classes="hint" Text="" />
         </Border>
 
-        <Border Name="TabRow" DockPanel.Dock="Top" Background="#2b2620"
+        <Border Name="TabRow" DockPanel.Dock="Top" Background="{x:Static app:Palette.Surface}"
                 Padding="8,6,8,0" IsVisible="False"
-                BorderBrush="#000" BorderThickness="0,0,0,1">
+                BorderBrush="{x:Static app:Palette.Outline}" BorderThickness="0,0,0,1">
           <ScrollViewer HorizontalScrollBarVisibility="Auto"
                         VerticalScrollBarVisibility="Disabled">
             <StackPanel Name="TabStrip" Orientation="Horizontal" Spacing="2" />
@@ -204,14 +177,14 @@
         <!-- No alignment on the control: it must stretch to the viewport when
              the window is smaller, so grid and backdrop cover the whole
              stage. Zoomed in it grows past the viewport and this scrolls. -->
-        <ScrollViewer Name="StageScroll" Background="#0a0d10">
+        <ScrollViewer Name="StageScroll" Background="{x:Static app:Palette.Field}">
           <app:PreviewControl Name="Preview" />
         </ScrollViewer>
       </DockPanel>
 
       <!-- Right: the property editor, or the window's elements as a list.
            Same switch as in the original (#piProp / #piTree). -->
-      <DockPanel Grid.Column="4" Margin="4">
+      <DockPanel Grid.Column="4" Margin="4,8,8,8">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2"
                     Margin="0,0,0,6">
           <ToggleButton Name="PropertiesTab" Classes="tab" Content="Properties"
@@ -235,7 +208,7 @@
                   ToolTip.Tip="Add a comment between the controls" />
           <Button Name="DeleteControlButton" Content="Delete" FontSize="11"
                   Padding="7,3" Margin="0,0,4,4" IsEnabled="False"
-                  Foreground="#e08a6a" ToolTip.Tip="Remove the selected entry" />
+                  Foreground="{x:Static app:Palette.Danger}" ToolTip.Tip="Remove the selected entry" />
         </WrapPanel>
 
         <!-- All six fill the same space; only one is visible at a time. The

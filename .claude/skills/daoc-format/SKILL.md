@@ -260,6 +260,20 @@ is read at run time.
 - `CharInfo` is `summary`, `LagMeter` is `performance`, `TimeDisplay` is `clock`.
 - The quickbars are drawn by the client, no package window stands behind them.
 
+### What the client adds at run time
+In `Reference/client.json` and `ClientData`, measured or taken from the game.
+- **War map** (`realmwar_*`): keeps, towers and gates all declare position 0,0.
+  Their places are fixed per page and relative to the map tile; a click area has
+  the symbol's id plus 2000. Symbols without a fixed place stay hidden.
+- **Map window**: the picture is `maps/<rNNN|zNNN>.dds`, chosen by the list with
+  id 1001. The XML names only the stand-in.
+- **Combo boxes** hold no entries in the XML, and lists no column positions.
+- **Tooltips** hang on `<ToolTipID>`: 1-8 attributes, 9-17 resistances.
+- **The inventory page has no XML.** Pure green in `pperdoll.bmp` is transparent.
+- **Eden's fourth quickbar** shifts everything below the switches in
+  `options_window` by 52 px, only when the window is exactly 390x600 with the
+  switches in their usual place.
+
 ### Textures
 - TGA/DDS are decoded by us (done). Nine-slice backgrounds (`FullResizeImage`) are
   **tiled, not stretched**.
@@ -656,7 +670,7 @@ is read at run time.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: Core 523/523, forge 15/15.
+.NET 10 under Linux. Current state: Core 540/540, forge 15/15.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:

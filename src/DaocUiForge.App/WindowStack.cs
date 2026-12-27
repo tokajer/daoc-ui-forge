@@ -74,6 +74,12 @@ public sealed class WindowStack
         return entry;
     }
 
+    /// <summary>Show another window in the place of an open one.</summary>
+    public void Replace(Entry entry, string id)
+    {
+        _entries[_entries.IndexOf(entry)] = new Entry { Id = id, Position = entry.Position };
+    }
+
     public void Close(Entry entry)
     {
         _left[entry.Id] = entry;
@@ -125,7 +131,7 @@ public sealed class WindowStack
             return;
         }
 
-        _entries.RemoveAll(e => !pkg.Windows.Any(w =>
+        _entries.RemoveAll(e => !(e.Id == Core.Render.Inventory.Window.Id && Core.Render.Inventory.Available(pkg)) && !pkg.Windows.Any(w =>
             string.Equals(w.Id, e.Id, StringComparison.OrdinalIgnoreCase)));
     }
 

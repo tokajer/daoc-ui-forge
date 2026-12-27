@@ -32,8 +32,8 @@ namespace DaocUiForge.App;
 /// </summary>
 public sealed class TextureCoordinateDialog : Window
 {
-    private static readonly IBrush MarkFill = new SolidColorBrush(Color.FromArgb(26, 200, 160, 74));
-    private static readonly IBrush MarkStroke = new SolidColorBrush(Color.FromArgb(140, 200, 160, 74));
+    private static readonly IBrush MarkFill = new SolidColorBrush(Color.FromArgb(26, 56, 165, 157));
+    private static readonly IBrush MarkStroke = new SolidColorBrush(Color.FromArgb(140, 56, 165, 157));
     private static readonly IBrush PickedFill = new SolidColorBrush(Color.FromArgb(56, 255, 120, 60));
     private static readonly IBrush PickedStroke = new SolidColorBrush(Color.FromArgb(242, 255, 120, 60));
 
@@ -69,7 +69,6 @@ public sealed class TextureCoordinateDialog : Window
         Width = 900;
         Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         foreach (var p in TextureCoordinates.Of(tpl))
             _before.Add((p.Owner, Xml.Tx(p.Owner, "X"), Xml.Tx(p.Owner, "Y")));
@@ -121,7 +120,7 @@ public sealed class TextureCoordinateDialog : Window
             Content = _canvas,
         };
 
-        var ok = new Button { Content = T("OK"), Margin = new Thickness(0, 0, 6, 0) };
+        var ok = new Button { Classes = { "accent" }, Content = T("OK"), Margin = new Thickness(0, 0, 6, 0) };
         ok.Click += (_, _) => { _accepted = true; Close(); };
 
         var cancel = new Button { Content = T("Cancel"), IsCancel = true };
@@ -161,7 +160,7 @@ public sealed class TextureCoordinateDialog : Window
         root.Children.Add(_note);
         root.Children.Add(new Border
         {
-            BorderBrush = Brush.Parse("#3a332a"),
+            BorderBrush = Palette.Outline,
             BorderThickness = new Thickness(1),
             Child = _scroll,
         });

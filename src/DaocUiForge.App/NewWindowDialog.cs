@@ -41,7 +41,6 @@ public sealed class NewWindowDialog : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         var name = new ComboBox
         {
@@ -70,7 +69,7 @@ public sealed class NewWindowDialog : Window
             IsVisible = false,
         };
 
-        var ok = new Button { Content = T("Create"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var ok = new Button { Classes = { "accent" }, Content = T("Create"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         var cancel = new Button { Content = T("Cancel") };
 
         void Judge()

@@ -1,0 +1,127 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:DaocUiForge.App">
+
+  <!-- Material Design on top of the Fluent control templates. The colours the
+       templates look up by name are set in Palette.Apply. -->
+  <Styles.Resources>
+    <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+  </Styles.Resources>
+
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{x:Static app:Palette.Window}" />
+    <Setter Property="Foreground" Value="{x:Static app:Palette.Text}" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+
+  <Style Selector="TextBlock.hint">
+    <Setter Property="Foreground" Value="{x:Static app:Palette.Dim}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="CheckBox">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="CornerRadius" Value="3" />
+  </Style>
+  <Style Selector="TextBox">
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox[AcceptsReturn=True]">
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="MinHeight" Value="30" />
+  </Style>
+  <Style Selector="Button.new">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Foreground" Value="{x:Static app:Palette.AccentText}" />
+  </Style>
+
+  <!-- App bar: a symbol (Tag) and a label, "only" leaves the label out. -->
+  <Style Selector="Button.tool">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="8,7" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Root" Background="{TemplateBinding Background}"
+                CornerRadius="6" Padding="{TemplateBinding Padding}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Name="Icon" Width="17" Height="17"
+                      Foreground="{x:Static app:Palette.AccentText}"
+                      Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+            <ContentPresenter Name="Label" Content="{TemplateBinding Content}"
+                              VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.tool.only /template/ ContentPresenter#Label">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.tool:pointerover /template/ Border#Root">
+    <Setter Property="Background" Value="{x:Static app:Palette.Hover}" />
+  </Style>
+  <Style Selector="Button.tool:disabled">
+    <Setter Property="Opacity" Value="0.38" />
+  </Style>
+  <Style Selector="Button.tool.accent">
+    <Setter Property="Background" Value="{x:Static app:Palette.Accent}" />
+    <Setter Property="Foreground" Value="{x:Static app:Palette.OnAccent}" />
+  </Style>
+  <Style Selector="Button.tool.accent /template/ PathIcon#Icon">
+    <Setter Property="Foreground" Value="{x:Static app:Palette.OnAccent}" />
+  </Style>
+  <Style Selector="Button.tool.accent:pointerover /template/ Border#Root">
+    <Setter Property="Background" Value="{x:Static app:Palette.AccentText}" />
+  </Style>
+
+  <!-- Tabs: flat, the active one underlined. -->
+  <Style Selector="ToggleButton.tab">
+    <Setter Property="Foreground" Value="{x:Static app:Palette.Dim}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Root" Background="Transparent" CornerRadius="6,6,0,0" Padding="7,6,7,0">
+          <StackPanel Spacing="4">
+            <ContentPresenter Name="Label" Content="{TemplateBinding Content}" />
+            <Border Name="Line" Height="2" CornerRadius="1" Background="Transparent" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.tab:pointerover /template/ Border#Root">
+    <Setter Property="Background" Value="{x:Static app:Palette.Hover}" />
+  </Style>
+  <Style Selector="ToggleButton.tab:checked">
+    <Setter Property="Foreground" Value="{x:Static app:Palette.AccentText}" />
+  </Style>
+  <Style Selector="ToggleButton.tab:checked /template/ Border#Line">
+    <Setter Property="Background" Value="{x:Static app:Palette.Accent}" />
+  </Style>
+
+  <!-- Lists: rounded rows, the selected one in the accent's tone. -->
+  <Style Selector="ListBox">
+    <Setter Property="Background" Value="{x:Static app:Palette.Surface}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{x:Static app:Palette.Hover}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{x:Static app:Palette.AccentTone}" />
+    <Setter Property="Foreground" Value="{x:Static app:Palette.Text}" />
+  </Style>
+
+</Styles>

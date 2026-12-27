@@ -44,9 +44,9 @@ public sealed class PreviewControl : Control
         GradientOrigin = new RelativePoint(0.5, 0.4, RelativeUnit.Relative),
         GradientStops =
         {
-            new GradientStop(Color.Parse("#23303a"), 0),
-            new GradientStop(Color.Parse("#141a20"), 0.55),
-            new GradientStop(Color.Parse("#0a0d10"), 1),
+            new GradientStop(Color.Parse("#2a2a2a"), 0),
+            new GradientStop(Color.Parse("#1a1a1a"), 0.55),
+            new GradientStop(Color.Parse("#0f0f0f"), 1),
         },
     };
 

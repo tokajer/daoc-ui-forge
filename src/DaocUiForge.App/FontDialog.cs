@@ -73,7 +73,6 @@ public sealed class FontDialog : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         _name = new TextBox { Text = name, Watermark = T("Name") };
         _file = new TextBox { Text = file, Watermark = T("custom/Assets/Fonts/…") };
@@ -114,13 +113,13 @@ public sealed class FontDialog : Window
 
         _sample = new Border
         {
-            Background = Brush.Parse("#141110"),
+            Background = Palette.Field,
             Padding = new Avalonia.Thickness(8, 6),
             CornerRadius = new Avalonia.CornerRadius(3),
             MinHeight = 44,
         };
 
-        _ok = new Button { Content = T("OK"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        _ok = new Button { Classes = { "accent" }, Content = T("OK"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         var cancel = new Button { Content = T("Cancel") };
 
         var browse = new Button
@@ -308,7 +307,7 @@ public sealed class FontDialog : Window
         {
             Text = SampleText,
             FontSize = size,
-            Foreground = Brush.Parse("#d8c9a4"),
+            Foreground = Palette.AccentText,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
     }

@@ -57,7 +57,6 @@ public sealed class PickerDialog : Window
         Width = preview is null ? 460 : 560;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         _filter = new TextBox { Watermark = T("Filter…"), Margin = new Avalonia.Thickness(0, 0, 0, 6) };
         _filter.TextChanged += (_, _) => Fill();
@@ -71,7 +70,7 @@ public sealed class PickerDialog : Window
         var cancel = new Button { Content = T("Cancel"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
         cancel.Click += (_, _) => Close();
 
-        var ok = new Button { Content = T("Choose"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var ok = new Button { Classes = { "accent" }, Content = T("Choose"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         ok.Click += (_, _) => Accept();
 
         var foot = new StackPanel
@@ -92,7 +91,7 @@ public sealed class PickerDialog : Window
         {
             _previewNote = new TextBlock
             {
-                Foreground = Brush.Parse("#8a8070"),
+                Foreground = Palette.Dim,
                 FontSize = 11,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Avalonia.Thickness(0, 4, 0, 0),
@@ -100,7 +99,7 @@ public sealed class PickerDialog : Window
 
             _previewBox = new Border
             {
-                BorderBrush = Brush.Parse("#3a332a"),
+                BorderBrush = Palette.Outline,
                 BorderThickness = new Avalonia.Thickness(1),
                 Background = FieldControls.Checkerboard,
                 Height = 130,
@@ -145,7 +144,7 @@ public sealed class PickerDialog : Window
             new TextBlock
             {
                 Text = c.Hint,
-                Foreground = Brush.Parse("#7a7062"),
+                Foreground = Palette.Faint,
                 FontSize = 11,
                 VerticalAlignment = VerticalAlignment.Center,
             },

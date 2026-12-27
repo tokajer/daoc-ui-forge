@@ -28,8 +28,8 @@ public sealed class TextureView : UserControl
     /// <summary>How many frames are drawn at most, as in the original.</summary>
     private const int MaxMarks = 120;
 
-    private static readonly IBrush MarkFill = new SolidColorBrush(Color.FromArgb(26, 200, 160, 74));
-    private static readonly IBrush MarkStroke = new SolidColorBrush(Color.FromArgb(191, 200, 160, 74));
+    private static readonly IBrush MarkFill = new SolidColorBrush(Color.FromArgb(26, 56, 165, 157));
+    private static readonly IBrush MarkStroke = new SolidColorBrush(Color.FromArgb(191, 56, 165, 157));
 
     private RenderContext? _ctx;
     private TextureEntry? _entry;
@@ -87,14 +87,14 @@ public sealed class TextureView : UserControl
 
     private static Control TypeTag() => new Border
     {
-        Background = Brush.Parse("#2b2620"),
+        Background = Palette.AccentTone,
         Padding = new Thickness(8, 4),
-        CornerRadius = new CornerRadius(3),
+        CornerRadius = new CornerRadius(6),
         HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock
         {
             Text = T("Texture"),
-            Foreground = Brush.Parse("#d8c9a4"),
+            Foreground = Palette.AccentText,
             FontSize = 12,
         },
     };
@@ -116,7 +116,7 @@ public sealed class TextureView : UserControl
             Content = T("Delete"),
             FontSize = 11,
             Padding = new Thickness(7, 3),
-            Foreground = Brush.Parse("#e08a6a"),
+            Foreground = Palette.Danger,
         };
         ToolTip.SetTip(delete, T("Remove the declaration from the package"));
         delete.Click += (_, _) => DeleteRequested?.Invoke(this, entry);
@@ -250,7 +250,7 @@ public sealed class TextureView : UserControl
 
         return new Border
         {
-            BorderBrush = Brush.Parse("#3a332a"),
+            BorderBrush = Palette.Outline,
             BorderThickness = new Thickness(1),
             MaxHeight = 340,
             Margin = new Thickness(0, 4, 0, 0),

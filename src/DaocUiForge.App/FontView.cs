@@ -75,14 +75,14 @@ public sealed class FontView : UserControl
 
     private static Control TypeTag() => new Border
     {
-        Background = Brush.Parse("#2b2620"),
+        Background = Palette.AccentTone,
         Padding = new Thickness(8, 4),
-        CornerRadius = new CornerRadius(3),
+        CornerRadius = new CornerRadius(6),
         HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock
         {
             Text = T("TTF font"),
-            Foreground = Brush.Parse("#d8c9a4"),
+            Foreground = Palette.AccentText,
             FontSize = 12,
         },
     };
@@ -213,8 +213,8 @@ public sealed class FontView : UserControl
 
             Wide(g, new Border
             {
-                Background = Brush.Parse("#141110"),
-                BorderBrush = Brush.Parse("#3a332a"),
+                Background = Palette.Field,
+                BorderBrush = Palette.Outline,
                 BorderThickness = new Thickness(1),
                 Margin = new Thickness(0, 4, 0, 0),
                 Child = new ScrollViewer

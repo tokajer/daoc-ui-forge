@@ -23,13 +23,13 @@ namespace DaocUiForge.App;
 /// </summary>
 public static class FieldControls
 {
-    public static readonly IBrush Dim = Brush.Parse("#8a8070");
-    public static readonly IBrush Faint = Brush.Parse("#6d6355");
-    public static readonly IBrush Warn = Brush.Parse("#e0a45a");
-    public static readonly IBrush Good = Brush.Parse("#8fa88f");
-    public static readonly IBrush HeadBrush = Brush.Parse("#8a6d2f");
-    public static readonly IBrush GroupBrush = Brush.Parse("#221e19");
-    public static readonly IBrush DangerBrush = Brush.Parse("#e08a6a");
+    public static readonly IBrush Dim = Palette.Dim;
+    public static readonly IBrush Faint = Palette.Faint;
+    public static readonly IBrush Warn = Palette.Gold;
+    public static readonly IBrush Good = Palette.Good;
+    public static readonly IBrush HeadBrush = Palette.AccentText;
+    public static readonly IBrush GroupBrush = Palette.Raised;
+    public static readonly IBrush DangerBrush = Palette.Danger;
 
     /// <summary>
     /// Squares behind an image, so a transparent sprite reads as transparent
@@ -45,8 +45,8 @@ public static class FieldControls
         using var tile = new SKBitmap(16, 16);
         using (var c = new SKCanvas(tile))
         {
-            c.Clear(new SKColor(0x1a, 0x17, 0x12));
-            using var light = new SKPaint { Color = new SKColor(0x22, 0x1e, 0x18) };
+            c.Clear(new SKColor(0x16, 0x16, 0x16));
+            using var light = new SKPaint { Color = new SKColor(0x20, 0x20, 0x20) };
             c.DrawRect(8, 0, 8, 8, light);
             c.DrawRect(0, 8, 8, 8, light);
         }
@@ -76,15 +76,17 @@ public static class FieldControls
         {
             Text = title.ToUpperInvariant(),
             Foreground = HeadBrush,
-            FontSize = 10.5,
+            FontSize = 11,
+            FontWeight = FontWeight.SemiBold,
+            LetterSpacing = 0.6,
         });
         stack.Children.Add(rows);
 
         return new Border
         {
             Background = GroupBrush,
-            Padding = new Thickness(8, 6),
-            CornerRadius = new CornerRadius(3),
+            Padding = new Thickness(12, 10),
+            CornerRadius = new CornerRadius(8),
             Child = stack,
         };
     }
@@ -215,8 +217,8 @@ public static class FieldControls
         {
             Width = 26,
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush.Parse("#000"),
-            CornerRadius = new CornerRadius(2),
+            BorderBrush = Palette.Outline,
+            CornerRadius = new CornerRadius(4),
             Margin = new Thickness(0, 0, 6, 0),
         };
 

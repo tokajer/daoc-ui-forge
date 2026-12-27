@@ -126,14 +126,14 @@ public sealed class TemplateEditor : UserControl
 
     private static Control TypeTag(TemplateEntry t) => new Border
     {
-        Background = Brush.Parse("#2b2620"),
+        Background = Palette.AccentTone,
         Padding = new Thickness(8, 4),
-        CornerRadius = new CornerRadius(3),
+        CornerRadius = new CornerRadius(6),
         HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock
         {
             Text = T("{0} · template", t.ShortType),
-            Foreground = Brush.Parse("#d8c9a4"),
+            Foreground = Palette.AccentText,
             FontSize = 12,
         },
     };
@@ -282,7 +282,7 @@ public sealed class TemplateEditor : UserControl
 
         return new Border
         {
-            BorderBrush = Brush.Parse("#3a332a"),
+            BorderBrush = Palette.Outline,
             BorderThickness = new Thickness(1),
             Background = Checkerboard,
             MaxHeight = 260,
@@ -311,7 +311,7 @@ public sealed class TemplateEditor : UserControl
         Row(g, T("Name"), new TextBlock
         {
             Text = t.Name,
-            Foreground = Brush.Parse("#d8c9a4"),
+            Foreground = Palette.AccentText,
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -420,7 +420,7 @@ public sealed class TemplateEditor : UserControl
 
         var body = new Border
         {
-            BorderBrush = Brush.Parse("#4a3f2a"),
+            BorderBrush = Palette.Accent,
             BorderThickness = new Thickness(2, 0, 0, 0),
             Margin = new Thickness(10, 2, 0, 6),
             Padding = new Thickness(8, 0, 0, 0),

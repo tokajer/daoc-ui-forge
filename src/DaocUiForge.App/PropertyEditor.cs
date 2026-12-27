@@ -178,9 +178,9 @@ public sealed class PropertyEditor : UserControl
 
     private static Control TypeTag(XElement def) => new Border
     {
-        Background = Brush.Parse("#2b2620"),
+        Background = Palette.AccentTone,
         Padding = new Thickness(8, 4),
-        CornerRadius = new CornerRadius(3),
+        CornerRadius = new CornerRadius(6),
         HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock
         {
@@ -189,7 +189,7 @@ public sealed class PropertyEditor : UserControl
             Text = def.Name.LocalName.EndsWith("Def", StringComparison.Ordinal)
                 ? def.Name.LocalName[..^3]
                 : def.Name.LocalName,
-            Foreground = Brush.Parse("#d8c9a4"),
+            Foreground = Palette.AccentText,
             FontSize = 12,
         },
     };

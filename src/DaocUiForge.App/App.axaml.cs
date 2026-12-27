@@ -9,6 +9,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Palette.Apply(Resources);
     }
 
     public override void OnFrameworkInitializationCompleted()

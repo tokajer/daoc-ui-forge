@@ -587,6 +587,8 @@ public partial class MainWindow : Window
     private IImage? LoadBackdrop()
     {
         string? path = _settings.BackdropImage;
+        // The map window lists the zones of the realm on screen.
+        _options.MapRegion = _settings.Backdrop switch { "midgard" => 100, "hibernia" => 200, _ => 1 };
         if (_settings.Backdrop == NoScene) return null;
         if (_settings.Backdrop is not null || path is null)
         {
@@ -1727,7 +1729,7 @@ public partial class MainWindow : Window
         var dot = new TextBlock
         {
             Text = w.Dirty ? "•" : "",
-            Foreground = Brush.Parse("#c8a04a"),
+            Foreground = Palette.Gold,
             Width = 10,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -1752,7 +1754,7 @@ public partial class MainWindow : Window
             var mark = new TextBlock
             {
                 Text = T("not included"),
-                Foreground = Brush.Parse("#a8823c"),
+                Foreground = Palette.Gold,
                 FontSize = 10.5,
                 Margin = new Thickness(6, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1765,7 +1767,7 @@ public partial class MainWindow : Window
         panel.Children.Add(new TextBlock
         {
             Text = System.IO.Path.GetFileName(w.File),
-            Foreground = Brush.Parse("#6d6355"),
+            Foreground = Palette.Faint,
             FontSize = 10.5,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
@@ -1908,7 +1910,7 @@ public partial class MainWindow : Window
         var hint = new TextBlock
         {
             Text = note,
-            Foreground = Brush.Parse("#6d6355"),
+            Foreground = Palette.Faint,
             FontSize = 10.5,
             Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -2698,7 +2700,7 @@ public partial class MainWindow : Window
     {
         bool answer = false;
 
-        var yes = new Button { Content = T("Yes"), Margin = new Thickness(0, 0, 6, 0) };
+        var yes = new Button { Classes = { "accent" }, Content = T("Yes"), Margin = new Thickness(0, 0, 6, 0) };
         var no = new Button { Content = T("Cancel"), IsCancel = true };
 
         var dialog = new Window
@@ -2708,7 +2710,6 @@ public partial class MainWindow : Window
             SizeToContent = SizeToContent.Height,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Brush.Parse("#1b1713"),
         };
 
         yes.Click += (_, _) => { answer = true; dialog.Close(); };

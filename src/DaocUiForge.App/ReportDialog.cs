@@ -30,12 +30,11 @@ public sealed class ReportDialog : Window
         Width = 720;
         Height = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         var summary = new TextBlock
         {
             Text = report.Summary,
-            Foreground = Brush.Parse(report.IsClean ? "#8fbf6f" : "#c8a04a"),
+            Foreground = report.IsClean ? Palette.Good : Palette.Gold,
             Margin = new Avalonia.Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap,
         };
@@ -55,7 +54,7 @@ public sealed class ReportDialog : Window
             TextWrapping = TextWrapping.NoWrap,
             FontFamily = new FontFamily("monospace"),
             FontSize = 12,
-            Background = Brush.Parse("#141110"),
+            Background = Palette.Field,
             BorderThickness = new Avalonia.Thickness(1),
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(text, ScrollBarVisibility.Auto);

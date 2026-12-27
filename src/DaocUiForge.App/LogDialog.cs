@@ -46,7 +46,6 @@ public sealed class LogDialog : Window
         Width = 760;
         Height = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         _level = new ComboBox
         {
@@ -76,7 +75,7 @@ public sealed class LogDialog : Window
         _list = new ListBox
         {
             ItemTemplate = new FuncDataTemplate<LogEntry>((e, _) => Row(e), true),
-            Background = Brush.Parse("#141110"),
+            Background = Palette.Field,
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
 

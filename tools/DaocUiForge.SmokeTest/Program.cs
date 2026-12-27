@@ -46,7 +46,7 @@ if (pngDir is not null) Directory.CreateDirectory(pngDir);
 
 // One context for every window — the texture cache is not meant to be thrown
 // away per window, which is exactly what it is there for.
-using var ctx = new RenderContext(pkg, new RenderOptions { ShowEditorHints = !game });
+using var ctx = new RenderContext(pkg, new RenderOptions { ShowEditorHints = !game, FourthQuickbar = game });
 
 int windows = 0, elements = 0, empty = 0, failures = 0, grows = 0, overflow = 0;
 var unknownTypes = new SortedDictionary<string, int>(StringComparer.Ordinal);

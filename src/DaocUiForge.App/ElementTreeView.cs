@@ -45,10 +45,10 @@ public sealed class ElementTreeView : ListBox
         public XComment? Comment => Node as XComment;
     }
 
-    private static readonly IBrush Dim = Brush.Parse("#8a8070");
-    private static readonly IBrush Faint = Brush.Parse("#6d6355");
-    private static readonly IBrush Accent = Brush.Parse("#c8a04a");
-    private static readonly IBrush CommentBrush = Brush.Parse("#7f9a7f");
+    private static readonly IBrush Dim = Palette.Dim;
+    private static readonly IBrush Faint = Palette.Faint;
+    private static readonly IBrush Accent = Palette.Gold;
+    private static readonly IBrush CommentBrush = Palette.Good;
 
     /// <summary>Raised when an element row is picked, with its XML node.</summary>
     public event EventHandler<XElement>? ElementPicked;
@@ -135,15 +135,15 @@ public sealed class ElementTreeView : ListBox
 
         void Tag(string text, IBrush brush) => panel.Children.Add(new Border
         {
-            Background = Brush.Parse("#2b2620"),
+            Background = Palette.AccentTone,
             Padding = new Thickness(4, 1),
-            CornerRadius = new CornerRadius(2),
+            CornerRadius = new CornerRadius(4),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = text, Foreground = brush, FontSize = 10 },
         });
 
         if (e.Tab.Length > 0) Tag(e.Tab, Faint);
-        if (e.Hidden) Tag("off", Brush.Parse("#e08a6a"));
+        if (e.Hidden) Tag("off", Palette.Danger);
         // Not hidden and still not drawn: another tab, or nothing came out of it.
         else if (!e.Drawn) Tag(T("not drawn"), Faint);
 

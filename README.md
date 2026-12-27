@@ -69,7 +69,9 @@ and D copy, cut, paste and duplicate. Delete, Esc and Ctrl+S do the usual.
 **Game view (F11)** shows a Full HD screen with the windows a player has open
 in the game, each at its place. "Default layout" (R) restores that arrangement,
 Esc toggles the main menu. Buttons open their windows, X closes
-them, the title moves them, tabs and check boxes react. A right click on an
+them, the title moves them, tabs and check boxes react. Shift and the mouse move a
+window from anywhere. Tooltips, drop-down lists, the zone map, the war map and the
+inventory work as in the game. A right click on an
 element goes back to the editor with it selected. C closes all windows, H hides
 the bar, F11 leaves.
 
@@ -127,6 +129,9 @@ Software Foundation. It is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See [`LICENSE`](LICENSE) (GPL-3.0) for the
 full text.
+
+The symbols of the toolbar are from
+[Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache License 2.0).
 
 *Dark Age of Camelot* is a trademark of its respective owners; this tool has no
 connection to them.

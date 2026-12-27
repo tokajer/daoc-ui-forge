@@ -17,8 +17,8 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 523/523, forge 15/15 green**, smoke test on the current
-`ui-files/custom`: 105 windows, 3837 elements, 0 exceptions, 0 missing templates.
+**Core 540/540, forge 15/15 green**, smoke test on the current
+`ui-files/custom`: 105 windows, 3838 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
 a two-line label had a box one line tall.**
@@ -1789,6 +1789,32 @@ contents of all tabs overlap until one is clicked. The editor shows the first ta
 
 Three tests in `RealPackageTests` depended on the former package and now state
 their rule without fixed window contents.
+
+**What the client adds at run time.** `Reference/client.json` (read by
+`ClientData`) holds what no XML of the package says: the fixed places of keeps,
+towers and gates on the four war map pages, the choices of the drop-down lists,
+the maps of the three realms, ticked check boxes and tooltip texts. The game view
+uses it for tooltips, open menus, the zone picture of the map and the realm
+buttons of the war map. The inventory page is built from `oldstyle/pperdoll.bmp`
+(`Render/Inventory.cs`), because no XML describes it.
+
+**Sample data is one character.** `Reference/demo.json` replaces the values that
+contradicted each other. Texts that repeat a value name its adapter
+(`{stats_name}`), so a test value changes every place it is shown.
+
+**Eden's fourth quickbar** (`Render/FourthQuickbar.cs`): the options window grows
+by 52 px. Label ("Four") and place of the added switch are an assumption, only the
+shift is documented.
+
+**Shift + mouse moves a window from anywhere**, also where a click would open
+another one (`floatrealmexp`).
+
+**The editor has a Material look in the TokaZerk colours**: neutral greys, teal
+accent, gold for what stands out. All colours are in `App/Palette.cs`, control
+styles in `App/Theme.axaml`, symbols in `App/Icons.axaml` (Material Design Icons,
+Apache 2.0). The status text has a bar of its own at the bottom.
+
+**Open:** a screenshot of Eden's options window with the fourth switch.
 
 
 ### 2026-09-08 (19) — the leftovers under "open questions"

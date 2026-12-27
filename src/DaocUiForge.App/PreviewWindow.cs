@@ -123,7 +123,7 @@ public sealed class PreviewWindow : Window
         // At the bottom and half-transparent: windows open towards the top.
         _bar = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(214, 0x20, 0x1c, 0x17)),
+            Background = new SolidColorBrush(Color.FromArgb(225, 0x1a, 0x1a, 0x1a)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)),
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(10, 6),
@@ -174,7 +174,8 @@ public sealed class PreviewWindow : Window
     }
 
     private WindowDef? Find(string id) => _pkg.Windows.FirstOrDefault(w =>
-        string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase));
+        string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase))
+        ?? (id == Inventory.Window.Id && Inventory.Available(_pkg) ? Inventory.Window : null);
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
@@ -213,7 +214,10 @@ public sealed class PreviewWindow : Window
     {
         if (def is null) return;
 
-        if (_stack.Find(def.Id) is { } open) _stack.Close(open);
+        var warMap = WindowEvents.IsWarMap(def.Id)
+            ? _stack.Entries.FirstOrDefault(e => WindowEvents.IsWarMap(e.Id)) : null;
+
+        if ((warMap ?? _stack.Find(def.Id)) is { } open) _stack.Close(open);
         else
         {
             if (WindowEvents.IsStatsPage(def.Id))
@@ -252,7 +256,7 @@ public sealed class PreviewWindow : Window
             {
                 // A check box that opens a window shows whether it is open.
                 foreach (var box in def.Node.Elements("CheckBoxDef"))
-                    if (WindowEvents.Target(_pkg, box) is { } target)
+                    if ((WindowEvents.WarMapPage(_pkg, box) ?? WindowEvents.Target(_pkg, box)) is { } target)
                         if (_stack.Contains(target.Id)) _ctx.Options.Checked.Add(box);
                         else _ctx.Options.Checked.Remove(box);
                 shown.Add(new Item(entry, def, Draw(def, entry, null, false)));
@@ -276,8 +280,8 @@ public sealed class PreviewWindow : Window
 
             var chip = new Border
             {
-                Background = Brush.Parse("#2b2620"),
-                CornerRadius = new CornerRadius(3),
+                Background = Palette.AccentTone,
+                CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(8, 2),
                 Child = new StackPanel
                 {
@@ -310,10 +314,19 @@ public sealed class PreviewWindow : Window
     private Picture Draw(WindowDef def, WindowStack.Entry entry, XElement? hovered, bool down)
     {
         var o = _ctx.Options;
-        var was = (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing);
+        if (def == Inventory.Window)
+        {
+            using var page = Inventory.Render(_ctx);
+            var size = new Size(page.Width, page.Height);
+            return new Picture(SkiaImage.ToAvalonia(page), size, default, Array.Empty<RenderedElement>(),
+                SKRect.Empty, default, null);
+        }
+
+        var was = (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar);
         try
         {
-            (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing) = (entry.ActiveTab, false, false, false);
+            (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) =
+                (entry.ActiveTab, false, false, false, true);
             (o.Hovered, o.MouseDown) = (hovered, down);
             using var r = WindowRenderer.Render(_ctx, def, entry.Size, entry.Tabs);
             return new Picture(SkiaImage.ToAvalonia(r.Bitmap), new Size(r.Bitmap.Width, r.Bitmap.Height),
@@ -322,7 +335,7 @@ public sealed class PreviewWindow : Window
         }
         finally
         {
-            (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing) = was;
+            (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) = was;
             (o.Hovered, o.MouseDown) = (null, false);
         }
     }
@@ -333,6 +346,12 @@ public sealed class PreviewWindow : Window
         if (tab is not null)
         {
             item.Entry.ActiveTab = tab;
+            Refill();
+        }
+        else if (WindowEvents.WarMapPage(_pkg, def) is { } page)
+        {
+            // The page of another realm comes up in the same place.
+            if (page != item.Def) _stack.Replace(item.Entry, page.Id);
             Refill();
         }
         else if (WindowEvents.Target(_pkg, def) is { } target) Toggle(target);
@@ -349,6 +368,9 @@ public sealed class PreviewWindow : Window
 
     private void Edit(Item item, XElement? def)
     {
+        // The client's own page and its own switch have no XML to edit.
+        if (item.Def == Inventory.Window) return;
+        if (def?.Parent is null) def = null;
         _edit = new EditRequest(item.Def, def, item.Picture.ActiveTab);
         Close();
     }
@@ -377,6 +399,7 @@ public sealed class PreviewWindow : Window
         var view = new PreviewWindow(ctx, stack, look, scenes);
         await view.ShowDialog(owner);
         ctx.Options.Checked.Clear();
+        ctx.Options.Picked.Clear();
         return view._edit;
     }
 
@@ -414,6 +437,11 @@ public sealed class PreviewWindow : Window
         private (Item Item, XElement Def)? _hot;
         private bool _down;
 
+        /// <summary>The open menu of a combo box, <c>Row</c> being the one under the mouse.</summary>
+        private (XElement Combo, IImage Image, Rect Box, int Row)? _menu;
+
+        private (XElement Def, IImage Image, Rect Box)? _tip;
+
         public Stage(PreviewWindow host, PreviewControl look)
         {
             _host = host;
@@ -425,6 +453,8 @@ public sealed class PreviewWindow : Window
         {
             _items = items;
             _hot = null;
+            _menu = null;
+            _tip = null;
             InvalidateVisual();
         }
 
@@ -441,6 +471,8 @@ public sealed class PreviewWindow : Window
             {
                 foreach (var item in _items)
                     context.DrawImage(item.Picture.Image, new Rect(item.Picture.Size), item.Box);
+                if (_menu is { } menu) context.DrawImage(menu.Image, new Rect(menu.Box.Size), menu.Box);
+                if (_tip is { } tip) context.DrawImage(tip.Image, new Rect(tip.Box.Size), tip.Box);
             }
         }
 
@@ -449,6 +481,15 @@ public sealed class PreviewWindow : Window
             base.OnPointerPressed(e);
 
             var p = e.GetPosition(this);
+            _tip = null;
+            if (_menu is { } menu)
+            {
+                // Any click closes it, one on a row picks that first.
+                _menu = null;
+                if (menu.Box.Contains(p)) _host._ctx.Options.Picked[menu.Combo] = RowAt(menu.Combo, menu.Box, p);
+                _host.Refill();
+                return;
+            }
             if (WindowAt(p) is not { } item) return;
             var at = p - item.Box.Position;
 
@@ -472,12 +513,15 @@ public sealed class PreviewWindow : Window
             _items = _items.Where(i => i != item).Append(item).ToList();
             InvalidateVisual();
 
-            if (ControlAt(item, at) is { } def)
+            // Shift moves a window by any spot, also by one that would react to a click.
+            bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (!shift && ComboAt(item, at) is { } combo) OpenMenu(item, combo);
+            else if (!shift && ControlAt(item, at) is { } def)
             {
                 _down = true;
                 SetHot((item, def), force: true);
             }
-            else if (Drags(item, at))
+            else if (shift || Drags(item, at))
             {
                 _dragging = item.Entry;
                 _grabbedAt = p - item.Entry.Position;
@@ -499,7 +543,19 @@ public sealed class PreviewWindow : Window
             }
 
             if (_down) return;
+            if (_menu is { } menu)
+            {
+                int row = menu.Box.Contains(p) ? RowAt(menu.Combo, menu.Box, p) : menu.Row;
+                if (row != menu.Row && MenuImage(menu.Combo, row) is { } image)
+                {
+                    _menu = menu with { Image = image, Row = row };
+                    InvalidateVisual();
+                }
+                return;
+            }
+
             var item = WindowAt(p);
+            ShowTip(item, item is null ? default : p - item.Box.Position);
             var def = item is null ? null : ControlAt(item, p - item.Box.Position);
             SetHot(def is null ? null : (item!, def), force: false);
         }
@@ -524,6 +580,55 @@ public sealed class PreviewWindow : Window
             }
             if (_hot is not null) SetHot(_hot, force: true);
         }
+
+        protected override void OnPointerExited(PointerEventArgs e)
+        {
+            base.OnPointerExited(e);
+            ShowTip(null, default);
+        }
+
+        /// <summary>The tooltip stands beside the window: left of it, or right where there is no room.</summary>
+        private void ShowTip(Item? item, Point at)
+        {
+            var over = item?.Picture.Elements.LastOrDefault(el => el.Visible
+                && el.Bounds.Contains((float)at.X, (float)at.Y) && Xml.Tx(el.Def, "ToolTipID").Length > 0);
+            if (ReferenceEquals(over?.Def, _tip?.Def)) return;
+
+            _tip = null;
+            if (over is not null)
+            {
+                using var bmp = Overlays.Tooltip(_host._ctx, over.Def);
+                if (bmp is not null)
+                {
+                    double x = item!.Box.X - bmp.Width;
+                    if (x < 0) x = item.Entry.Position.X + Math.Max(DeclaredSize(item).Width, item.Picture.Size.Width);
+                    double y = Math.Min(item.Box.Y + over.Bounds.Top + 1, Bounds.Height - bmp.Height);
+                    _tip = (over.Def, SkiaImage.ToAvalonia(bmp), new Rect(x, y, bmp.Width, bmp.Height));
+                }
+            }
+            InvalidateVisual();
+        }
+
+        private void OpenMenu(Item item, RenderedElement combo)
+        {
+            if (MenuImage(combo.Def, -1) is not { } image) return;
+            double y = item.Box.Y + combo.Bounds.Bottom;
+            if (y + image.Size.Height > Bounds.Height) y = item.Box.Y + combo.Bounds.Top - image.Size.Height;
+            _menu = (combo.Def, image, new Rect(new Point(item.Box.X + combo.Bounds.Left, y), image.Size), -1);
+        }
+
+        private IImage? MenuImage(XElement combo, int row)
+        {
+            using var bmp = Overlays.Menu(_host._ctx, combo, row);
+            return bmp is null ? null : SkiaImage.ToAvalonia(bmp);
+        }
+
+        private int RowAt(XElement combo, Rect box, Point p) => (int)((p.Y - box.Y) / Overlays.MenuRow(_host._ctx, combo));
+
+        /// <summary>The combo box under the mouse, its arrow included.</summary>
+        private static RenderedElement? ComboAt(Item item, Point at) =>
+            item.Picture.Elements.LastOrDefault(el => el.Tag == "ComboBoxDef" && el.Visible
+                && new SKRect(el.Bounds.Left, el.Bounds.Top, el.PaintedRight, el.Bounds.Bottom).Contains((float)at.X, (float)at.Y));
 
         /// <summary>Redraws only the window whose control changed.</summary>
         private void SetHot((Item Item, XElement Def)? hot, bool force)

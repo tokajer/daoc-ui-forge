@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using DaocUiForge.Core.Reference;
+using DaocUiForge.Core.Render;
 using static DaocUiForge.Core.Localization.Strings;
 
 namespace DaocUiForge.App;
@@ -56,14 +57,13 @@ public sealed class TestValueDialog : Window
         Width = 520;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         _filter = new TextBox { Watermark = T("Filter adapters…"), Margin = new Avalonia.Thickness(0, 0, 0, 4) };
         _filter.TextChanged += (_, _) => Fill();
 
         _count = new TextBlock
         {
-            Foreground = Brush.Parse("#8a8070"),
+            Foreground = Palette.Dim,
             FontSize = 11,
             Margin = new Avalonia.Thickness(2, 0, 0, 4),
         };
@@ -73,19 +73,19 @@ public sealed class TestValueDialog : Window
 
         _what = new TextBlock
         {
-            Foreground = Brush.Parse("#8a8070"),
+            Foreground = Palette.Dim,
             FontSize = 11.5,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Avalonia.Thickness(0, 6, 0, 4),
         };
 
-        _value = new TextBox { Watermark = T("Value") };
-        _value.KeyDown += (_, e) => { if (e.Key == Key.Enter) Apply(); };
+        _value = new TextBox { Watermark = T("Value"), MaxHeight = 180 };
+        _value.KeyDown += (_, e) => { if (e.Key == Key.Enter && !_value.AcceptsReturn) Apply(); };
 
         _maximum = new TextBox { Watermark = T("Maximum") };
         _maximum.KeyDown += (_, e) => { if (e.Key == Key.Enter) Apply(); };
 
-        _set = new Button { Content = T("Set"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        _set = new Button { Classes = { "accent" }, Content = T("Set"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         _set.Click += (_, _) => Apply();
 
         _reset = new Button { Content = T("Back to normal"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
@@ -172,7 +172,7 @@ public sealed class TestValueDialog : Window
             if (query.Length > 0 && !name.Contains(query, StringComparison.OrdinalIgnoreCase)) return;
 
             string shown = isText
-                ? live.Texts.GetValueOrDefault(name, "")
+                ? SampleData.Expand(live.Texts.GetValueOrDefault(name, ""), live)
                 : live.Current.GetValueOrDefault(name, "")
                   + (live.Max.TryGetValue(name, out var m) ? " / " + m : "");
 
@@ -201,8 +201,10 @@ public sealed class TestValueDialog : Window
 
         var value = new TextBlock
         {
-            Text = r.Shown,
-            Foreground = Brush.Parse(r.Overridden ? "#c8a04a" : "#7a7062"),
+            Text = r.Shown.Split('\n')[0],
+            MaxWidth = 260,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = r.Overridden ? Palette.Gold : Palette.Faint,
             FontSize = 11,
             Margin = new Avalonia.Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -243,6 +245,8 @@ public sealed class TestValueDialog : Window
         _value.Text = row.IsText
             ? live.Texts.GetValueOrDefault(row.Name, "")
             : live.Current.GetValueOrDefault(row.Name, "");
+        // A list is a text with a line per row and tabs between its columns.
+        _value.AcceptsReturn = _value.AcceptsTab = _value.Text.Contains('\n');
         _maximum.Text = row.IsText ? "" : live.Max.GetValueOrDefault(row.Name, "");
 
         _what.Text = row.IsText
@@ -254,7 +258,7 @@ public sealed class TestValueDialog : Window
     {
         if (Selected is not Row row) return;
 
-        _values.Set(_baseline, row.Name, (_value.Text ?? "").Trim(), (_maximum.Text ?? "").Trim());
+        _values.Set(_baseline, row.Name, (_value.Text ?? "").TrimEnd(), (_maximum.Text ?? "").Trim());
         After(row.Name);
     }
 

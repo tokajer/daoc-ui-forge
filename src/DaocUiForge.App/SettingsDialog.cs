@@ -37,14 +37,13 @@ public sealed class SettingsDialog : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         var body = new StackPanel { Margin = new Avalonia.Thickness(16), Spacing = 10 };
         body.Children.Add(Group(T("Program"), ProgramRows(draft)));
         body.Children.Add(Group(T("Preview"), PreviewRows(draft)));
         body.Children.Add(Group(T("Files"), FileRows(draft)));
 
-        var ok = new Button { Content = T("Save"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var ok = new Button { Classes = { "accent" }, Content = T("Save"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         var cancel = new Button { Content = T("Cancel") };
 
         ok.Click += (_, _) => { _result = draft; Close(); };
@@ -131,7 +130,7 @@ public sealed class SettingsDialog : Window
         // preview's own gradient. A field showing the fallback would claim a
         // colour was set, so the choice is a box of its own and the colour row
         // greys out behind it.
-        var picked = Parse(s.StageColor, new SKColor(10, 13, 16));
+        var picked = Parse(s.StageColor, new SKColor(15, 15, 15));
         var stage = ColorRow(() => picked, c => { picked = c; s.StageColor = Hex(c); }, alpha: false);
         stage.IsEnabled = s.StageColor is not null;
 

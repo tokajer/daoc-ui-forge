@@ -72,14 +72,14 @@ public sealed class FileView : UserControl
 
     private static Control TypeTag(PackageFile file) => new Border
     {
-        Background = Brush.Parse("#2b2620"),
+        Background = Palette.AccentTone,
         Padding = new Thickness(8, 4),
-        CornerRadius = new CornerRadius(3),
+        CornerRadius = new CornerRadius(6),
         HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock
         {
             Text = file.Kind == "—" ? "File" : T("{0} file", file.Kind),
-            Foreground = Brush.Parse("#d8c9a4"),
+            Foreground = Palette.AccentText,
             FontSize = 12,
         },
     };
@@ -194,7 +194,7 @@ public sealed class FileView : UserControl
         Wide(g, new Border
         {
             Background = Checkerboard,
-            BorderBrush = Brush.Parse("#3a332a"),
+            BorderBrush = Palette.Outline,
             BorderThickness = new Thickness(1),
             MaxHeight = 320,
             Margin = new Thickness(0, 4, 0, 0),

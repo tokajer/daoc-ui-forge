@@ -30,7 +30,6 @@ public sealed class PromptDialog : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush.Parse("#1b1713");
 
         var box = new TextBox { Text = value, Watermark = label };
 
@@ -42,7 +41,7 @@ public sealed class PromptDialog : Window
             IsVisible = false,
         };
 
-        var ok = new Button { Content = T("OK"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
+        var ok = new Button { Classes = { "accent" }, Content = T("OK"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
         var cancel = new Button { Content = T("Cancel") };
 
         void Judge()
