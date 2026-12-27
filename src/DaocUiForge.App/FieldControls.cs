@@ -69,17 +69,50 @@ public static class FieldControls
         Margin = new Thickness(0, 4, 0, 0),
     };
 
-    public static Border Group(string title, Grid rows)
+    /// <summary>The groups folded by a click on their title. They stay so for every element.</summary>
+    private static readonly HashSet<string> Folded = new();
+
+    /// <param name="id">What a folded group is remembered by, where the title is a name.</param>
+    public static Border Group(string title, Grid rows, string? id = null)
     {
-        var stack = new StackPanel();
-        stack.Children.Add(new TextBlock
+        id ??= title;
+        rows.IsVisible = !Folded.Contains(id);
+
+        var arrow = new PathIcon
         {
-            Text = title.ToUpperInvariant(),
-            Foreground = HeadBrush,
-            FontSize = 11,
-            FontWeight = FontWeight.SemiBold,
-            LetterSpacing = 0.6,
-        });
+            Data = Geometry.Parse("M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"),
+            Width = 12, Height = 12, Foreground = Faint,
+            RenderTransform = rows.IsVisible ? null : new RotateTransform(-90),
+        };
+        DockPanel.SetDock(arrow, Dock.Right);
+        var head = new DockPanel
+        {
+            Background = Brushes.Transparent,
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            Children =
+            {
+                arrow,
+                new TextBlock
+                {
+                    Text = title.ToUpperInvariant(),
+                    Foreground = HeadBrush,
+                    FontSize = 11,
+                    FontWeight = FontWeight.SemiBold,
+                    LetterSpacing = 0.6,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                },
+            },
+        };
+        head.PointerPressed += (_, _) =>
+        {
+            rows.IsVisible = !rows.IsVisible;
+            if (rows.IsVisible) Folded.Remove(id);
+            else Folded.Add(id);
+            arrow.RenderTransform = rows.IsVisible ? null : new RotateTransform(-90);
+        };
+
+        var stack = new StackPanel();
+        stack.Children.Add(head);
         stack.Children.Add(rows);
 
         return new Border
@@ -89,6 +122,26 @@ public static class FieldControls
             CornerRadius = new CornerRadius(8),
             Child = stack,
         };
+    }
+
+    /// <summary>What is shown on the left, what can be done with it on the right.</summary>
+    public static Control Head(Control tag, params Button[] actions)
+    {
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        bar.Children.AddRange(actions);
+        DockPanel.SetDock(tag, Dock.Left);
+        tag.VerticalAlignment = VerticalAlignment.Center;
+        return new DockPanel { Children = { tag, bar } };
+    }
+
+    /// <summary>A flat button with a symbol, as above the lists on the left.</summary>
+    public static Button ToolAction(string icon, string label, string tip, Action onClick)
+    {
+        var b = new Button { Classes = { "tool", "small" }, Content = label };
+        if (Application.Current!.TryFindResource(icon, out var symbol)) b.Tag = symbol;
+        ToolTip.SetTip(b, tip);
+        b.Click += (_, _) => onClick();
+        return b;
     }
 
     public static void Row(Grid g, string label, Control control)
@@ -101,6 +154,7 @@ public static class FieldControls
             Text = label,
             Foreground = Dim,
             FontSize = 11.5,
+            MinWidth = 76,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 2, 8, 2),
         };

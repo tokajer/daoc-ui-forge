@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using DaocUiForge.Core.Model;
+using DaocUiForge.Core.Reference;
 using DaocUiForge.Core.Render;
 using SkiaSharp;
 using static DaocUiForge.Core.Localization.Strings;
@@ -49,11 +50,12 @@ public sealed partial class PreviewWindow : Window
 
     private EditRequest? _edit;
 
-    private PreviewWindow(RenderContext ctx, WindowStack stack, PreviewControl look, ComboBox scenes)
+    private PreviewWindow(RenderContext ctx, WindowStack stack, PreviewControl look, ComboBox scenes, TestValues tests)
     {
         _ctx = ctx;
         _pkg = ctx.Package;
         _stack = stack;
+        _tests = tests;
 
         Title = T("Game view");
         SystemDecorations = SystemDecorations.None;
@@ -83,6 +85,13 @@ public sealed partial class PreviewWindow : Window
         var again = BarButton(T("Default layout"), T("Open and place the windows as at the start (R)"));
         again.Click += (_, _) => Arrange();
 
+        var values = BarButton(T("Values…"), T("Set what an adapter reports (V). Shift + right click goes to that of an element."));
+        values.Click += (_, _) => EditValues();
+
+        _play.Click += (_, _) => Play(_play.IsChecked == true);
+        _playing.Tick += (_, _) => Go();
+        Closed += (_, _) => _playing.Stop();
+
         scenes.FontSize = 11.5;
         scenes.Focusable = false;
         scenes.VerticalAlignment = VerticalAlignment.Center;
@@ -97,7 +106,7 @@ public sealed partial class PreviewWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { add, closeAll, again, scenes },
+            Children = { add, closeAll, again, values, _play, scenes },
         };
 
         var right = new StackPanel
@@ -151,6 +160,7 @@ public sealed partial class PreviewWindow : Window
             _stage.Focus();
             if (fresh) Arrange();
             else Refill();
+            Play(true);
         };
         SizeChanged += (_, _) =>
         {
@@ -183,7 +193,10 @@ public sealed partial class PreviewWindow : Window
 
     private WindowDef? Find(string id) => _pkg.Windows.FirstOrDefault(w =>
         string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase))
-        ?? (id == Inventory.Window.Id && Inventory.Available(_pkg) ? Inventory.Window : null);
+        ?? ClientWindows.Find(_pkg, id);
+
+    /// <summary>Drawn by the client itself: there is nothing to edit and no menu.</summary>
+    private static bool OfTheClient(WindowDef def) => def.File.Length == 0;
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
@@ -222,6 +235,14 @@ public sealed partial class PreviewWindow : Window
 
             case Key.R:
                 Arrange();
+                break;
+
+            case Key.V:
+                EditValues();
+                break;
+
+            case Key.P:
+                Play(!_playing.IsEnabled);
                 break;
 
             case Key.H:
@@ -328,7 +349,7 @@ public sealed partial class PreviewWindow : Window
             _chips.Children.Add(chip);
         }
 
-        _hint.Text = T("Esc main menu  ·  Enter chat  ·  Ctrl + right click edits an element  ·  H hides this bar");
+        _hint.Text = T("Esc main menu  ·  Enter chat  ·  Right click with Ctrl: edit, with Shift: value  ·  H hides this bar");
     }
 
     /// <summary>
@@ -338,9 +359,9 @@ public sealed partial class PreviewWindow : Window
     private Picture Draw(WindowDef def, WindowStack.Entry entry, XElement? hovered, bool down)
     {
         var o = _ctx.Options;
-        if (def == Inventory.Window)
+        if (ClientWindows.Render(_ctx, def) is { } drawn)
         {
-            using var page = Inventory.Render(_ctx);
+            using var page = drawn;
             var size = new Size(page.Width, page.Height);
             return new Picture(SkiaImage.ToAvalonia(page), size, default, Array.Empty<RenderedElement>(),
                 SKRect.Empty, default, null, Array.Empty<(string, SKRect)>());
@@ -400,8 +421,8 @@ public sealed partial class PreviewWindow : Window
 
     private void Edit(Item item, XElement? def)
     {
-        // The client's own page and its own switch have no XML to edit.
-        if (item.Def == Inventory.Window) return;
+        // What the client draws and its own switch have no XML to edit.
+        if (OfTheClient(item.Def)) return;
         if (def is not null && FourthQuickbar.IsAdded(def)) def = null;
         _edit = new EditRequest(item.Def, def, item.Picture.ActiveTab);
         Close();
@@ -426,9 +447,9 @@ public sealed partial class PreviewWindow : Window
     /// arrangement survives closing and reopening. Returns what to edit, or null.
     /// </summary>
     public static async Task<EditRequest?> ShowAsync(Window owner, RenderContext ctx, WindowStack stack,
-        PreviewControl look, ComboBox scenes)
+        PreviewControl look, ComboBox scenes, TestValues tests)
     {
-        var view = new PreviewWindow(ctx, stack, look, scenes);
+        var view = new PreviewWindow(ctx, stack, look, scenes, tests);
         await view.ShowDialog(owner);
         ctx.Options.Checked.Clear();
         ctx.Options.Picked.Clear();
@@ -513,6 +534,25 @@ public sealed partial class PreviewWindow : Window
             InvalidateVisual();
         }
 
+        /// <summary>Other values: draw only the windows that show one of them.</summary>
+        public void Update(IReadOnlySet<string> changed)
+        {
+            bool any = false;
+            foreach (var item in _items.Concat(_context))
+            {
+                if (!_host.Shows(item.Def, changed)) continue;
+                bool hot = _hot?.Item == item;
+                item.Picture = _host.Draw(item.Def, item.Entry, hot ? _hot!.Value.Def : null, hot && _down);
+                any = true;
+            }
+            if (any) InvalidateVisual();
+        }
+
+        /// <summary>The adapter of the topmost element there that has one.</summary>
+        private static string? AdapterAt(Item item, Point at) => item.Picture.Elements
+            .Where(el => el.Visible && el.Bounds.Contains((float)at.X, (float)at.Y))
+            .Select(el => SampleData.AdapterOf(el.Def)).LastOrDefault(a => a.Length > 0);
+
         /// <summary>Open a context menu, over the <paramref name="parent"/> it belongs to or alone.</summary>
         public void OpenContext(WindowDef def, Point at, Item? parent = null)
         {
@@ -594,6 +634,7 @@ public sealed partial class PreviewWindow : Window
             {
                 if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
                     _host.Edit(item, PreviewControl.TopmostAt(item.Picture.Elements, at)?.Def);
+                else if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) _host.EditValues(AdapterAt(item, at));
                 else _host.OpenContextMenu(item, p);
                 return;
             }

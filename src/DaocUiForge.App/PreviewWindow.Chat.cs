@@ -202,7 +202,7 @@ public sealed partial class PreviewWindow
 
     private void OpenContextMenu(Item item, Point at)
     {
-        if (item.Def == Inventory.Window) return;
+        if (OfTheClient(item.Def)) return;
         bool main = IsChat(item.Entry) && item.Entry.Input && item.Entry.Tab == 0;
         if (WindowEvents.ContextMenu(_pkg, item.Def.Node, main) is not { } menu) return;
         _menuOwner = item.Entry;

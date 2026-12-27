@@ -84,6 +84,15 @@ buttons offer channels and emoticons, and it can be resized at its corners. The
 wheel scrolls lists and chats. Ctrl + right click on an element goes back to the
 editor with it selected. C closes all windows, H hides the bar, F11 leaves.
 
+The view plays by itself: health, power, endurance, the group, the target, buffs
+and clocks move as if someone were running and fighting. P stops it and starts it
+again. V sets the value of any adapter by hand, Shift + right click that of the
+element under the mouse; a value set by hand stays. The three quickbars and the
+row of spell effects are drawn as the client draws them, which has no XML for them.
+
+F4 folds the properties on the right away. A click on the title of a group folds
+the group.
+
 ## Shipping with Velopack
 
 Updates run through [Velopack](https://velopack.io): a setup/exe on Windows, an

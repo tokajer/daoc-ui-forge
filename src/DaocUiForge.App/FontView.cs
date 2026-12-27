@@ -59,8 +59,11 @@ public sealed class FontView : UserControl
         }
         else
         {
-            stack.Children.Add(TypeTag());
-            stack.Children.Add(Toolbar(entry));
+            stack.Children.Add(Head(TypeTag(),
+                ToolAction("IconEdit", T("Change…"), T("Rename it, repoint it, or change the font size"),
+                    () => EditRequested?.Invoke(this, entry)),
+                ToolAction("IconDelete", T("Delete"), T("Remove the declaration from the package"),
+                    () => DeleteRequested?.Invoke(this, entry))));
             stack.Children.Add(FileGroup(ctx, entry));
             stack.Children.Add(SizeGroup(entry));
             stack.Children.Add(PreviewGroup(ctx, entry));
@@ -86,30 +89,6 @@ public sealed class FontView : UserControl
             FontSize = 12,
         },
     };
-
-    private Control Toolbar(FontEntry entry)
-    {
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal };
-
-        var change = new Button { Content = T("Change…"), FontSize = 11, Padding = new Thickness(7, 3) };
-        ToolTip.SetTip(change, T("Rename it, repoint it, or change the font size"));
-        change.Click += (_, _) => EditRequested?.Invoke(this, entry);
-
-        var delete = new Button
-        {
-            Content = T("Delete"),
-            FontSize = 11,
-            Padding = new Thickness(7, 3),
-            Foreground = DangerBrush,
-        };
-        ToolTip.SetTip(delete, T("Remove the declaration from the package"));
-        delete.Click += (_, _) => DeleteRequested?.Invoke(this, entry);
-
-        bar.Children.Add(change);
-        bar.Children.Add(delete);
-        foreach (var child in bar.Children) child.Margin = new Thickness(0, 0, 4, 4);
-        return bar;
-    }
 
     private static Control FileGroup(RenderContext ctx, FontEntry entry)
     {
@@ -138,7 +117,7 @@ public sealed class FontView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        return Group(entry.Name, g);
+        return Group(entry.Name, g, "file");
     }
 
     /// <summary>

@@ -162,7 +162,7 @@ public sealed class WindowStack
             return;
         }
 
-        _entries.RemoveAll(e => !(e.Id == Core.Render.Inventory.Window.Id && Core.Render.Inventory.Available(pkg)) && !pkg.Windows.Any(w =>
+        _entries.RemoveAll(e => ClientWindows.Find(pkg, e.Id) is null && !pkg.Windows.Any(w =>
             string.Equals(w.Id, e.Id, StringComparison.OrdinalIgnoreCase)));
     }
 

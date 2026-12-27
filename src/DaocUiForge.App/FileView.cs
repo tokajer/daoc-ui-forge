@@ -56,8 +56,11 @@ public sealed class FileView : UserControl
         }
         else
         {
-            stack.Children.Add(TypeTag(file));
-            stack.Children.Add(Toolbar(file));
+            stack.Children.Add(Head(TypeTag(file),
+                ToolAction("IconFolderOpen", T("Replace…"), T("Copy another file over this one, keeping the path"),
+                    () => ReplaceRequested?.Invoke(this, file)),
+                ToolAction("IconSave", T("Save a copy…"), T("Write this file out to disk"),
+                    () => ExportRequested?.Invoke(this, file))));
             stack.Children.Add(FactsGroup(file));
             if (UsersGroup(file) is Control users) stack.Children.Add(users);
             if (PreviewGroup(ctx, file) is Control preview) stack.Children.Add(preview);
@@ -84,24 +87,6 @@ public sealed class FileView : UserControl
         },
     };
 
-    private Control Toolbar(PackageFile file)
-    {
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal };
-
-        var replace = new Button { Content = T("Replace…"), FontSize = 11, Padding = new Thickness(7, 3) };
-        ToolTip.SetTip(replace, T("Copy another file over this one, keeping the path"));
-        replace.Click += (_, _) => ReplaceRequested?.Invoke(this, file);
-
-        var export = new Button { Content = T("Save a copy…"), FontSize = 11, Padding = new Thickness(7, 3) };
-        ToolTip.SetTip(export, T("Write this file out to disk"));
-        export.Click += (_, _) => ExportRequested?.Invoke(this, file);
-
-        bar.Children.Add(replace);
-        bar.Children.Add(export);
-        foreach (var child in bar.Children) child.Margin = new Thickness(0, 0, 4, 4);
-        return bar;
-    }
-
     private static Control FactsGroup(PackageFile file)
     {
         var g = NewRows();
@@ -126,7 +111,7 @@ public sealed class FileView : UserControl
         if (file.Added)
             Note(g, T("Imported in this session and not written out yet. “Save changes…” or a ZIP export puts it on disk."), Warn);
 
-        return Group(System.IO.Path.GetFileName(file.Path), g);
+        return Group(System.IO.Path.GetFileName(file.Path), g, "file");
     }
 
     /// <summary>

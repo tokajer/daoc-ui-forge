@@ -287,13 +287,16 @@ public partial class MainWindow : Window
         ElementTree.ContextRequested += (_, e) =>
             OpenElementMenu(ElementTree, ElementTree.SelectedNode as XElement, e);
 
-        EditWindowButton.Click += (_, _) => SelectElement(null, fromPreview: false);
+        EditWindowButton.Click += (_, _) => { ShowInspector(true); SelectElement(null, fromPreview: false); };
+        HideInspectorButton.Click += (_, _) => ShowInspector(false);
+        ShowInspectorButton.Click += (_, _) => ShowInspector(true);
         DeleteWindowButton.Click += async (_, _) => await Properties.DeleteWindowAsync();
         ElementTree.ElementPicked += (_, def) => SelectElement(def, fromPreview: false);
         ElementTree.NodePicked += (_, _) => UpdateControlButtons();
 
         AddControlButton.Click += OnAddControl;
         AddCommentButton.Click += OnAddComment;
+        EditControlButton.Click += (_, _) => ShowInspector(true);
         EditControlButton.Click += OnEditControl;
         DeleteControlButton.Click += OnDeleteControl;
 
@@ -330,6 +333,11 @@ public partial class MainWindow : Window
                 case Avalonia.Input.Key.F11:
                     e.Handled = true;
                     await OpenFullScreenAsync();
+                    return;
+
+                case Avalonia.Input.Key.F4:
+                    e.Handled = true;
+                    ShowInspector(!_settings.ShowInspector);
                     return;
 
                 case Avalonia.Input.Key.S when ctrl:
@@ -374,7 +382,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _settings.ListPaneWidth = (int)Panes.ColumnDefinitions[0].ActualWidth;
-            _settings.InspectorPaneWidth = (int)Panes.ColumnDefinitions[4].ActualWidth;
+            if (_settings.ShowInspector) _settings.InspectorPaneWidth = (int)Panes.ColumnDefinitions[4].ActualWidth;
             _settings.Save();
         };
 
@@ -417,11 +425,29 @@ public partial class MainWindow : Window
         Panes.ColumnDefinitions[0].Width = new GridLength(Math.Clamp(
             _settings.ListPaneWidth,
             AppSettings.MinListPaneWidth, AppSettings.MaxListPaneWidth));
-        Panes.ColumnDefinitions[4].Width = new GridLength(Math.Clamp(
-            _settings.InspectorPaneWidth,
-            AppSettings.MinInspectorPaneWidth, AppSettings.MaxInspectorPaneWidth));
+        LayOutInspector();
 
         ApplyLook();
+    }
+
+    /// <summary>Show the pane on the right, or fold it to a strip with the button that brings it back.</summary>
+    private void ShowInspector(bool show)
+    {
+        if (show == _settings.ShowInspector) return;
+        if (!show) _settings.InspectorPaneWidth = (int)Panes.ColumnDefinitions[4].ActualWidth;
+        _settings.ShowInspector = show;
+        LayOutInspector();
+    }
+
+    private void LayOutInspector()
+    {
+        bool show = _settings.ShowInspector;
+        InspectorPane.IsVisible = InspectorSplitter.IsVisible = show;
+        ShowInspectorButton.IsVisible = !show;
+        var column = Panes.ColumnDefinitions[4];
+        column.MinWidth = show ? AppSettings.MinInspectorPaneWidth : 0;
+        column.Width = new GridLength(show ? Math.Clamp(_settings.InspectorPaneWidth,
+            AppSettings.MinInspectorPaneWidth, AppSettings.MaxInspectorPaneWidth) : 36);
     }
 
     /// <summary>
@@ -500,6 +526,9 @@ public partial class MainWindow : Window
         StateLabel.Text = T("State");
 
         ControlsTitle.Text = T("Controls");
+        InspectorTitle.Text = T("Properties");
+        ToolTip.SetTip(HideInspectorButton, T("Hide the properties (F4)"));
+        ToolTip.SetTip(ShowInspectorButton, T("Show the properties (F4)"));
         AddControlButton.Content = T("Add");
         ToolTip.SetTip(AddControlButton, T("Add a control to this window"));
         EditControlButton.Content = T("Edit");
@@ -1450,7 +1479,10 @@ public partial class MainWindow : Window
 
         var scenes = new ComboBox();
         FillScenes(scenes);
-        var edit = await PreviewWindow.ShowAsync(this, _context, _stack, Preview, scenes);
+        var edit = await PreviewWindow.ShowAsync(this, _context, _stack, Preview, scenes, _testValues);
+        // Values may have been set there, and they apply here as well.
+        _context.Reference = _testValues.Apply(Core.Reference.ReferenceData.Default);
+        RenderCurrent(Preview.Selected?.Def);
         FillScenes(SceneBox);
         if (edit is null) return;
 

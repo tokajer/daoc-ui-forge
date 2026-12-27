@@ -278,6 +278,35 @@ public sealed class TestValueDialog : Window
     }
 
     /// <summary>
+    /// The same beside a window that stays usable, for the game view.
+    /// </summary>
+    public static TestValueDialog Open(Window owner, ReferenceData baseline, TestValues values, Action changed)
+    {
+        // At the left edge: in the middle it would cover the bars it is about.
+        var dialog = new TestValueDialog(baseline, values, changed)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Position = owner.Position + new Avalonia.PixelVector(16, 60),
+            Width = 420,
+        };
+        dialog.Show(owner);
+        return dialog;
+    }
+
+    /// <summary>Go to one adapter, ready to type its value.</summary>
+    public void Pick(string adapter)
+    {
+        _filter.Text = "";
+        Fill();
+        if (_list.ItemsSource is not IEnumerable<Row> rows
+            || rows.FirstOrDefault(r => r.Name.Equals(adapter, StringComparison.OrdinalIgnoreCase)) is not { } row) return;
+        _list.SelectedItem = row;
+        _list.ScrollIntoView(row);
+        _value.Focus();
+        _value.SelectAll();
+    }
+
+    /// <summary>
     /// Open the dialog. It edits <paramref name="values"/> in place and calls
     /// <paramref name="changed"/> after every change, so the window behind it
     /// is redrawn while values are typed.

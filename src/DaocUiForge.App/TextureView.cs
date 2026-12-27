@@ -72,8 +72,11 @@ public sealed class TextureView : UserControl
         }
         else
         {
-            stack.Children.Add(TypeTag());
-            stack.Children.Add(Toolbar(entry));
+            stack.Children.Add(Head(TypeTag(),
+                ToolAction("IconEdit", T("Change…"), T("Rename it, or point it at another file"),
+                    () => EditRequested?.Invoke(this, entry)),
+                ToolAction("IconDelete", T("Delete"), T("Remove the declaration from the package"),
+                    () => DeleteRequested?.Invoke(this, entry))));
             stack.Children.Add(FileGroup(entry));
             stack.Children.Add(PreviewGroup(ctx, entry));
         }
@@ -99,34 +102,6 @@ public sealed class TextureView : UserControl
         },
     };
 
-    /// <summary>
-    /// DAoCEd's Ressourcen toolbar. "Hinzufügen" is the "+ Texture…" button of
-    /// the main toolbar and is not repeated here.
-    /// </summary>
-    private Control Toolbar(TextureEntry entry)
-    {
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal };
-
-        var change = new Button { Content = T("Change…"), FontSize = 11, Padding = new Thickness(7, 3) };
-        ToolTip.SetTip(change, T("Rename it, or point it at another file"));
-        change.Click += (_, _) => EditRequested?.Invoke(this, entry);
-
-        var delete = new Button
-        {
-            Content = T("Delete"),
-            FontSize = 11,
-            Padding = new Thickness(7, 3),
-            Foreground = Palette.Danger,
-        };
-        ToolTip.SetTip(delete, T("Remove the declaration from the package"));
-        delete.Click += (_, _) => DeleteRequested?.Invoke(this, entry);
-
-        bar.Children.Add(change);
-        bar.Children.Add(delete);
-        foreach (var child in bar.Children) child.Margin = new Thickness(0, 0, 4, 4);
-        return bar;
-    }
-
     private static Control FileGroup(TextureEntry entry)
     {
         var g = NewRows();
@@ -150,7 +125,7 @@ public sealed class TextureView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        return Group(entry.Name, g);
+        return Group(entry.Name, g, "file");
     }
 
     private Control PreviewGroup(RenderContext ctx, TextureEntry entry)
@@ -204,9 +179,9 @@ public sealed class TextureView : UserControl
     }
 
     /// <summary>
-    /// The texture at its own size, with the slice frames on top. Scrollable in
-    /// both directions — an atlas is routinely 512 or 1024 pixels wide, and
-    /// scaling it to fit would defeat the purpose of looking at it.
+    /// The texture with the slice frames on top, never smaller than its own
+    /// size: an atlas is routinely 512 or 1024 pixels wide, and shrinking it to
+    /// fit would defeat the purpose of looking at it.
     /// </summary>
     private Control ImageBox(SkiaSharp.SKBitmap tex, IReadOnlyList<TextureSlice> marks)
     {
@@ -248,18 +223,27 @@ public sealed class TextureView : UserControl
             canvas.Children.Add(frame);
         }
 
-        return new Border
+        var zoomed = new LayoutTransformControl { Child = canvas };
+        var frameAround = new Border
         {
             BorderBrush = Palette.Outline,
             BorderThickness = new Thickness(1),
-            MaxHeight = 340,
-            Margin = new Thickness(0, 4, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
             Child = new ScrollViewer
             {
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = canvas,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = zoomed,
             },
         };
+
+        // A small one as large as the pane lets it be, in whole steps so every pixel stays square.
+        var room = new Panel { Margin = new Thickness(0, 6, 0, 0), Children = { frameAround } };
+        room.SizeChanged += (_, e) =>
+        {
+            int times = Math.Clamp((int)((e.NewSize.Width - 2) / tex.Width), 1, 4);
+            zoomed.LayoutTransform = times == 1 ? null : new ScaleTransform(times, times);
+        };
+        return room;
     }
 }

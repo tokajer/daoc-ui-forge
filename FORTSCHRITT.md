@@ -1008,7 +1008,7 @@ From session 20:
 
 - [ ] Combo boxes show no sample value.
 - [ ] The second column of the `key_config` list is not drawn.
-- [ ] The quickbars are missing in the game view: the client draws them itself.
+- [x] The quickbars in the game view (`Render/ClientBars.cs`).
 - [ ] The transparency the client gives its windows is not simulated.
 - [ ] `<WindowId>MiniInfo` growing with its content is not confirmed in the game.
 - [ ] `WindowEvents` sends Bonuses, Realm and Relic to the info window. That is
@@ -1835,6 +1835,23 @@ channels, emoticons, context menus, chat windows, colours, transparency.
 
 **The stand-in colours are grey** (`Placeholders.Neutral`), the brown ones came
 from the HTML original.
+
+**Quickbars and spell effects** (`Render/ClientBars.cs`): the client draws them
+without XML, the bars on `oldstyle/hbar_horz.bmp`. Slot 1 is at 33,9 of the bar's
+place in the ini, the next ones 34 px apart; effects are 32 px apart. A raised stat
+is `9CFF85`, a lowered one red. Eden's fourth bar is not drawn: its place is not in
+the ini. For the symbols left of the bar no source file was found, so they are
+drawn from the measured pixels. Which icon a spell has is in `spells.csv` (column
+Icon), whose number then leads into `icons.csv`; the spell's own id does not.
+
+**The game view plays** (`Reference/Simulation.cs`, `App/PreviewWindow.Values.cs`):
+45 seconds of running, fighting and resting, over and over. It goes over the sample
+values and below the test values, and redraws only windows that name a changed
+adapter. `SpellEffect=15,5` stands at 373,0 on 1920 px; other values and widths were
+not measured.
+
+**The properties pane folds away** (F4, `AppSettings.ShowInspector`), its groups by
+a click on the title.
 
 **Open:** not compared with the game are the contents of the quest journal, the
 quiver, siege ammunition, the hookpoint store, group buffs, the mount window and
