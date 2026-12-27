@@ -9,6 +9,14 @@ The tool reads a UI package (XML, textures, fonts) and draws its windows the way
 they look in the game, using the package's real textures and fonts. Windows and
 templates can be edited and written back out.
 
+![The game view: a Full HD screen with the windows of a package](docs/images/game-view.jpg)
+
+- **Editor** for windows, controls, templates, textures, fonts and files, with undo
+- **Preview** compared pixel by pixel with a running game client
+- **Game view** that opens, moves and fills the windows as if you were playing
+- **Folder or ZIP** in, changed files or a ZIP out; untouched files stay byte for byte
+- **English and German** interface
+
 The model is [DAoCEd](http://www.bradtownsend.com/daoced) by Brad Townsend. This
 is the rewrite of the original single-file HTML app as a native application
 (C# / .NET, Avalonia, SkiaSharp).
@@ -19,14 +27,16 @@ is the rewrite of the original single-file HTML app as a native application
 ```
 external/
   daoc-ui-forge-core/ submodule: DaocUiForge.Core, platform-free logic,
-                      SkiaSharp only, testable (decoders, ingest, rendering)
+                      SkiaSharp only, with its own xUnit tests (decoders,
+                      ingest, editing, rendering)
 src/
   DaocUiForge.App/    Avalonia interface, Velopack updates
 tests/
-  DaocUiForge.Tests/  xUnit tests (decoders, ingest, metrics, rendering)
+  DaocUiForge.Tests/  xUnit tests against a real package, skipped without one
 tools/
   DaocUiForge.SmokeTest/  renders a real package, writes PNGs
 docs/
+  images/                 the pictures in this file
   ARCHITEKTUR.md          structure, format quirks, state of the port
 .claude/skills/           the knowledge store for further work
 ```
@@ -44,7 +54,8 @@ Requirement: the .NET SDK (target framework centrally in
 git submodule update --init       # once after cloning, and after pulls that move the core
 dotnet restore
 dotnet build
-dotnet test                       # every format, ingest and rendering test
+dotnet test                       # against the package in ui-files/custom or $DAOC_PKG
+dotnet test external/daoc-ui-forge-core/tests/DaocUiForge.Core.Tests   # format, ingest, rendering
 dotnet run --project src/DaocUiForge.App
 
 # open a package right away, optionally jumping to one window
@@ -52,6 +63,8 @@ dotnet run --project src/DaocUiForge.App -- path/to/package community
 ```
 
 ## Working in the editor
+
+![The editor with a button selected and its properties open](docs/images/editor.jpg)
 
 The windows are listed on the left and the controls of the selected window below
 them, with the divider between the two movable. A window the client no longer
@@ -77,31 +90,61 @@ and D copy, cut, paste and duplicate. Delete, Esc and Ctrl+S do the usual.
 window it opens. Events are grouped and found by the game command too (`/bonuses`).
 A field only offers the type of template it can hold.
 
-**Game view (F11)** shows a Full HD screen with the windows a player has open
+![Picking the event of a button, with the window it opens](docs/images/event-picker.jpg)
+
+**Properties** stand on the right as a grid like DAoCEd's. The groups start folded,
+a click on the title opens one. The arrow at the top folds the whole pane away.
+
+## The game view (F11)
+
+It shows a Full HD screen with the windows a player has open
 in the game, each at its place. "Default layout" (R) restores that arrangement,
 Esc toggles the main menu. Buttons open their windows, X closes them, dragging any
 spot moves them, tabs and check boxes react. Tooltips of values and spell effects,
 drop-down lists, the zone map, the war map and the inventory work as in the game.
 
-A right click opens the window's own context menu: transparency of window and
-text, font size, default channel, new, renamed and deleted chat windows, messages
-and channels with their colours. The chat takes text (Enter sends), its two
-buttons offer channels and emoticons, and it can be resized at its corners. The
-wheel scrolls lists and chats. Ctrl + right click on an element goes back to the
-editor with it selected. C closes all windows, H hides the bar, F11 leaves.
+| Tooltip of a value | Tooltip of a spell effect | Options with four quickbars |
+|---|---|---|
+| ![Dexterity with its bonuses](docs/images/tooltip-value.jpg) | ![A buff with its spell](docs/images/tooltip-effect.jpg) | ![Choosing the key of a quickbar](docs/images/options.jpg) |
 
-The view plays by itself: health, power, endurance, the group, the target, buffs
-and clocks move as if someone were running and fighting, and the combat window logs
-it. P stops it and starts it again. V sets the value of any adapter by hand, Shift +
-right click that of the element under the mouse; a value set by hand stays. The three
-quickbars and the row of spell effects are drawn as the client draws them, which has
-no XML for them.
+**Keys**
 
-A click shows the element in the property grid there too, and a change is drawn at
-once; Ctrl+Z and Ctrl+Y work as in the editor.
+| Key | Effect |
+|---|---|
+| Esc | main menu |
+| R | default layout |
+| C | close all windows |
+| P | stop and start the play |
+| V | set the value of an adapter |
+| 4 | fourth quickbar |
+| F4 | show or hide the properties |
+| H | hide the bar at the bottom |
+| Enter | type in the chat |
+| Ctrl+Z, Ctrl+Y | undo, redo |
+| F11 | back to the editor |
 
-F4 folds the properties away. The groups start folded, a click on the
-title opens one.
+**It plays by itself.** Health, power, endurance, the group, the target, buffs and
+clocks move as if someone were running and fighting, and the combat window logs it.
+Shift + right click sets the value of the element under the mouse; a value set by
+hand stays.
+
+**It can be edited.** With "Properties" on, a click shows the element in the property
+grid, and a change is drawn at once. Ctrl + right click goes back to the editor with
+the element selected.
+
+**Windows** have their own context menu on a right click: transparency of window and
+text, font size, default channel, new, renamed and deleted chat windows, messages and
+channels with their colours. The chat takes text, its two buttons offer channels and
+emoticons, and it can be resized at its corners. The wheel scrolls lists and chats.
+
+**Quickbars** and the row of spell effects are drawn as the client draws them, which
+has no XML for them. The fourth quickbar of the Eden server is optional: "4th quickbar"
+in the bar, the key 4 or the "4" in the options window shows it, and the choice is
+kept. The switches 1 to 3 there show and hide the other bars. Each bar has its key, and
+choosing one that is taken swaps the two.
+
+The icons, zone maps and some textures come from an installed game. Its folder is set
+in the settings; without it placeholders stand in.
 
 ## Shipping with Velopack
 
