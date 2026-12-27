@@ -28,6 +28,21 @@ public sealed partial class PreviewWindow
     /// <summary>The adapters each window names.</summary>
     private readonly Dictionary<WindowDef, HashSet<string>> _adapters = new();
 
+    private readonly CheckBox _fourth = new()
+    {
+        Content = T("4th quickbar"), FontSize = 11.5, Focusable = false,
+        [ToolTip.TipProperty] = T("Show the fourth quickbar of Eden (4). The options window has the same switch."),
+    };
+
+    /// <summary>Show or hide a quickbar. The fourth is remembered for the next time.</summary>
+    private void ToggleBar(string bar)
+    {
+        Toggle(Find(bar));
+        if (bar == FourthBar) _settings.ShowFourthQuickbar = _stack.Contains(bar);
+    }
+
+    private const string FourthBar = "quickbar4";
+
     private void Play(bool on)
     {
         _play.IsChecked = on;

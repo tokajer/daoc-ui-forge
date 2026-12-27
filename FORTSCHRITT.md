@@ -17,7 +17,7 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 589/589, forge 16/16 green**, smoke test on the current
+**Core 590/590, forge 16/16 green**, smoke test on the current
 `ui-files/custom`: 105 windows, 3837 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
@@ -1764,7 +1764,7 @@ description. An unknown value is offered as the first row. The property groups
 start folded.
 
 **Open**: undo in a text field goes back one keystroke at a time; the page
-arrows of the quickbars do nothing; Eden's fourth quickbar is missing in F11.
+arrows of the quickbars do nothing.
 
 **Pickers.** Events stand under folding headings, the game commands first, each with a
 description; the filter finds `/bonuses`. Beside the list stands the window the event opens.
@@ -1789,6 +1789,11 @@ Left alone: whether a small icon falls on an odd or even pixel depends on the wi
 in the client. Custom windows with tabs open without an active tab in the test client, so all
 pages overlap until the first click (`custom14`); not seen on Eden. The value tooltips and the
 fourth bar belong to the Eden launcher and could not be compared.
+
+**The fourth quickbar in F11.** Off at the start as on Eden. The check box in the bar, the key 4 and
+the "4" of the options window show it, and `AppSettings.ShowFourthQuickbar` keeps the choice. The
+switches 1 to 3 work the same way. Its place, 50 px below the third, is assumed: the character files
+of Eden do not store it.
 
 ### 2026-12-27 (20) - measured against the running client, and the game view
 

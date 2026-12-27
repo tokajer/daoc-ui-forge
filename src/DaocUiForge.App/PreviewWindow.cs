@@ -95,6 +95,7 @@ public sealed partial class PreviewWindow : Window
 
         _play.Click += (_, _) => Play(_play.IsChecked == true);
         _playing.Tick += (_, _) => Go();
+        _fourth.Click += (_, _) => ToggleBar(FourthBar);
         Closed += (_, _) => _playing.Stop();
 
         scenes.FontSize = 11.5;
@@ -111,7 +112,7 @@ public sealed partial class PreviewWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { add, closeAll, again, values, _play, _editing, scenes },
+            Children = { add, closeAll, again, values, _play, _editing, _fourth, scenes },
         };
 
         var right = new StackPanel
@@ -195,6 +196,7 @@ public sealed partial class PreviewWindow : Window
         _stage.CloseContext();
         _stack.Arrange(ScreenLayout.Default(_pkg, (int)Screen.Width, (int)Screen.Height));
         if (_stack.Count == 0) Open(MainMenu);
+        if (_settings.ShowFourthQuickbar) _stack.Open(FourthBar);
         Refill();
     }
 
@@ -272,6 +274,10 @@ public sealed partial class PreviewWindow : Window
                 Play(!_playing.IsEnabled);
                 break;
 
+            case Key.D4 or Key.NumPad4:
+                ToggleBar(FourthBar);
+                break;
+
             case Key.H:
                 _bar.IsVisible = !_bar.IsVisible;
                 break;
@@ -331,8 +337,12 @@ public sealed partial class PreviewWindow : Window
                     if ((WindowEvents.WarMapPage(_pkg, box) ?? WindowEvents.Target(_pkg, box)) is { } target)
                         if (_stack.Contains(target.Id)) _ctx.Options.Checked.Add(box);
                         else _ctx.Options.Checked.Remove(box);
+                foreach (var (box, bar) in FourthQuickbar.BarSwitches(def.Node))
+                    if (_stack.Contains(bar) != ClientData.IsTicked(box)) _ctx.Options.Checked.Add(box);
+                    else _ctx.Options.Checked.Remove(box);
                 shown.Add(new Item(entry, def, Draw(def, entry, null, false)));
             }
+        _fourth.IsChecked = _stack.Contains(FourthBar);
 
         _stage.Show(shown);
 
@@ -435,6 +445,7 @@ public sealed partial class PreviewWindow : Window
             Refill();
         }
         else if (WindowEvents.Target(_pkg, def) is { } target) Toggle(target);
+        else if (FourthQuickbar.BarSwitches(item.Def.Node).FirstOrDefault(s => s.Box == def).Bar is { } bar) ToggleBar(bar);
         else if (WindowEvents.Closes(def))
         {
             _stack.Close(item.Entry);
