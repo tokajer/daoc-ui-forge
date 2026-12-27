@@ -88,10 +88,10 @@ important ones, because the rendering port needs them immediately:
   last template wins.
 - **Geometry:** `OffsetRight`/`OffsetBottom` are anchors; `OffsetRight` only
   without `TopLeft`. `TitleHeight` is a drag zone, not a bar. `GrowWidth/Height`
-  count with their starting point only. A label's `<Height>` clips, it is not a
-  layout size.
-- **Fonts:** `<TTFFont><Height>` is the line height in pixels; font size =
-  Height / line height in em (`TtfMetrics`).
+  count with their starting point only. A label's `<Height>` is not a layout size and
+  does not clip.
+- **Fonts:** `<TTFFont><Height>` is the font size in pixels; the line advance is
+  Height * line height in em (`TtfMetrics`). Glyphs advance by whole pixels.
 - **Textures:** nine-slice tiled, not stretched. Atlantis references are correct,
   merely unloadable without the game folder.
 

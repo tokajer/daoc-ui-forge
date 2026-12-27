@@ -10,8 +10,17 @@
 
 ## Where things stand
 
-**Last updated:** 2026-09-08 (session 19)
-**Current phase:** **A settings file is now repaired rather than only read, and
+**Last updated:** 2026-12-27 (session 20)
+**Current phase:** **Text, lists and window chrome were measured against the
+running client, and the editor can be used like the game.**
+A local OpenDAoC server and client were available for the first time, so the
+drawing layer was compared with the game window by window instead of with single
+screenshots. What that changed is in the log entry below and in SKILL §4. New in
+the app: the game view (F11) and editing with the mouse in the preview.
+**Core 504/504, forge 15/15 green**, smoke test on the current
+`ui-files/custom`: 105 windows, 3837 elements, 0 exceptions, 0 missing templates.
+
+**Earlier phase:** **A settings file is now repaired rather than only read, and
 a two-line label had a box one line tall.**
 Session (19) had no new format question in it: the feature lists have been
 empty since session 10, so this went through what was left under "open
@@ -251,10 +260,10 @@ this session (session (14)): only `group_member_graphic` is left.
       neighbour rather than smoothing
 - [x] `NineSlice.cs` — `drawHResize`/`drawVResize`/`drawFullResize`/`drawArea`.
       Stretchable areas are **tiled**, the last tile clipped
-- [x] `FontProvider.cs` — `fontInfo`/`fontPx`/`fontLine`; `<Height>` is the line
-      height, font size = `Height / LineHeightEm`
-- [x] `TextDrawer.cs` — labels with half-leading (the CSS line box recomputed),
-      1 px shadow, a different line height for the chat, coloured runs
+- [x] `FontProvider.cs` — `fontInfo`/`fontPx`/`fontLine`; `<Height>` is the font
+      size, line advance = `Height * LineHeightEm`
+- [x] `TextDrawer.cs` — whole-pixel glyph advances, no shadow, wrapping for text
+      areas, a different line height for the chat, coloured runs
       (`DrawRuns`) for hotspots
 - [x] `SampleData.cs` — `adapterOf`/`dummyFor`, reference data before rules
 - [x] `RenderContext.cs` / `RenderOptions.cs` — they replace the global variables
@@ -995,6 +1004,17 @@ questions" below.
 
 ## Still open
 
+From session 20:
+
+- [ ] Combo boxes show no sample value.
+- [ ] The second column of the `key_config` list is not drawn.
+- [ ] The transparency the client gives its windows is not simulated.
+- [ ] `<WindowId>MiniInfo` growing with its content is not confirmed in the game.
+- [ ] `WindowEvents` sends Bonuses, Realm and Relic to the info window. That is
+      read from the event descriptions, not confirmed in the game.
+- [ ] Not driven in the app: Ctrl+S up to the written file (the test screen has
+      no folder dialog) and real full screen under a window manager.
+
 - [x] ~~**Does `<EndAligned>` right-align anything?**~~ — **answered 2026-08-07
       (15): no**, not in the Def. Both end-aligned labels of `summary.xml` draw
       their text starting at `Position.X`, where aligning inside `<Width>` would
@@ -1713,6 +1733,38 @@ ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-12-27 (20) - measured against the running client, and the game view
+
+**The drawing layer.** Measured in the client on the local OpenDAoC server:
+glyphs advance by whole pixels (`floor + 1`), text has no shadow, a label's
+`<Height>` does not clip, text areas wrap, list rows and button captions follow
+the client's own line height, a check box keeps its text offset inside `<Font>`,
+scrollbars and close/move/resize buttons come from their templates, and windows
+do not grow to their content. After that, check boxes, labels, titles, buttons,
+lists and chrome of the compared windows match the game.
+
+**The include chain** starts from the client's own `ui/uimain.xml` too, which
+removed false "not included" marks.
+
+**The game view** replaces the former full-screen preview. `WindowEvents` knows
+which event opens which window, so the buttons of the package work.
+
+**Editing in the preview**: move, resize, snap, nudge, clipboard, duplicate,
+delete, double click to follow a button, zoom with the wheel. Selection and tab
+survive an undo.
+
+**Found by driving the app**: after duplicate and paste the frame stayed on the
+original while the property pane showed the copy (`ElementTreeView.Fill`
+reported a pick), and Esc in the delete question went to the preview behind it.
+
+**Two windows of the package look wrong in the game too**: `custom14_window`
+(crafting) and `custom12_window` (target resists) open with no active tab, so the
+contents of all tabs overlap until one is clicked. The editor shows the first tab.
+
+Three tests in `RealPackageTests` depended on the former package and now state
+their rule without fixed window contents.
+
 
 ### 2026-09-08 (19) — the leftovers under "open questions"
 

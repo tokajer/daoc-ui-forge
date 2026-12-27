@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -6,33 +7,33 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using DaocUiForge.Core.Model;
 using DaocUiForge.Core.Render;
+using SkiaSharp;
 using static DaocUiForge.Core.Localization.Strings;
 
 namespace DaocUiForge.App;
 
 /// <summary>
-/// The full-screen preview — DAoCEd's <c>PreviewAction</c>, with its
-/// <c>WindowStack</c> and <c>CloseAllAction</c> on the same stage.
+/// The game view: the screen at 1:1, with the package's windows behaving the way
+/// they do in game. Escape brings up the main menu, its buttons open the other
+/// windows, the X closes one, the title zone drags it, tabs switch. DAoCEd's
+/// <c>PreviewAction</c> and <c>WindowStack</c>, made to work.
 ///
-/// <para><b>What it is for.</b> The editing preview shows one window at a time,
-/// centred, at whatever zoom suits the work. That is right for building a window
-/// and wrong for the question this answers: does the interface <i>fit</i>. Two
-/// windows that each look fine can overlap, cover the same corner of the screen,
-/// or leave a gap nothing fills — and none of that is visible one window at a
-/// time. So: the screen at 1:1, several windows at once, dragged where the player
-/// would drag them.</para>
+/// <para>A right click leaves for the editor with that very element selected:
+/// find something out of place while using the interface, and go and fix it.</para>
 ///
 /// <para><b>The arrangement is the session's, not the package's.</b> A
 /// &lt;WindowTemplate&gt; declares no screen position; the client remembers where
-/// the player put it. Dragging here therefore changes nothing in the XML and
-/// nothing is ever marked dirty — see <see cref="WindowStack"/>.</para>
-///
-/// <para><b>Borderless and on top of everything</b>, because a game interface is
-/// judged against the game's own screen and a title bar at the top of it is a
-/// distraction that changes the proportions.</para>
+/// the player put it. Dragging here therefore changes nothing in the XML, see
+/// <see cref="WindowStack"/>.</para>
 /// </summary>
 public sealed class PreviewWindow : Window
 {
+    /// <summary>What the client opens with Escape.</summary>
+    private const string MainMenu = "main_menu_window";
+
+    /// <summary>The element to edit, when the view was left by a right click.</summary>
+    public sealed record EditRequest(WindowDef Window, XElement? Element, string? Tab);
+
     private readonly RenderContext _ctx;
     private readonly Package _pkg;
     private readonly WindowStack _stack;
@@ -41,22 +42,20 @@ public sealed class PreviewWindow : Window
     private readonly TextBlock _hint;
     private readonly Border _bar;
 
-    private PreviewWindow(RenderContext ctx, Package pkg, WindowStack stack,
-        IImage? backdrop, IBrush? stageColor)
+    private EditRequest? _edit;
+
+    private PreviewWindow(RenderContext ctx, WindowStack stack, IImage? backdrop, IBrush? stageColor)
     {
         _ctx = ctx;
-        _pkg = pkg;
+        _pkg = ctx.Package;
         _stack = stack;
 
-        Title = T("Preview");
+        Title = T("Game view");
         SystemDecorations = SystemDecorations.None;
         WindowState = WindowState.FullScreen;
         Background = Brushes.Black;
 
-        _stage = new Stage(backdrop, stageColor);
-        _stage.Moved += (_, _) => { };
-        _stage.Raised += (_, entry) => { _stack.Raise(entry); Refill(); };
-
+        _stage = new Stage(this, backdrop, stageColor);
         _chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
 
         _hint = new TextBlock
@@ -66,21 +65,14 @@ public sealed class PreviewWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        var add = new Button { Content = T("+ Window…"), FontSize = 11.5, Padding = new Thickness(8, 3) };
-        ToolTip.SetTip(add, T("Put another window on the stage"));
+        var add = BarButton(T("+ Window…"), T("Open any window of the package"));
         add.Click += async (_, _) => await AddAsync();
 
-        var closeAll = new Button
-        {
-            Content = T("Close all"),
-            FontSize = 11.5,
-            Padding = new Thickness(8, 3),
-            Foreground = FieldControls.DangerBrush,
-        };
-        ToolTip.SetTip(closeAll, T("Take every window off the stage (C)"));
+        var closeAll = BarButton(T("Close all"), T("Close every window (C)"));
+        closeAll.Foreground = FieldControls.DangerBrush;
         closeAll.Click += (_, _) => { _stack.CloseAll(); Refill(); };
 
-        var leave = new Button { Content = T("Close (Esc)"), FontSize = 11.5, Padding = new Thickness(8, 3) };
+        var leave = BarButton(T("Back to the editor (F11)"), null);
         leave.Click += (_, _) => Close();
 
         var left = new StackPanel
@@ -111,45 +103,107 @@ public sealed class PreviewWindow : Window
             Content = _chips,
         });
 
-        // Half-transparent, so the bar reads as an overlay on the game screen
-        // rather than as a strip taken out of it.
+        // At the bottom and half-transparent: windows open towards the top.
         _bar = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(214, 0x20, 0x1c, 0x17)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)),
-            BorderThickness = new Thickness(0, 0, 0, 1),
+            BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(10, 6),
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Bottom,
             Child = row,
         };
 
         Content = new Grid { Children = { _stage, _bar } };
 
         KeyDown += OnKey;
-        Refill();
+
+        // Not from the constructor: a window is placed by the size of the screen.
+        // Some window managers hand that over only after opening, so the menu is
+        // placed again until something was clicked.
+        bool fresh = _stack.Count == 0;
+        Opened += (_, _) =>
+        {
+            _stage.Focus();
+            if (fresh) Toggle(Find(MainMenu));
+            Refill();
+        };
+        SizeChanged += (_, _) =>
+        {
+            if (!fresh || _stack.Find(MainMenu) is not { } menu) return;
+            menu.Position = Middle(Find(MainMenu)!, 0);
+            Refill();
+        };
+        _stage.PointerPressed += (_, _) => { fresh = false; _stage.Focus(); };
     }
+
+    private static Button BarButton(string text, string? tip)
+    {
+        // Not focusable: a click would otherwise leave the button taking the keys.
+        var b = new Button
+        {
+            Content = text, FontSize = 11.5, Padding = new Thickness(8, 3), Focusable = false,
+        };
+        if (tip is not null) ToolTip.SetTip(b, tip);
+        return b;
+    }
+
+    private WindowDef? Find(string id) => _pkg.Windows.FirstOrDefault(w =>
+        string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase));
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
         switch (e.Key)
         {
+            // A package without a main menu has nothing to show for Escape.
+            case Key.Escape when Find(MainMenu) is { } menu:
+                Toggle(menu);
+                break;
+
             case Key.Escape:
+            case Key.F11:
                 Close();
                 break;
 
-            // DAoCEd's CloseAllAction. On a key as well as on a button: with the
-            // stage full, the button is the thing hardest to get at.
             case Key.C:
                 _stack.CloseAll();
                 Refill();
                 break;
 
-            // The bar covers the top of the screen, which is exactly where the
-            // windows that belong at the top of the screen go.
             case Key.H:
                 _bar.IsVisible = !_bar.IsVisible;
                 break;
+
+            default: return;
         }
+        e.Handled = true;
+    }
+
+    /// <summary>Open a closed window, close an open one: every such event is a toggle.</summary>
+    private void Toggle(WindowDef? def)
+    {
+        if (def is null) return;
+
+        if (_stack.Find(def.Id) is { } open) _stack.Close(open);
+        else Open(def.Id);
+        Refill();
+    }
+
+    /// <summary>The first time in the middle of the screen, a step further for each one open.</summary>
+    private void Open(string id)
+    {
+        if (Find(id) is not { } def) return;
+
+        _stack.Open(id, Middle(def, 26 * (_stack.Count % 8)));
+    }
+
+    private Point Middle(WindowDef def, double step)
+    {
+        double w = RenderMath.Num(Xml.Tx(def.Node, "Width"), 300);
+        double h = RenderMath.Num(Xml.Tx(def.Node, "Height"), 200);
+        return new Point(
+            Math.Max(0, Math.Round((ClientSize.Width - w) / 2 + step)),
+            Math.Max(0, Math.Round((ClientSize.Height - h) / 3 + step)));
     }
 
     /// <summary>Draw every open window and rebuild the chips.</summary>
@@ -157,20 +211,10 @@ public sealed class PreviewWindow : Window
     {
         _stack.Prune(_pkg);
 
-        var shown = new List<Stage.Item>();
+        var shown = new List<Item>();
         foreach (var entry in _stack.Entries)
-        {
-            var def = _pkg.Windows.FirstOrDefault(w =>
-                string.Equals(w.Id, entry.Id, StringComparison.OrdinalIgnoreCase));
-            if (def is null) continue;
-
-            // Rendered here rather than kept: the arrangement outlives this
-            // window, the bitmaps must not. The texture cache does the work
-            // that would otherwise make this slow.
-            using var rendered = WindowRenderer.Render(_ctx, def);
-            shown.Add(new Stage.Item(entry, def.Id, SkiaImage.ToAvalonia(rendered.Bitmap),
-                rendered.Bitmap.Width, rendered.Bitmap.Height));
-        }
+            if (Find(entry.Id) is { } def)
+                shown.Add(new Item(entry, def, Draw(def, entry, null, false)));
 
         _stage.Show(shown);
 
@@ -178,20 +222,12 @@ public sealed class PreviewWindow : Window
         foreach (var item in shown)
         {
             var entry = item.Entry;
-
-            var name = new TextBlock
-            {
-                Text = item.Id,
-                FontSize = 11.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0),
-            };
-
             var shut = new Button
             {
                 Content = "x",
                 FontSize = 10,
                 Padding = new Thickness(4, 0),
+                Focusable = false,
                 Foreground = FieldControls.DangerBrush,
             };
             shut.Click += (_, _) => { _stack.Close(entry); Refill(); };
@@ -204,18 +240,75 @@ public sealed class PreviewWindow : Window
                 Child = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
-                    Children = { name, shut },
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = item.Def.Id,
+                            FontSize = 11.5,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Margin = new Thickness(0, 0, 4, 0),
+                        },
+                        shut,
+                    },
                 },
                 Cursor = new Cursor(StandardCursorType.Hand),
             };
             chip.PointerPressed += (_, _) => { _stack.Raise(entry); Refill(); };
-
             _chips.Children.Add(chip);
         }
 
-        _hint.Text = shown.Count == 0
-            ? T("Nothing on the stage. “+ Window…” puts one there.")
-            : T("{0} open  ·  drag to move  ·  H hides this bar  ·  C closes all", shown.Count);
+        _hint.Text = T("Esc main menu  ·  right click edits an element  ·  H hides this bar");
+    }
+
+    /// <summary>
+    /// One window as the client shows it. The switches are borrowed from the
+    /// editor's context for the length of the call, because the caches hang on it.
+    /// </summary>
+    private Picture Draw(WindowDef def, WindowStack.Entry entry, XElement? hovered, bool down)
+    {
+        var o = _ctx.Options;
+        var was = (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing);
+        try
+        {
+            (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing) = (entry.ActiveTab, false, false, false);
+            (o.Hovered, o.MouseDown) = (hovered, down);
+            using var r = WindowRenderer.Render(_ctx, def);
+            return new Picture(SkiaImage.ToAvalonia(r.Bitmap), new Size(r.Bitmap.Width, r.Bitmap.Height),
+                new Point(r.Origin.X, r.Origin.Y), r.Elements, r.CloseBox,
+                new Size(r.Chrome.TitleWidth, r.Chrome.TitleHeight), r.ActiveTab);
+        }
+        finally
+        {
+            (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing) = was;
+            (o.Hovered, o.MouseDown) = (null, false);
+        }
+    }
+
+    /// <summary>A button, a check box or a tab was clicked.</summary>
+    private void Click(Item item, XElement def, string? tab)
+    {
+        if (tab is not null)
+        {
+            item.Entry.ActiveTab = tab;
+            Refill();
+        }
+        else if (WindowEvents.Target(_pkg, def) is { } target) Toggle(target);
+        else if (WindowEvents.Closes(def))
+        {
+            _stack.Close(item.Entry);
+            Refill();
+        }
+        else if (def.Name.LocalName == "CheckBoxDef")
+        {
+            if (!_ctx.Options.Checked.Remove(def)) _ctx.Options.Checked.Add(def);
+        }
+    }
+
+    private void Edit(Item item, XElement? def)
+    {
+        _edit = new EditRequest(item.Def, def, item.Picture.ActiveTab);
+        Close();
     }
 
     /// <summary>Put another window on the stage.</summary>
@@ -228,69 +321,78 @@ public sealed class PreviewWindow : Window
         string? id = await PickerDialog.PickAsync(this, T("Which window?"), choices, null);
         if (string.IsNullOrEmpty(id)) return;
 
-        _stack.Open(id);
+        Open(id);
         Refill();
     }
 
     /// <summary>
-    /// Open the stage. <paramref name="stack"/> is edited in place, so the
-    /// arrangement survives closing and reopening.
+    /// Open the game view. <paramref name="stack"/> is edited in place, so the
+    /// arrangement survives closing and reopening. Returns what to edit, or null.
     /// </summary>
-    public static Task ShowAsync(Window owner, RenderContext ctx, WindowStack stack,
-        IImage? backdrop, IBrush? stageColor) =>
-        new PreviewWindow(ctx, ctx.Package, stack, backdrop, stageColor).ShowDialog(owner);
+    public static async Task<EditRequest?> ShowAsync(Window owner, RenderContext ctx, WindowStack stack,
+        IImage? backdrop, IBrush? stageColor)
+    {
+        var view = new PreviewWindow(ctx, stack, backdrop, stageColor);
+        await view.ShowDialog(owner);
+        ctx.Options.Checked.Clear();
+        return view._edit;
+    }
 
     // -----------------------------------------------------------------
 
+    /// <summary>One drawing pass, copied out so the bitmap can go.</summary>
+    private sealed record Picture(IImage Image, Size Size, Point Origin,
+        IReadOnlyList<RenderedElement> Elements, SKRect CloseBox, Size Title, string? ActiveTab);
+
+    private sealed class Item(WindowStack.Entry entry, WindowDef def, Picture picture)
+    {
+        public WindowStack.Entry Entry { get; } = entry;
+        public WindowDef Def { get; } = def;
+        public Picture Picture { get; set; } = picture;
+
+        /// <summary>Where the image goes; an overflowing window starts left of its position.</summary>
+        public Rect Box => new(Entry.Position - Picture.Origin, Picture.Size);
+    }
+
     /// <summary>
-    /// The screen: a backdrop and the open windows on top of it, each draggable.
-    ///
-    /// <para>One control rather than a <see cref="Canvas"/> of images, because
-    /// the drawing order is the stack order and the hit testing has to run from
-    /// the front — the same reason <see cref="PreviewControl"/> picks elements
-    /// from the back of its list.</para>
+    /// The screen: a backdrop and the open windows on top of it. One control
+    /// rather than a <see cref="Canvas"/> of images, because the drawing order is
+    /// the stack order and the hit testing has to run from the front.
     /// </summary>
     private sealed class Stage : Control
     {
-        internal sealed record Item(WindowStack.Entry Entry, string Id, IImage Image,
-            int Width, int Height);
-
-        private static readonly IPen Outline =
-            new Pen(new SolidColorBrush(Color.FromArgb(60, 200, 160, 74)), 1);
-
+        private readonly PreviewWindow _host;
         private readonly IImage? _backdrop;
-        private readonly IBrush? _stageColor;
+        private readonly IBrush _color;
 
         private IReadOnlyList<Item> _items = Array.Empty<Item>();
 
-        private Item? _dragging;
+        private WindowStack.Entry? _dragging;
         private Point _grabbedAt;
 
-        /// <summary>A window was picked up — the host raises it.</summary>
-        public event EventHandler<WindowStack.Entry>? Raised;
+        private (Item Item, XElement Def)? _hot;
+        private bool _down;
 
-        /// <summary>A window was moved.</summary>
-        public event EventHandler? Moved;
-
-        public Stage(IImage? backdrop, IBrush? stageColor)
+        public Stage(PreviewWindow host, IImage? backdrop, IBrush? stageColor)
         {
+            _host = host;
             _backdrop = backdrop;
-            _stageColor = stageColor;
-            Cursor = new Cursor(StandardCursorType.Arrow);
+            _color = stageColor ?? PreviewControl.GameBackgroundBrush;
+            Focusable = true;
         }
 
         public void Show(IReadOnlyList<Item> items)
         {
             _items = items;
+            _hot = null;
             InvalidateVisual();
         }
 
         public override void Render(DrawingContext context)
         {
             var full = new Rect(Bounds.Size);
-
-            if (_backdrop is not null) DrawBackdrop(context, full);
-            else context.FillRectangle(_stageColor ?? Brushes.Black, full);
+            if (_backdrop is not null) PreviewControl.DrawCovering(context, _backdrop, full);
+            else context.FillRectangle(_color, full);
 
             using (context.PushRenderOptions(new Avalonia.Media.RenderOptions
                    {
@@ -298,25 +400,8 @@ public sealed class PreviewWindow : Window
                    }))
             {
                 foreach (var item in _items)
-                {
-                    var dest = new Rect(item.Entry.Position, new Size(item.Width, item.Height));
-                    context.DrawImage(item.Image, new Rect(0, 0, item.Width, item.Height), dest);
-                    context.DrawRectangle(null, Outline, dest);
-                }
+                    context.DrawImage(item.Picture.Image, new Rect(item.Picture.Size), item.Box);
             }
-        }
-
-        /// <summary>Cropped to cover, as the editing preview does it.</summary>
-        private void DrawBackdrop(DrawingContext context, Rect area)
-        {
-            var src = _backdrop!.Size;
-            if (src.Width <= 0 || src.Height <= 0 || area.Width <= 0 || area.Height <= 0) return;
-
-            double scale = Math.Max(area.Width / src.Width, area.Height / src.Height);
-            double w = area.Width / scale, h = area.Height / scale;
-
-            context.DrawImage(_backdrop,
-                new Rect((src.Width - w) / 2, (src.Height - h) / 2, w, h), area);
         }
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -324,43 +409,125 @@ public sealed class PreviewWindow : Window
             base.OnPointerPressed(e);
 
             var p = e.GetPosition(this);
-            var hit = HitTest(p);
-            if (hit is null) return;
+            if (WindowAt(p) is not { } item) return;
+            var at = p - item.Box.Position;
 
-            _dragging = hit;
-            _grabbedAt = p - hit.Entry.Position;
+            if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+            {
+                _host.Edit(item, PreviewControl.TopmostAt(item.Picture.Elements, at)?.Def);
+                return;
+            }
+
             e.Pointer.Capture(this);
+            _host._stack.Raise(item.Entry);
 
-            Raised?.Invoke(this, hit.Entry);
+            if (item.Picture.CloseBox.Contains((float)at.X, (float)at.Y))
+            {
+                _host._stack.Close(item.Entry);
+                _host.Refill();
+                return;
+            }
+
+            // Raised: the list order changed, the pictures did not.
+            _items = _items.Where(i => i != item).Append(item).ToList();
+            InvalidateVisual();
+
+            if (ControlAt(item, at) is { } def)
+            {
+                _down = true;
+                SetHot((item, def), force: true);
+            }
+            else if (Drags(item, at))
+            {
+                _dragging = item.Entry;
+                _grabbedAt = p - item.Entry.Position;
+            }
         }
 
         protected override void OnPointerMoved(PointerEventArgs e)
         {
             base.OnPointerMoved(e);
-            if (_dragging is null) return;
+            var p = e.GetPosition(this);
 
-            _dragging.Entry.Position = e.GetPosition(this) - _grabbedAt;
-            Moved?.Invoke(this, EventArgs.Empty);
-            InvalidateVisual();
+            if (_dragging is not null)
+            {
+                // Whole pixels, or the image would be resampled.
+                var to = p - _grabbedAt;
+                _dragging.Position = new Point(Math.Round(to.X), Math.Round(to.Y));
+                InvalidateVisual();
+                return;
+            }
+
+            if (_down) return;
+            var item = WindowAt(p);
+            var def = item is null ? null : ControlAt(item, p - item.Box.Position);
+            SetHot(def is null ? null : (item!, def), force: false);
         }
 
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
-            _dragging = null;
             e.Pointer.Capture(null);
+            _dragging = null;
+
+            if (!_down || _hot is not { } hot) return;
+            _down = false;
+
+            // Let go somewhere else means changed one's mind.
+            var at = e.GetPosition(this) - hot.Item.Box.Position;
+            if (ReferenceEquals(ControlAt(hot.Item, at), hot.Def))
+            {
+                string? tab = hot.Item.Picture.Elements
+                    .FirstOrDefault(el => ReferenceEquals(el.Def, hot.Def))
+                    ?.TabAt((float)at.X, (float)at.Y);
+                _host.Click(hot.Item, hot.Def, tab);
+            }
+            if (_hot is not null) SetHot(_hot, force: true);
         }
 
-        /// <summary>The topmost window under the pointer — the list is back to front.</summary>
-        private Item? HitTest(Point p)
+        /// <summary>Redraws only the window whose control changed.</summary>
+        private void SetHot((Item Item, XElement Def)? hot, bool force)
         {
-            for (int i = _items.Count - 1; i >= 0; i--)
-            {
-                var item = _items[i];
-                var box = new Rect(item.Entry.Position, new Size(item.Width, item.Height));
-                if (box.Contains(p)) return item;
-            }
-            return null;
+            if (!force && ReferenceEquals(_hot?.Def, hot?.Def)) return;
+
+            if (_hot is { } old && old.Item != hot?.Item)
+                old.Item.Picture = _host.Draw(old.Item.Def, old.Item.Entry, null, false);
+            _hot = hot;
+            if (hot is { } now)
+                now.Item.Picture = _host.Draw(now.Item.Def, now.Item.Entry, now.Def, _down);
+            InvalidateVisual();
+        }
+
+        private Item? WindowAt(Point p) => _items.LastOrDefault(i =>
+            i.Box.Contains(p)
+            && (new Rect(i.Entry.Position, DeclaredSize(i)).Contains(p)
+                || PreviewControl.TopmostAt(i.Picture.Elements, p - i.Box.Position) is not null));
+
+        private static Size DeclaredSize(Item i) => new(
+            RenderMath.Num(Xml.Tx(i.Def.Node, "Width")), RenderMath.Num(Xml.Tx(i.Def.Node, "Height")));
+
+        /// <summary>The control under the mouse that reacts to a click.</summary>
+        private static XElement? ControlAt(Item item, Point at)
+        {
+            float x = (float)at.X, y = (float)at.Y;
+            return item.Picture.Elements.LastOrDefault(el =>
+                el.Visible && el.Bounds.Contains(x, y)
+                && (el.Tag == "TabsDef" ? el.TabAt(x, y) is not null
+                    : el.Tag is "CheckBoxDef" or "ButtonDef" or "InvisibleButtonDef"
+                        or "HorizontalResizeButtonDef" or "HorizontalResizeImageButtonDef"))?.Def;
+        }
+
+        /// <summary>
+        /// By the title zone, or by the grip in the corner. A window that declares
+        /// neither could not be moved at all, so it moves by any free spot.
+        /// </summary>
+        private static bool Drags(Item item, Point at)
+        {
+            var title = item.Picture.Title;
+            var inside = at - item.Picture.Origin;
+            return title.Width <= 0 || title.Height <= 0
+                || new Rect(title).Contains(inside)
+                || new Rect(0, 0, 14, 14).Contains(inside);
         }
     }
 }

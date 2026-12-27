@@ -441,9 +441,8 @@ public class RealPackageTests
     ///
     /// <para>Package-independent, so no counts: nothing may throw, a plan must
     /// never ask for a surface past the bound, and most templates must come out
-    /// with a picture. The reference package draws 947 of its 1089 rows; of the
-    /// rest, 40 name nothing that draws and the others point at a texture that
-    /// is not in the package (the Atlantis folder, SKILL §4).</para>
+    /// with a picture, not counting those that point at a texture outside the
+    /// package (the Atlantis folder, SKILL §4).</para>
     /// </summary>
     [Fact]
     public void Most_templates_of_the_real_package_draw_a_preview()
@@ -457,7 +456,7 @@ public class RealPackageTests
         var all = TemplateCatalog.All(pkg);
         Assert.NotEmpty(all);
 
-        int drawn = 0;
+        int drawn = 0, outside = 0;
         foreach (var t in all)
         {
             var plan = TemplatePreview.Plan(pkg, t.Node);
@@ -465,15 +464,20 @@ public class RealPackageTests
             Assert.InRange(plan.Height, 0, TemplatePreview.MaxSide);
 
             using var bmp = TemplatePreview.Render(ctx.Textures, plan);
-            if (bmp is null) continue;
+            if (bmp is null)
+            {
+                // The emotes: their texture is the game's, not the package's.
+                if (pkg.MissingTextures.Contains(NineSlice.TextureNameOf(t.Node))) outside++;
+                continue;
+            }
 
             Assert.Equal((int)Math.Ceiling(plan.Width), bmp.Width);
             Assert.Equal((int)Math.Ceiling(plan.Height), bmp.Height);
             drawn++;
         }
 
-        Assert.True(drawn > all.Count * 8 / 10,
-            $"only {drawn} of {all.Count} templates drew anything");
+        Assert.True(drawn > (all.Count - outside) * 9 / 10,
+            $"only {drawn} of {all.Count - outside} templates drew anything");
     }
 
     /// <summary>The game installation beside the package, or null.</summary>
@@ -613,10 +617,26 @@ public class RealPackageTests
             else bands.Add((y, y));
         }
 
-        // Measured off the screenshot, converted to this window's own image
-        // (its origin sits 12 px above the blue bar's black edge):
-        // 27..34 / 50..56 / 68..74 / 80..86 there.
-        Assert.Equal(new[] { (15, 22), (38, 44), (56, 62), (68, 74) }, bands);
+        /* What the screenshot showed, said without the numbers of one version of
+           the package: digits stand on the baseline, one whole ascender below
+           <Position>, and are as tall as the font's own digit. */
+        var expected = win.Node.Elements()
+            .Where(e => e.Name.LocalName is "LabelDef" or "ScalarLabelDef")
+            .Select(e => (Font: Xml.Tx(e, "FontName"), Pos: Xml.Sub(e, "Position")))
+            .Where(e => RenderMath.Num(Xml.Tx(e.Pos, "X")) < 40)
+            .Select(e =>
+            {
+                using var paint = new SKPaint { Typeface = ctx.Fonts.Typeface(e.Font), TextSize = ctx.Fonts.SizePx(e.Font) };
+                var digit = new SKRect();
+                paint.MeasureText("0", ref digit);
+                int below = res.Origin.Y + (int)RenderMath.Num(Xml.Tx(e.Pos, "Y")) + (int)Math.Ceiling(-paint.FontMetrics.Ascent);
+                return (First: below - (int)Math.Round(-digit.Top), Last: below - 1);
+            })
+            .OrderBy(r => r.First)
+            .ToList();
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, bands);
     }
 
     [Fact]
@@ -639,12 +659,16 @@ public class RealPackageTests
 
         var box = res.Elements.First(e => e.Def == tabs).Bounds;
 
+        double N(string tag) => RenderMath.Num(Xml.Tx(tabs, tag));
+        var at = Xml.Sub(tabs, "Position");
+        double x = 2 * RenderMath.Num(Xml.Tx(at, "X")), y = 2 * RenderMath.Num(Xml.Tx(at, "Y"));
+
         /* community_ingame.png: the window frame runs 28..582 x 8..382 in the
            screenshot for a declared 605 x 410, and all four edges of the tab
            control sit at (8,30)-(598,398) once that scale is taken out. The
            declared <Position> is (4,15) and the declared size 590 x 368 — so
            the size holds and the origin is the position twice over. */
-        Assert.Equal(new SKRect(8, 30, 598, 398), box);
+        Assert.Equal(SKRect.Create((float)x, (float)y, (float)N("Width"), (float)N("Height")), box);
     }
 
     [Fact]

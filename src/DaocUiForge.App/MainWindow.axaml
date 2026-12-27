@@ -94,8 +94,8 @@
 
         <!-- DAoCEd's PreviewAction plus its WindowStack: the screen at 1:1,
              several windows at once, dragged where the player would drag them. -->
-        <Button Margin="0,0,8,4" Name="FullScreenButton" Content="Preview" IsEnabled="False"
-                ToolTip.Tip="Full-screen preview with several windows at once (F11)" />
+        <Button Margin="0,0,8,4" Name="FullScreenButton" Content="Game view" IsEnabled="False"
+                ToolTip.Tip="Use the interface as in game: open, drag and close its windows (F11)" />
 
         <!-- DAoCEd's AdapterEditDialog: what an adapter reports while the
              preview draws, so a bar can be looked at empty and full. -->
@@ -175,6 +175,7 @@
             <CheckBox Name="MissingCheck" Content="Mark missing" IsChecked="True"
                       Margin="0,0,10,0" />
             <CheckBox Name="ZonesCheck" Content="Drag zone" Margin="0,0,10,0" />
+            <CheckBox Name="HintsCheck" Content="Editor hints" Margin="0,0,10,0" />
             <StackPanel Name="StatePanel" Orientation="Horizontal" Spacing="6"
                         IsVisible="False">
               <TextBlock Name="StateLabel" Classes="hint" Text="State" />
@@ -200,7 +201,7 @@
         <!-- No alignment on the control: it must stretch to the viewport when
              the window is smaller, so grid and backdrop cover the whole
              stage. Zoomed in it grows past the viewport and this scrolls. -->
-        <ScrollViewer Background="#0a0d10">
+        <ScrollViewer Name="StageScroll" Background="#0a0d10">
           <app:PreviewControl Name="Preview" />
         </ScrollViewer>
       </DockPanel>

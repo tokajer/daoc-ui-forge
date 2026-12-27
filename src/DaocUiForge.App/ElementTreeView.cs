@@ -209,7 +209,11 @@ public sealed class ElementTreeView : ListBox
                 Drawn: drawn.Contains(def)));
         }
 
+        // The list finds its old row again among the new ones and reports that
+        // as a pick, which would take the selection away from a fresh copy.
+        _quiet = true;
         ItemsSource = entries;
+        _quiet = false;
     }
 
     /// <summary>

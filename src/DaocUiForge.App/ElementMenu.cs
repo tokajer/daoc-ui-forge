@@ -40,14 +40,14 @@ public static class ElementMenu
     /// element under the pointer, or null for the empty stage — where the only
     /// sensible offers are the ones that need no element.
     /// </summary>
-    public static ContextMenu Build(XElement? def, PropertyEditor properties, Host host)
+    public static ContextMenu Build(XElement window, XElement? def, PropertyEditor properties, Host host)
     {
         var menu = new ContextMenu { Placement = PlacementMode.Pointer };
         var items = new List<Control>();
 
         if (def is not null)
         {
-            items.Add(Item("Properties", () => host.Rebuild(def)));
+            items.Add(Item(T("Properties"), () => host.Rebuild(def)));
             items.Add(new Separator());
 
             items.Add(new MenuItem
@@ -89,15 +89,15 @@ public static class ElementMenu
         var paste = Item(T("Paste"), () =>
         {
             if (properties.Clipboard is null) return;
-            host.Redraw(ElementEditor.Paste(def!, properties.Clipboard));
+            host.Redraw(ElementEditor.PasteInto(window, def, properties.Clipboard));
         });
-        paste.IsEnabled = properties.Clipboard is not null && def is not null;
+        paste.IsEnabled = properties.Clipboard is not null;
         items.Add(paste);
 
         if (def is not null)
         {
             items.Add(new Separator());
-            var delete = Item("Delete", async () =>
+            var delete = Item(T("Delete"), async () =>
             {
                 if (!await host.ConfirmDelete(T("Delete this element?"))) return;
                 ElementEditor.Delete(def);

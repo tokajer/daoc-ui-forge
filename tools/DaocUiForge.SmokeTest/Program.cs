@@ -11,7 +11,7 @@ using SkiaSharp;
 // this lived in a scratchpad and was lost after the session — hence a place in
 // the repository now.
 //
-//   dotnet run --project tools/DaocUiForge.SmokeTest -- <packageFolder> [pngFolder] [window …]
+//   dotnet run --project tools/DaocUiForge.SmokeTest -- [--game] <packageFolder> [pngFolder] [window …]
 //
 // Without a PNG folder it only counts. With window names, exactly those windows
 // are written as PNG; otherwise all of them are.
@@ -24,6 +24,10 @@ if (args.Length == 0)
         "            ui-files/custom /tmp/preview chat merchant custom3_window");
     return 2;
 }
+
+// --game draws without the editor's own hints: the window as the client shows it.
+bool game = args.Contains("--game");
+args = args.Where(a => a != "--game").ToArray();
 
 string source = args[0];
 string? pngDir = args.Length > 1 ? args[1] : null;
@@ -42,7 +46,7 @@ if (pngDir is not null) Directory.CreateDirectory(pngDir);
 
 // One context for every window — the texture cache is not meant to be thrown
 // away per window, which is exactly what it is there for.
-using var ctx = new RenderContext(pkg, new RenderOptions());
+using var ctx = new RenderContext(pkg, new RenderOptions { ShowEditorHints = !game });
 
 int windows = 0, elements = 0, empty = 0, failures = 0, grows = 0, overflow = 0;
 var unknownTypes = new SortedDictionary<string, int>(StringComparer.Ordinal);

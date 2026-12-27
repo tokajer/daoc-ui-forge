@@ -244,6 +244,11 @@ public partial class MainWindow : Window
             _options.ShowZones = ZonesCheck.IsChecked == true;
             RenderCurrent(Preview.Selected?.Def);
         };
+        HintsCheck.IsCheckedChanged += (_, _) =>
+        {
+            _options.ShowEditorHints = HintsCheck.IsChecked == true;
+            RenderCurrent(Preview.Selected?.Def);
+        };
         StateBox.SelectionChanged += (_, _) =>
         {
             int i = Math.Max(0, StateBox.SelectedIndex);
@@ -252,6 +257,28 @@ public partial class MainWindow : Window
         };
 
         Preview.SelectionChanged += (_, el) => SelectElement(el?.Def, fromPreview: true);
+
+        Preview.Dragging += (_, d) => DragElement(d);
+        Preview.Dragged += (_, _) => FinishDrag(T("Move or resize with the mouse"));
+        Preview.KeyDown += OnStageKey;
+        Preview.KeyUp += (_, _) => { if (_nudged) FinishDrag(T("Move with the arrow keys")); };
+        Preview.LostFocus += (_, _) => { if (_nudged) FinishDrag(T("Move with the arrow keys")); };
+        Preview.HoverChanged += (_, el) =>
+        {
+            if (_current is null || _rendered is null) return;
+            DimsText.Text = el is null ? Describe(_current, _rendered) : Describe(el);
+        };
+        Preview.TabPicked += (_, tab) =>
+        {
+            if (_rendered?.ActiveTab == tab) return;
+            _options.ActiveTab = tab;
+            RenderCurrent(Preview.Selected?.Def);
+        };
+        Preview.Followed += (_, el) =>
+        {
+            if (_package is not null && WindowEvents.Target(_package, el.Def) is { } target) GoToWindow(target);
+        };
+        Preview.ZoomRequested += (_, z) => ZoomAt(z.Step, z.At);
 
         // The right mouse button, on the two places an element is visible.
         // DAoCEd puts its control actions here (fillPreviewPopup); the HTML
@@ -305,6 +332,11 @@ public partial class MainWindow : Window
                     await OpenFullScreenAsync();
                     return;
 
+                case Avalonia.Input.Key.S when ctrl:
+                    e.Handled = true;
+                    if (SaveChangedButton.IsEnabled) OnSaveChanged(this, new RoutedEventArgs());
+                    return;
+
                 case Avalonia.Input.Key.Z when ctrl && !shift:
                     e.Handled = true;
                     Step(_undo.Undo());
@@ -333,6 +365,8 @@ public partial class MainWindow : Window
         MissingCheck.IsCheckedChanged += (_, _) =>
             _settings.MarkMissing = MissingCheck.IsChecked == true;
         ZonesCheck.IsCheckedChanged += (_, _) => _settings.ShowZones = ZonesCheck.IsChecked == true;
+        HintsCheck.IsCheckedChanged += (_, _) =>
+            _settings.ShowEditorHints = HintsCheck.IsChecked == true;
 
         // The pane widths are read back rather than watched: a GridSplitter
         // writes straight into the column and raises nothing worth subscribing
@@ -375,6 +409,7 @@ public partial class MainWindow : Window
         SampleDataCheck.IsChecked = _settings.ShowSampleData;
         MissingCheck.IsChecked = _settings.MarkMissing;
         ZonesCheck.IsChecked = _settings.ShowZones;
+        HintsCheck.IsChecked = _options.ShowEditorHints = _settings.ShowEditorHints;
 
         // Clamped rather than trusted: AppSettings.Validate repairs the file on
         // load, but a pane wider than the window would leave no stage at all and
@@ -434,9 +469,9 @@ public partial class MainWindow : Window
         LogButton.Content = T("Log…");
         ToolTip.SetTip(LogButton,
             T("Loading warnings, unreadable files, everything the status line lost"));
-        FullScreenButton.Content = T("Preview");
+        FullScreenButton.Content = T("Game view");
         ToolTip.SetTip(FullScreenButton,
-            T("Full-screen preview with several windows at once (F11)"));
+            T("Use the interface as in game: open, drag and close its windows (F11)"));
         TestValueButton.Content = T("Test values…");
         ToolTip.SetTip(TestValueButton,
             T("Set what an adapter reports, to try a bar out at any level"));
@@ -456,6 +491,8 @@ public partial class MainWindow : Window
         SampleDataCheck.Content = T("Sample data");
         MissingCheck.Content = T("Mark missing");
         ZonesCheck.Content = T("Drag zone");
+        HintsCheck.Content = T("Editor hints");
+        ToolTip.SetTip(HintsCheck, T("Show click areas and the icons only the game fills in"));
         StateLabel.Text = T("State");
 
         PropertiesTab.Content = T("Properties");
@@ -776,6 +813,10 @@ public partial class MainWindow : Window
         string? texture = (TextureList.SelectedItem as TextureEntry)?.Name;
         string? font = _currentFont?.Name;
         string? file = _currentFile?.Path;
+        // The nodes are replaced as well, so the selection comes back by its place.
+        int selected = _current is null || Preview.Selected is null ? -1
+            : ElementEditor.ElementsOf(_current.Node).ToList().IndexOf(Preview.Selected.Def);
+        string? tab = _options.ActiveTab;
 
         _rendered?.Dispose();
         _rendered = null;
@@ -806,7 +847,15 @@ public partial class MainWindow : Window
 
         // Selecting draws, through OnWindowSelected.
         int back = window is null ? -1 : IndexOfWindow(window);
-        if (back >= 0) WindowList.SelectedIndex = back;
+        if (back >= 0)
+        {
+            WindowList.SelectedIndex = back;
+            _options.ActiveTab = tab;
+            var def = _current is null || selected < 0 ? null
+                : ElementEditor.ElementsOf(_current.Node).ElementAtOrDefault(selected);
+            RenderCurrent(def);
+            if (def is not null) Properties.Show(_context, _current, def);
+        }
         else if (WindowList.ItemCount > 0) WindowList.SelectedIndex = 0;
 
         // …and the pane that was showing something else keeps it. Selecting a
@@ -1341,7 +1390,7 @@ public partial class MainWindow : Window
     }
 
     // -----------------------------------------------------------------
-    // The full-screen preview (DAoCEd's PreviewAction and WindowStack)
+    // The game view (DAoCEd's PreviewAction and WindowStack)
     // -----------------------------------------------------------------
 
     /// <summary>
@@ -1353,17 +1402,13 @@ public partial class MainWindow : Window
     {
         if (_context is null || _package is null || _package.Windows.Count == 0) return;
 
-        // Opening it with an empty stage would ask the user to pick a window
-        // they have already picked. The one on the editing preview is the one
-        // being worked on.
-        if (_stack.Count == 0 && _current is not null) _stack.Open(_current.Id);
+        if (await PreviewWindow.ShowAsync(this, _context, _stack,
+                Preview.Backdrop, Preview.StageOverride) is not { } edit) return;
 
-        await PreviewWindow.ShowAsync(this, _context, _stack,
-            Preview.Backdrop, Preview.StageOverride);
-
-        StatusText.Text = _stack.Count == 0
-            ? T("The full-screen stage is empty.")
-            : T("{0} window{1} on the full-screen stage.", _stack.Count, (_stack.Count == 1 ? "" : "s"));
+        GoToWindow(edit.Window);
+        _options.ActiveTab = edit.Tab;
+        RenderCurrent(edit.Element);
+        SelectElement(edit.Element, fromPreview: false);
     }
 
     /// <summary>
@@ -2299,16 +2344,7 @@ public partial class MainWindow : Window
         if (_current is null) return;
 
         var host = new ElementMenu.Host(
-            Redraw: node =>
-            {
-                _current.Dirty = true;
-                _undo.Close(T("Element menu"));
-                RenderCurrent(node as XElement);
-                ElementTree.SelectNode(node);
-                Properties.Show(_context, _current, node as XElement);
-                FillWindowList(force: true);
-                UpdateSaveButtons();
-            },
+            Redraw: node => AfterStageEdit(node, T("Element menu")),
             Rebuild: picked =>
             {
                 SelectElement(picked, fromPreview: false);
@@ -2319,9 +2355,152 @@ public partial class MainWindow : Window
             Settings: () => OnSettings(this, new RoutedEventArgs()),
             ConfirmDelete: ConfirmDeleteAsync);
 
-        var menu = ElementMenu.Build(def, Properties, host);
+        var menu = ElementMenu.Build(_current.Node, def, Properties, host);
         menu.Open(owner);
         e.Handled = true;
+    }
+
+    /// <summary>The element changed on the stage: draw, select, refresh everything around.</summary>
+    private void AfterStageEdit(XNode? node, string label)
+    {
+        if (_current is null) return;
+
+        _current.Dirty = true;
+        _undo.Close(label);
+        RenderCurrent(node as XElement);
+        ElementTree.SelectNode(node);
+        Properties.Show(_context, _current, node as XElement);
+        FillWindowList(force: true);
+        UpdateSaveButtons();
+    }
+
+    // -----------------------------------------------------------------
+    // Editing on the stage
+    // -----------------------------------------------------------------
+
+    /// <summary>The place the element had when the drag or the key press began.</summary>
+    private (XElement Def, Placement From)? _dragFrom;
+
+    private bool _nudged;
+
+    /// <summary>
+    /// Follow the mouse. Only the picture is drawn along the way; lists, fields
+    /// and the undo step wait for <see cref="FinishDrag"/>.
+    /// </summary>
+    private void DragElement(PreviewControl.EdgeDrag d)
+    {
+        var def = d.Element.Def;
+        if (_dragFrom?.Def != def) _dragFrom = (def, ElementGeometry.Read(def));
+
+        ElementGeometry.MoveEdges(def, _dragFrom.Value.From, d.Left, d.Top, d.Right, d.Bottom);
+        RedrawStage(def);
+    }
+
+    private void RedrawStage(XElement def)
+    {
+        if (_context is null || _current is null) return;
+
+        var previous = _rendered;
+        _rendered = WindowRenderer.Render(_context, _current);
+        Preview.Show(_rendered);
+        previous?.Dispose();
+
+        var el = _rendered.Elements.FirstOrDefault(r => ReferenceEquals(r.Def, def));
+        Preview.Select(el);
+        if (el is not null) DimsText.Text = Describe(el);
+    }
+
+    private void FinishDrag(string label)
+    {
+        _nudged = false;
+        if (_dragFrom is not { } from) return;
+        _dragFrom = null;
+
+        // Brought back to where it was: nothing to save and nothing to undo.
+        if (ElementGeometry.Read(from.Def) == from.From) return;
+        AfterStageEdit(from.Def, label);
+    }
+
+    private async void OnStageKey(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (_current is null) return;
+
+        bool ctrl = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control);
+        int step = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) ? 10 : 1;
+        var def = Preview.Selected?.Def;
+
+        switch (e.Key)
+        {
+            case Avalonia.Input.Key.Left when def is not null: Nudge(def, -step, 0); break;
+            case Avalonia.Input.Key.Right when def is not null: Nudge(def, step, 0); break;
+            case Avalonia.Input.Key.Up when def is not null: Nudge(def, 0, -step); break;
+            case Avalonia.Input.Key.Down when def is not null: Nudge(def, 0, step); break;
+
+            case Avalonia.Input.Key.C when ctrl && def is not null:
+                Properties.Clipboard = ElementEditor.Copy(def);
+                break;
+            case Avalonia.Input.Key.X when ctrl && def is not null:
+                Properties.Clipboard = ElementEditor.Cut(def);
+                AfterStageEdit(null, T("Cut"));
+                break;
+            case Avalonia.Input.Key.V when ctrl && Properties.Clipboard is not null:
+                AfterStageEdit(ElementEditor.PasteInto(_current.Node, def, Properties.Clipboard), T("Paste"));
+                break;
+            case Avalonia.Input.Key.D when ctrl && def is not null:
+                AfterStageEdit(ElementEditor.Duplicate(def), T("Duplicate"));
+                break;
+
+            case Avalonia.Input.Key.Escape when def is not null:
+                Preview.Select(null);
+                SelectElement(null, fromPreview: true);
+                break;
+
+            case Avalonia.Input.Key.Delete when def is not null:
+                e.Handled = true;
+                if (!await ConfirmDeleteAsync(T("Delete this element?"))) return;
+                ElementEditor.Delete(def);
+                AfterStageEdit(null, T("Delete"));
+                return;
+
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void Nudge(XElement def, int dx, int dy)
+    {
+        if (_dragFrom?.Def != def) _dragFrom = (def, ElementGeometry.Read(def));
+        _nudged = true;
+        ElementGeometry.MoveEdges(def, ElementGeometry.Read(def), dx, dy, dx, dy);
+        RedrawStage(def);
+    }
+
+    /// <summary>Zoom, and keep the pixel under the mouse where it is.</summary>
+    private void ZoomAt(int step, Point at)
+    {
+        double was = Preview.Zoom;
+        var inView = at - StageScroll.Offset;
+        // Only the steps that make every pixel the same size.
+        double[] stops = { 50, 100, 200, 300 };
+        ZoomSlider.Value = step > 0
+            ? stops.FirstOrDefault(z => z > ZoomSlider.Value, stops[^1])
+            : stops.LastOrDefault(z => z < ZoomSlider.Value, stops[0]);
+        if (Preview.Zoom == was) return;
+
+        StageScroll.UpdateLayout();
+        StageScroll.Offset = Preview.Rescale(at, was) - inView;
+    }
+
+    /// <summary>What the mouse is over, in the numbers the XML has.</summary>
+    private static string Describe(RenderedElement el)
+    {
+        var p = ElementGeometry.Read(el.Def);
+        string name = Xml.TxDisplay(el.Def, XmlEdit.TextKey(el.Def)).Trim();
+        string what = ControlSchema.NameOf(el.Tag) + (name.Length > 0 ? $" \"{name.Split('\n')[0]}\"" : "");
+        string text = T("{0}  ·  X {1:0}, Y {2:0}  ·  {3:0} × {4:0} px", what, p.X, p.Y,
+            el.Bounds.Width, el.Bounds.Height);
+        string ev = XmlEdit.EventOf(el.Def);
+        return ev.Length > 0 ? $"{text}  ·  {ev}" : text;
     }
 
     private void UpdateControlButtons()
@@ -2465,7 +2644,7 @@ public partial class MainWindow : Window
         bool answer = false;
 
         var yes = new Button { Content = T("Yes"), Margin = new Thickness(0, 0, 6, 0) };
-        var no = new Button { Content = T("Cancel") };
+        var no = new Button { Content = T("Cancel"), IsCancel = true };
 
         var dialog = new Window
         {
@@ -2479,6 +2658,8 @@ public partial class MainWindow : Window
 
         yes.Click += (_, _) => { answer = true; dialog.Close(); };
         no.Click += (_, _) => dialog.Close();
+        // Otherwise the keys keep going to the element behind the question.
+        dialog.Opened += (_, _) => no.Focus();
 
         dialog.Content = new StackPanel
         {

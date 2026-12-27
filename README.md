@@ -49,6 +49,29 @@ dotnet run --project src/DaocUiForge.App
 dotnet run --project src/DaocUiForge.App -- path/to/package community
 ```
 
+## Working in the editor
+
+**Mouse in the preview**
+
+| Action | Effect |
+|---|---|
+| Click, click again | select an element, then the one underneath |
+| Drag | move; edges snap to neighbours (Ctrl: no snapping, Shift: one axis) |
+| Drag a handle | resize |
+| Double click | open the window a button leads to |
+| Click on a tab | switch the tab |
+| Right click | element menu |
+| Ctrl + wheel | zoom |
+
+**Keys in the preview:** arrows move by 1 px, with Shift by 10 px. Ctrl+C, X, V
+and D copy, cut, paste and duplicate. Delete, Esc and Ctrl+S do the usual.
+
+**Game view (F11)** puts the windows on the screen the way the game does. It
+starts with the main menu (Esc toggles it). Buttons open their windows, X closes
+them, the title moves them, tabs and check boxes react. A right click on an
+element goes back to the editor with it selected. C closes all windows, H hides
+the bar, F11 leaves.
+
 ## Shipping with Velopack
 
 Updates run through [Velopack](https://velopack.io): a setup/exe on Windows, an
@@ -79,11 +102,10 @@ lost.
 
 Done and tested: TGA/DDS decoders, TTF line height, package ingest (folder +
 ZIP) with every format rule, reference data, the complete drawing layer
-(`ElementRenderer`, `WindowRenderer`), and the preview in the app with tab row
-and element picking.
+(`ElementRenderer`, `WindowRenderer`), editing in the preview and in the
+property editor, undo, saving and export, and the game view.
 
-Next: the property editor, then saving and export. The knowledge behind all of
-it is in `docs/ARCHITEKTUR.md` and in the skill under
+The knowledge behind all of it is in `docs/ARCHITEKTUR.md` and in the skill under
 `.claude/skills/daoc-format/`.
 
 ## Carrying on after an interrupted session

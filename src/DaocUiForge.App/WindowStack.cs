@@ -28,7 +28,13 @@ public sealed class WindowStack
         public required string Id { get; init; }
 
         public Point Position { get; set; }
+
+        /// <summary>The tab this window shows; null means its first.</summary>
+        public string? ActiveTab { get; set; }
     }
+
+    /// <summary>Where a closed window was, so it comes back there as in game.</summary>
+    private readonly Dictionary<string, Point> _left = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly List<Entry> _entries = new();
 
@@ -44,7 +50,7 @@ public sealed class WindowStack
     /// Put a window on the stage, or raise it when it is already there.
     /// </summary>
     /// <param name="at">
-    /// Where to place it. Null cascades from the top left, which is what a stack
+    /// Where to place it the first time. Null cascades from the top left, which is what a stack
     /// of windows opened one after another should look like.
     /// </param>
     public Entry Open(string id, Point? at = null)
@@ -56,12 +62,19 @@ public sealed class WindowStack
             return there;
         }
 
-        var entry = new Entry { Id = id, Position = at ?? Cascade() };
+        var entry = new Entry { Id = id, Position = _left.TryGetValue(id, out var was) ? was : at ?? Cascade() };
         _entries.Add(entry);
         return entry;
     }
 
-    public void Close(Entry entry) => _entries.Remove(entry);
+    public void Close(Entry entry)
+    {
+        _left[entry.Id] = entry.Position;
+        _entries.Remove(entry);
+    }
+
+    public Entry? Find(string id) =>
+        _entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>DAoCEd's <c>CloseAllAction</c>.</summary>
     public void CloseAll() => _entries.Clear();

@@ -91,7 +91,9 @@ The ported counterparts in the current repository:
 | `ImportFileAction`, `Importer`      | `Core/Editing/ResourceImport.cs`, `App/FileView.cs` | done, tested |
 | resource list (DAoCEd has none)     | `Core/Editing/FileCatalog.cs`                   | done, tested |
 | `CreateFontAction` (see §5c)        | `Core/Editing/FontCatalog.cs`, `App/FontDialog.cs` | done, tested |
-| `PreviewAction`, `WindowStack`, `CloseAllAction` | `App/PreviewWindow.cs`, `App/WindowStack.cs` | done |
+| `PreviewAction`, `WindowStack`, `CloseAllAction` | `App/PreviewWindow.cs` (game view, F11), `App/WindowStack.cs` | done |
+| which event opens which window (neither has it) | `Core/Model/WindowEvents.cs`          | done, tested |
+| moving and resizing with the mouse  | `Core/Editing/ElementGeometry.cs`, `App/PreviewControl.cs` | done, tested |
 | tab assignment moved in one step    | `Core/Editing/TabEditor.MoveMember`             | done, tested |
 | the interface in a second language  | `Core/Localization/Strings.cs` + `de/*.json`    | done, tested |
 | undo/redo (neither original has one)| `Core/Editing/UndoStack.cs` + `PackageLoader.Reindex` | done, tested |
@@ -176,8 +178,15 @@ checklist.
   otherwise the size ratchets up.
 - Content extent only from **visible** elements (hidden tabs would stretch the
   window).
-- A label's `<Height>` is a **clipping frame**, not a layout size. Overlaps are
-  normal. **Without one the box is as tall as the text**: `px + 3` for the first
+- **Windows do not grow to their content.** What does not fit reaches out of
+  the frame. Only `<WindowId>MiniInfo` is sized by its content, and that one
+  exception is not measured in the game yet.
+- **`CenterHorizontally` on a label centres in one of two boxes.** With a fixed
+  `<Width>` the text is centred inside its own box, which stays at `Position.X`.
+  With `GrowWidth` the element is centred in the window.
+- A label's `<Height>` is neither a layout size nor a clip: the client draws the
+  text in full (measured 2026-12-27; it was read as a clipping frame before).
+  Overlaps are normal. **Without one the box is as tall as the text**: `px + 3` for the first
   line and a line advance for every further one. Nothing wraps
   (`white-space:pre`), so the line count is the number of breaks plus one. Until
   2026-09-08 the fallback was one line whatever the text said, which left the
@@ -213,6 +222,28 @@ checklist.
   editor, and no element of the reference package carries `EndAligned` there.
   Pinned by `WindowRendererTests.EndAligned_DoesNotMoveTheTextInsideItsWidth`.
 
+- **Every glyph advances by whole pixels: `floor(width) + 1`.** A digit of
+  exactly 6.0 px takes 7. This is why text set with fractional advances came out
+  too narrow, by up to 10 px on a long label.
+- **Text has no shadow.** The 1 px shadow came from the HTML original's
+  stylesheet.
+- **The client's line height is `ceil(ascender) + ceil(descender)`**
+  (`TextDrawer.ClientLineHeight`). Button captions sit at
+  `floor((H - lineHeight) / 2)`. The row pitch of a list is
+  `lineHeight + LinePadding`, the first row starts one `LinePadding` down, and
+  the height of an icon in the row does not matter.
+- **Text areas wrap**, labels do not.
+- **A check box keeps `<TextOffset>` and `<TextAlignment>` inside the template's
+  `<Font>` block**, not beside it.
+
+### Window chrome and controls
+- The client draws `window_close`, `window_move` and the `resize_*` templates
+  flush with the window corners.
+- A scrollbar comes from the list's own template and is right-aligned. The arrow
+  of a combo box stands beside the field, not in it.
+- **A button, check box or tab has four looks**: `Normal`, `NormalHighlit`,
+  `Pressed`, `PressedHighlit`, each with its own texture and font colour.
+
 ### Textures
 - TGA/DDS are decoded by us (done). Nine-slice backgrounds (`FullResizeImage`) are
   **tiled, not stretched**.
@@ -222,6 +253,10 @@ checklist.
   `DrawArea` asks for one slice as large as the whole control — and Skia clamps
   a source rectangle to the bitmap and shrinks the destination with it, so the
   result is a small stamp rather than nothing, which is far harder to spot.
+- **The client starts from its own `ui/uimain.xml`, not from the package's.**
+  76 files are read whether or not the package includes them
+  (`IncludeChain.ClientIncludes`). Without them the editor marked windows as
+  "not included" that the game opens.
 - **Which files the client actually reads is the `<Include>` chain from
   `uimain.xml`** (`Core/Inspection/IncludeChain.cs`), and DAoCEd builds its
   window list from it. Loading here stays on the root-depth rule above, because
@@ -344,7 +379,7 @@ checklist.
   buttons of the window frame (`MoveButton`, `CloseButton`, the resize buttons)
   create `<div class="wbtn wclose">` and relatives — and the entire stylesheet
   holds **not one rule** for `.wbtn`, `.wmove`, `.wclose`, `.wsize`. Those buttons
-  therefore have no size and no colour there; nothing becomes visible. Anyone
+  therefore have no size and no colour there (what the CLIENT draws is in §4); nothing becomes visible. Anyone
   "rebuilding" them invents pixels: the format names only
   `ResizeButtonOffsetX/Y`, no size. That is why the `WindowRenderer` passes the
   values on as `WindowChrome` and paints nothing. Before porting anything
@@ -534,6 +569,12 @@ checklist.
   community window looked odd for a whole session before anyone measured it.
   Whenever a drawn box comes out smaller than the numbers say, suspect the
   source rectangle before the layout.
+- **Refilling a `ListBox` reports a pick.** Rows are records, so the list finds
+  its old selection again among the new ones and raises `SelectionChanged`. In
+  `ElementTreeView.Fill` that pulled the selection back from a fresh copy to the
+  original while the property pane showed the copy. Mute the event while filling.
+- **A dialog needs focus of its own.** With nothing focused in it, keys go on to
+  the control behind it. Focus the harmless button in `Opened`.
 - **Drive the real app before calling app work done.** Both faults above pass every
   unit test and every build: they only show up on screen. The two that were caught
   this way had been invisible for a full feature. Session (10) added two more of
@@ -599,7 +640,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: 460/460.
+.NET 10 under Linux. Current state: Core 504/504, forge 15/15.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:

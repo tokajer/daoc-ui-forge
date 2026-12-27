@@ -124,7 +124,7 @@ public sealed class TextureCoordinateDialog : Window
         var ok = new Button { Content = T("OK"), Margin = new Thickness(0, 0, 6, 0) };
         ok.Click += (_, _) => { _accepted = true; Close(); };
 
-        var cancel = new Button { Content = T("Cancel") };
+        var cancel = new Button { Content = T("Cancel"), IsCancel = true };
         cancel.Click += (_, _) => Close();
 
         var head = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };

@@ -68,7 +68,7 @@ public sealed class PickerDialog : Window
         };
         _list.DoubleTapped += (_, _) => Accept();
 
-        var cancel = new Button { Content = T("Cancel"), HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = new Button { Content = T("Cancel"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
         cancel.Click += (_, _) => Close();
 
         var ok = new Button { Content = T("Choose"), Margin = new Avalonia.Thickness(0, 0, 6, 0) };
