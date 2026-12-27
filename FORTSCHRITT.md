@@ -17,7 +17,7 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 560/560, forge 15/15 green**, smoke test on the current
+**Core 561/561, forge 15/15 green**, smoke test on the current
 `ui-files/custom`: 105 windows, 3843 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
@@ -1750,6 +1750,12 @@ the window (`PreviewWindow.Edit.cs`). The pane is a grid with lines like DAoCEd'
 window, `ApplicationIcon` for the exe, `vpk --icon` for setup and AppImage. A
 bare Xvfb shows no `_NET_WM_ICON`: Avalonia only uses atoms that exist, and
 without a window manager they do not.
+
+**custom18 (pulsing spells) was measured in the client.** A list without a font
+counts 12 px per line, so `<LinePadding>-12` puts all rows on one place and the
+newest entry of `conc_list` covers the rest. Its icons take the list's own
+`<IconSize>` (32 px). A chant is the last entry ("Pulse: Clear..", from the
+OpenDAoC source); it was not sung in the client.
 
 **Open**: undo in a text field goes back one keystroke at a time; the page
 arrows of the quickbars do nothing; Eden's fourth quickbar is missing in F11.

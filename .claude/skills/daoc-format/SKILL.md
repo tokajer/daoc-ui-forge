@@ -233,6 +233,8 @@ checklist.
   `floor((H - lineHeight) / 2)`. The row pitch of a list is
   `lineHeight + LinePadding`, the first row starts one `LinePadding` down, and
   the height of an icon in the row does not matter.
+  Without a font (`<TextFont><Name>` empty) a line counts 12 px. An icon takes
+  the list's own `<IconSize>` when there is no icon template, else 16 px.
 - **Text areas wrap**, labels do not.
 - **A check box keeps `<TextOffset>` and `<TextAlignment>` inside the template's
   `<Font>` block**, not beside it.
