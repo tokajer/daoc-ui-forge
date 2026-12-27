@@ -13,7 +13,7 @@ using static DaocUiForge.Core.Localization.Strings;
 namespace DaocUiForge.App;
 
 /// <summary>
-/// The game view: the screen at 1:1, with the package's windows behaving the way
+/// The game view: a Full HD screen at 1:1, with the package's windows behaving the way
 /// they do in game. Escape brings up the main menu, its buttons open the other
 /// windows, the X closes one, the title zone drags it, tabs switch. DAoCEd's
 /// <c>PreviewAction</c> and <c>WindowStack</c>, made to work.
@@ -23,13 +23,17 @@ namespace DaocUiForge.App;
 ///
 /// <para><b>The arrangement is the session's, not the package's.</b> A
 /// &lt;WindowTemplate&gt; declares no screen position; the client remembers where
-/// the player put it. Dragging here therefore changes nothing in the XML, see
+/// the player put it, and the view starts from one such arrangement
+/// (<see cref="ScreenLayout"/>). Dragging here therefore changes nothing in the XML, see
 /// <see cref="WindowStack"/>.</para>
 /// </summary>
 public sealed class PreviewWindow : Window
 {
     /// <summary>What the client opens with Escape.</summary>
     private const string MainMenu = "main_menu_window";
+
+    /// <summary>The screen shown. On a larger one it sits in the middle.</summary>
+    private const int ScreenW = 1920, ScreenH = 1080;
 
     /// <summary>The element to edit, when the view was left by a right click.</summary>
     public sealed record EditRequest(WindowDef Window, XElement? Element, string? Tab);
@@ -55,7 +59,10 @@ public sealed class PreviewWindow : Window
         WindowState = WindowState.FullScreen;
         Background = Brushes.Black;
 
-        _stage = new Stage(this, backdrop, stageColor);
+        _stage = new Stage(this, backdrop, stageColor)
+        {
+            MaxWidth = ScreenW, MaxHeight = ScreenH, ClipToBounds = true,
+        };
         _chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
 
         _hint = new TextBlock
@@ -72,6 +79,9 @@ public sealed class PreviewWindow : Window
         closeAll.Foreground = FieldControls.DangerBrush;
         closeAll.Click += (_, _) => { _stack.CloseAll(); Refill(); };
 
+        var again = BarButton(T("Default layout"), T("Open and place the windows as at the start (R)"));
+        again.Click += (_, _) => Arrange();
+
         var leave = BarButton(T("Back to the editor (F11)"), null);
         leave.Click += (_, _) => Close();
 
@@ -79,7 +89,7 @@ public sealed class PreviewWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { add, closeAll },
+            Children = { add, closeAll, again },
         };
 
         var right = new StackPanel
@@ -119,20 +129,18 @@ public sealed class PreviewWindow : Window
         KeyDown += OnKey;
 
         // Not from the constructor: a window is placed by the size of the screen.
-        // Some window managers hand that over only after opening, so the menu is
+        // Some window managers hand that over only after opening, so everything is
         // placed again until something was clicked.
         bool fresh = _stack.Count == 0;
         Opened += (_, _) =>
         {
             _stage.Focus();
-            if (fresh) Toggle(Find(MainMenu));
-            Refill();
+            if (fresh) Arrange();
+            else Refill();
         };
         SizeChanged += (_, _) =>
         {
-            if (!fresh || _stack.Find(MainMenu) is not { } menu) return;
-            menu.Position = Middle(Find(MainMenu)!, 0);
-            Refill();
+            if (fresh && IsVisible) Arrange();
         };
         _stage.PointerPressed += (_, _) => { fresh = false; _stage.Focus(); };
     }
@@ -146,6 +154,16 @@ public sealed class PreviewWindow : Window
         };
         if (tip is not null) ToolTip.SetTip(b, tip);
         return b;
+    }
+
+    private Size Screen => new(Math.Min(ScreenW, ClientSize.Width), Math.Min(ScreenH, ClientSize.Height));
+
+    /// <summary>The reference arrangement, or the main menu when the package has none of it.</summary>
+    private void Arrange()
+    {
+        _stack.Arrange(ScreenLayout.Default(_pkg, (int)Screen.Width, (int)Screen.Height));
+        if (_stack.Count == 0) Open(MainMenu);
+        Refill();
     }
 
     private WindowDef? Find(string id) => _pkg.Windows.FirstOrDefault(w =>
@@ -170,6 +188,10 @@ public sealed class PreviewWindow : Window
                 Refill();
                 break;
 
+            case Key.R:
+                Arrange();
+                break;
+
             case Key.H:
                 _bar.IsVisible = !_bar.IsVisible;
                 break;
@@ -185,7 +207,13 @@ public sealed class PreviewWindow : Window
         if (def is null) return;
 
         if (_stack.Find(def.Id) is { } open) _stack.Close(open);
-        else Open(def.Id);
+        else
+        {
+            if (WindowEvents.IsStatsPage(def.Id))
+                foreach (var page in _stack.Entries.Where(e => WindowEvents.IsStatsPage(e.Id)).ToList())
+                    _stack.Close(page);
+            Open(def.Id);
+        }
         Refill();
     }
 
@@ -202,8 +230,8 @@ public sealed class PreviewWindow : Window
         double w = RenderMath.Num(Xml.Tx(def.Node, "Width"), 300);
         double h = RenderMath.Num(Xml.Tx(def.Node, "Height"), 200);
         return new Point(
-            Math.Max(0, Math.Round((ClientSize.Width - w) / 2 + step)),
-            Math.Max(0, Math.Round((ClientSize.Height - h) / 3 + step)));
+            Math.Max(0, Math.Round((Screen.Width - w) / 2 + step)),
+            Math.Max(0, Math.Round((Screen.Height - h) / 3 + step)));
     }
 
     /// <summary>Draw every open window and rebuild the chips.</summary>
@@ -214,7 +242,14 @@ public sealed class PreviewWindow : Window
         var shown = new List<Item>();
         foreach (var entry in _stack.Entries)
             if (Find(entry.Id) is { } def)
+            {
+                // A check box that opens a window shows whether it is open.
+                foreach (var box in def.Node.Elements("CheckBoxDef"))
+                    if (WindowEvents.Target(_pkg, box) is { } target)
+                        if (_stack.Contains(target.Id)) _ctx.Options.Checked.Add(box);
+                        else _ctx.Options.Checked.Remove(box);
                 shown.Add(new Item(entry, def, Draw(def, entry, null, false)));
+            }
 
         _stage.Show(shown);
 
@@ -244,7 +279,7 @@ public sealed class PreviewWindow : Window
                     {
                         new TextBlock
                         {
-                            Text = item.Def.Id,
+                            Text = entry.Tabs.Count > 0 ? entry.Tabs[0] : item.Def.Id,
                             FontSize = 11.5,
                             VerticalAlignment = VerticalAlignment.Center,
                             Margin = new Thickness(0, 0, 4, 0),
@@ -273,7 +308,7 @@ public sealed class PreviewWindow : Window
         {
             (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing) = (entry.ActiveTab, false, false, false);
             (o.Hovered, o.MouseDown) = (hovered, down);
-            using var r = WindowRenderer.Render(_ctx, def);
+            using var r = WindowRenderer.Render(_ctx, def, entry.Size, entry.Tabs);
             return new Picture(SkiaImage.ToAvalonia(r.Bitmap), new Size(r.Bitmap.Width, r.Bitmap.Height),
                 new Point(r.Origin.X, r.Origin.Y), r.Elements, r.CloseBox,
                 new Size(r.Chrome.TitleWidth, r.Chrome.TitleHeight), r.ActiveTab);
@@ -503,7 +538,7 @@ public sealed class PreviewWindow : Window
             && (new Rect(i.Entry.Position, DeclaredSize(i)).Contains(p)
                 || PreviewControl.TopmostAt(i.Picture.Elements, p - i.Box.Position) is not null));
 
-        private static Size DeclaredSize(Item i) => new(
+        private static Size DeclaredSize(Item i) => i.Entry.Size is { } s ? new(s.W, s.H) : new(
             RenderMath.Num(Xml.Tx(i.Def.Node, "Width")), RenderMath.Num(Xml.Tx(i.Def.Node, "Height")));
 
         /// <summary>The control under the mouse that reacts to a click.</summary>

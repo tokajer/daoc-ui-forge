@@ -29,12 +29,18 @@ public sealed class WindowStack
 
         public Point Position { get; set; }
 
+        /// <summary>The size the player gave it, null for the declared one.</summary>
+        public (int W, int H)? Size { get; init; }
+
+        /// <summary>The chat tabs in this window, empty for all others.</summary>
+        public IReadOnlyList<string> Tabs { get; init; } = Array.Empty<string>();
+
         /// <summary>The tab this window shows; null means its first.</summary>
         public string? ActiveTab { get; set; }
     }
 
     /// <summary>Where a closed window was, so it comes back there as in game.</summary>
-    private readonly Dictionary<string, Point> _left = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Entry> _left = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly List<Entry> _entries = new();
 
@@ -62,14 +68,15 @@ public sealed class WindowStack
             return there;
         }
 
-        var entry = new Entry { Id = id, Position = _left.TryGetValue(id, out var was) ? was : at ?? Cascade() };
+        if (_left.TryGetValue(id, out var entry)) entry.ActiveTab = null;
+        else entry = new Entry { Id = id, Position = at ?? Cascade() };
         _entries.Add(entry);
         return entry;
     }
 
     public void Close(Entry entry)
     {
-        _left[entry.Id] = entry.Position;
+        _left[entry.Id] = entry;
         _entries.Remove(entry);
     }
 
@@ -77,7 +84,27 @@ public sealed class WindowStack
         _entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>DAoCEd's <c>CloseAllAction</c>.</summary>
-    public void CloseAll() => _entries.Clear();
+    public void CloseAll()
+    {
+        foreach (var e in _entries) _left[e.Id] = e;
+        _entries.Clear();
+    }
+
+    /// <summary>
+    /// Start over with a given arrangement. Windows that are closed in it
+    /// are remembered, so each opens at its place in it.
+    /// </summary>
+    public void Arrange(IEnumerable<ScreenLayout.Place> places)
+    {
+        _entries.Clear();
+        _left.Clear();
+        foreach (var p in places)
+        {
+            var entry = new Entry { Id = p.WindowId, Position = new Point(p.X, p.Y), Size = p.Size, Tabs = p.Tabs };
+            if (p.Open) _entries.Add(entry);
+            else _left[p.WindowId] = entry;
+        }
+    }
 
     /// <summary>Bring one to the front. Drawing order is list order.</summary>
     public void Raise(Entry entry)

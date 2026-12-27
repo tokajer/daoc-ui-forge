@@ -93,6 +93,7 @@ The ported counterparts in the current repository:
 | `CreateFontAction` (see §5c)        | `Core/Editing/FontCatalog.cs`, `App/FontDialog.cs` | done, tested |
 | `PreviewAction`, `WindowStack`, `CloseAllAction` | `App/PreviewWindow.cs` (game view, F11), `App/WindowStack.cs` | done |
 | which event opens which window (neither has it) | `Core/Model/WindowEvents.cs`          | done, tested |
+| where the client puts its windows    | `Core/Model/ScreenLayout.cs`, `Core/Reference/layout.ini` | done, tested |
 | moving and resizing with the mouse  | `Core/Editing/ElementGeometry.cs`, `App/PreviewControl.cs` | done, tested |
 | tab assignment moved in one step    | `Core/Editing/TabEditor.MoveMember`             | done, tested |
 | the interface in a second language  | `Core/Localization/Strings.cs` + `de/*.json`    | done, tested |
@@ -243,6 +244,21 @@ checklist.
   of a combo box stands beside the field, not in it.
 - **A button, check box or tab has four looks**: `Normal`, `NormalHighlit`,
   `Pressed`, `PressedHighlit`, each with its own texture and font colour.
+
+### The client's window arrangement (`[Panels]` of a character's .ini)
+Measured 2026-12-27 by loading such a block into the client. `layout.ini` is one
+of them (2560x1440) and the reference for the game view; no file of the client
+is read at run time.
+- Usually `x,y,open,window alpha,font alpha`, then width and height for windows
+  that can be resized. "Open" is field 3 for `Compass` and field 4 for `CustomN`,
+  `MapWindow`, `GroupBuffs`, `Quiver`, `BazaarQuery`, `GroupSettings`,
+  `CasualGroupFinder` (counted from 0).
+- `Stats=x,y,open,page`: page 0-5 is the `stats_*` window below `stats_index`,
+  in the order attributes, inventory, spec, combat, spells, group.
+- `ChatWindowN=name,x,y,w,h,...`: field 8 is 1 for a window of its own. The
+  others at the same place are its tabs.
+- `CharInfo` is `summary`, `LagMeter` is `performance`, `TimeDisplay` is `clock`.
+- The quickbars are drawn by the client, no package window stands behind them.
 
 ### Textures
 - TGA/DDS are decoded by us (done). Nine-slice backgrounds (`FullResizeImage`) are
@@ -640,7 +656,7 @@ checklist.
 ## 6. Building and testing
 
 The first real build ran on 2026-07-29: **error-free, 19/19 tests green** on
-.NET 10 under Linux. Current state: Core 504/504, forge 15/15.
+.NET 10 under Linux. Current state: Core 523/523, forge 15/15.
 
 On the development machine the system `dotnet` under `/usr/bin/dotnet` is orphaned
 (`dotnet-host` without an SDK). Before every call:

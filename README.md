@@ -66,8 +66,9 @@ dotnet run --project src/DaocUiForge.App -- path/to/package community
 **Keys in the preview:** arrows move by 1 px, with Shift by 10 px. Ctrl+C, X, V
 and D copy, cut, paste and duplicate. Delete, Esc and Ctrl+S do the usual.
 
-**Game view (F11)** puts the windows on the screen the way the game does. It
-starts with the main menu (Esc toggles it). Buttons open their windows, X closes
+**Game view (F11)** shows a Full HD screen with the windows a player has open
+in the game, each at its place. "Default layout" (R) restores that arrangement,
+Esc toggles the main menu. Buttons open their windows, X closes
 them, the title moves them, tabs and check boxes react. A right click on an
 element goes back to the editor with it selected. C closes all windows, H hides
 the bar, F11 leaves.

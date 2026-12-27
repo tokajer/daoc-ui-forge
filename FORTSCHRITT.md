@@ -17,7 +17,7 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 504/504, forge 15/15 green**, smoke test on the current
+**Core 523/523, forge 15/15 green**, smoke test on the current
 `ui-files/custom`: 105 windows, 3837 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
@@ -1008,6 +1008,7 @@ From session 20:
 
 - [ ] Combo boxes show no sample value.
 - [ ] The second column of the `key_config` list is not drawn.
+- [ ] The quickbars are missing in the game view: the client draws them itself.
 - [ ] The transparency the client gives its windows is not simulated.
 - [ ] `<WindowId>MiniInfo` growing with its content is not confirmed in the game.
 - [ ] `WindowEvents` sends Bonuses, Realm and Relic to the info window. That is
@@ -1749,6 +1750,12 @@ removed false "not included" marks.
 
 **The game view** replaces the former full-screen preview. `WindowEvents` knows
 which event opens which window, so the buttons of the package work.
+
+**It starts with the windows a player has open.** `ScreenLayout` holds one
+arrangement as the reference (`Reference/layout.ini`, a character's `[Panels]`
+block) and moves it from 2560x1440 to the Full HD screen of the view: windows at
+a side keep their distance to it, the group in the middle stays together, chats
+are scaled. The user decided against reading the client's files at run time.
 
 **Editing in the preview**: move, resize, snap, nudge, clipboard, duplicate,
 delete, double click to follow a button, zoom with the wheel. Selection and tab
