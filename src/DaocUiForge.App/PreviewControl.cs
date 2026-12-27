@@ -107,10 +107,6 @@ public sealed class PreviewControl : Control
         }
     }
 
-    /// <summary>Outline of the drawing surface itself (<c>.dw .surface::before</c>).</summary>
-    private static readonly IPen SurfacePen =
-        new Pen(new SolidColorBrush(Color.FromArgb(77, 200, 160, 74)), 1);
-
     public static readonly StyledProperty<double> ZoomProperty =
         AvaloniaProperty.Register<PreviewControl, double>(nameof(Zoom), 1.0);
 
@@ -231,12 +227,6 @@ public sealed class PreviewControl : Control
         {
             context.DrawImage(_image, new Rect(0, 0, _imageSize.Width, _imageSize.Height), dest);
         }
-
-        // Outline of the surface — .dw .surface::before in the original. It
-        // belongs to the preview rather than to the image, which is why the
-        // renderer leaves it out and it is drawn here, together with the other
-        // drawing aid.
-        if (ShowGrid) context.DrawRectangle(null, SurfacePen, dest);
 
         if (_hovered is not null && _hovered != Selected && _drag is null)
             context.DrawRectangle(null, HoverPen, ToScreen(_hovered.Bounds));

@@ -1758,6 +1758,10 @@ survive an undo.
 original while the property pane showed the copy (`ElementTreeView.Fill`
 reported a pick), and Esc in the delete question went to the preview behind it.
 
+**The golden outline around the preview is gone.** It came with the grid from the
+HTML original and lay on the border of the window, which looked brown instead of
+the grey the package has.
+
 **Two windows of the package look wrong in the game too**: `custom14_window`
 (crafting) and `custom12_window` (target resists) open with no active tab, so the
 contents of all tabs overlap until one is clicked. The editor shows the first tab.
