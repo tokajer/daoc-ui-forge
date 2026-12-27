@@ -17,8 +17,8 @@ A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 575/575, forge 16/16 green**, smoke test on the current
-`ui-files/custom`: 105 windows, 3843 elements, 0 exceptions, 0 missing templates.
+**Core 589/589, forge 16/16 green**, smoke test on the current
+`ui-files/custom`: 105 windows, 3837 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
 a two-line label had a box one line tall.**
@@ -1778,6 +1778,17 @@ realm ability bonus, buffs. Resistances use the same frame, their lines on Eden 
 
 **Game folder gone.** A stored game folder that no longer exists left `atlantis/emoticons.tga`
 unloadable. The folder beside the package now stands in, the setting stays as it is.
+
+**Windows, tooltips and menus compared pixel by pixel with the test client.** Fixed: tooltip
+font, padding, 75 % frame and position; centred labels only in resized windows; labels cut at
+`<Width>` by whole letters; pale sample colours only in the editor; combo menus and the window
+buttons fade with the window; transparencies of every panel; no close button on the menu bar;
+the map picture is 512 px and not the 516 of `<Dimensions>`; choosing a map region turns
+"Follow" off. The quickbar keys can be changed ("swap N" exchanges two bars).
+Left alone: whether a small icon falls on an odd or even pixel depends on the window position
+in the client. Custom windows with tabs open without an active tab in the test client, so all
+pages overlap until the first click (`custom14`); not seen on Eden. The value tooltips and the
+fourth bar belong to the Eden launcher and could not be compared.
 
 ### 2026-12-27 (20) - measured against the running client, and the game view
 

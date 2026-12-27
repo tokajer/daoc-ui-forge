@@ -72,6 +72,12 @@ public sealed class WindowStack
 
     public int Count => _entries.Count;
 
+    /// <summary>
+    /// In one of the twenty custom windows the client selects no tab: everything is drawn
+    /// until the first click, and that tab is still there when the window opens again.
+    /// </summary>
+    public static bool IsCustom(string id) => id.StartsWith("custom", StringComparison.OrdinalIgnoreCase);
+
     public bool Contains(string id) =>
         _entries.Any(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
 
@@ -91,7 +97,10 @@ public sealed class WindowStack
             return there;
         }
 
-        if (_left.TryGetValue(id, out var entry)) entry.ActiveTab = null;
+        if (_left.TryGetValue(id, out var entry))
+        {
+            if (!IsCustom(id)) entry.ActiveTab = null;
+        }
         else entry = new Entry { Id = id, Position = at ?? Cascade() };
         _entries.Add(entry);
         return entry;

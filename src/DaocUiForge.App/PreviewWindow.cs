@@ -403,7 +403,7 @@ public sealed partial class PreviewWindow : Window
             (o.Look, o.MenuLook) = (entry.Look, _menuOwner?.Look ?? new WindowLook());
             (o.ChatInput, o.ChatLines) = (entry.Input, entry.Lines);
             (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) =
-                (entry.ActiveTab, false, false, false, true);
+                (entry.ActiveTab ?? (WindowStack.IsCustom(def.Id) ? "" : null), false, false, false, true);
             (o.Hovered, o.MouseDown) = (hovered, down);
             using var r = WindowRenderer.Render(_ctx, def, entry.Size, entry.Tabs);
             return new Picture(SkiaImage.ToAvalonia(r.Bitmap), new Size(r.Bitmap.Width, r.Bitmap.Height),
@@ -440,7 +440,7 @@ public sealed partial class PreviewWindow : Window
             _stack.Close(item.Entry);
             Refill();
         }
-        else if (def.Name.LocalName == "CheckBoxDef")
+        else if (def.Name.LocalName == "CheckBoxDef" || ClientData.IsTicked(def))
         {
             if (!_ctx.Options.Checked.Remove(def)) _ctx.Options.Checked.Add(def);
         }
@@ -451,7 +451,7 @@ public sealed partial class PreviewWindow : Window
         // What the client draws and its own switch have no XML to edit.
         if (OfTheClient(item.Def)) return;
         if (def is not null && FourthQuickbar.IsAdded(def)) def = null;
-        _edit = new EditRequest(item.Def, def, item.Picture.ActiveTab);
+        _edit = new EditRequest(item.Def, def, item.Picture.ActiveTab is "" ? null : item.Picture.ActiveTab);
         Close();
     }
 
@@ -645,7 +645,14 @@ public sealed partial class PreviewWindow : Window
             {
                 // Any click closes it, one on a row picks that first.
                 _menu = null;
-                if (menu.Box.Contains(p)) _host._ctx.Options.Picked[menu.Combo] = RowAt(menu.Combo, menu.Box, p);
+                if (menu.Box.Contains(p))
+                {
+                    FourthQuickbar.Pick(menu.Combo, RowAt(menu.Combo, menu.Box, p), _host._ctx.Options);
+                    // Another map no longer follows the character.
+                    if (menu.Combo.Parent is { } map && Xml.NameOf(map) == "map_window"
+                        && map.Elements("ButtonDef").FirstOrDefault(b => Xml.Tx(b, "ControlId") == "1006") is { } follow)
+                        _host._ctx.Options.Checked.Add(follow);
+                }
                 _host.Refill();
                 return;
             }
@@ -885,7 +892,10 @@ public sealed partial class PreviewWindow : Window
             InvalidateVisual();
         }
 
-        /// <summary>The tooltip stands beside the window: left of it, or right where there is no room.</summary>
+        /// <summary>
+        /// The values of the character stand beside the window: left of it, or right where
+        /// there is no room. A name stands below the middle of its button, or above it.
+        /// </summary>
         private void ShowTip(Item? item, Point at, bool again = false)
         {
             if (item?.Def == ClientBars.Effects && ClientBars.EffectAt(_host._ctx, at.X) is { } effect)
@@ -912,6 +922,12 @@ public sealed partial class PreviewWindow : Window
                     double x = item!.Box.X - bmp.Width;
                     if (x < 0) x = item.Entry.Position.X + Math.Max(DeclaredSize(item).Width, item.Picture.Size.Width);
                     double y = Math.Min(item.Box.Y + over.Bounds.Top + 1, Bounds.Height - bmp.Height);
+                    if (!ClientData.IsValueTooltip(Xml.Tx(over.Def, "ToolTipID")))
+                    {
+                        x = Math.Min(item.Box.X + over.Bounds.MidX, Bounds.Width - bmp.Width);
+                        y = item.Box.Y + over.Bounds.Bottom;
+                        if (y + bmp.Height > Bounds.Height) y = item.Box.Y + over.Bounds.Top - bmp.Height;
+                    }
                     _tip = (over.Def, SkiaImage.ToAvalonia(bmp), new Rect(x, y, bmp.Width, bmp.Height));
                 }
             }
@@ -928,7 +944,9 @@ public sealed partial class PreviewWindow : Window
 
         private IImage? MenuImage(XElement combo, int row)
         {
+            _host._ctx.Options.Look = _items.FirstOrDefault(i => i.Def.Node == combo.Parent)?.Entry.Look;
             using var bmp = Overlays.Menu(_host._ctx, combo, row);
+            _host._ctx.Options.Look = null;
             return bmp is null ? null : SkiaImage.ToAvalonia(bmp);
         }
 
@@ -948,7 +966,8 @@ public sealed partial class PreviewWindow : Window
                 old.Item.Picture = _host.Draw(old.Item.Def, old.Item.Entry, null, false);
             _hot = hot;
             if (hot is { } now)
-                now.Item.Picture = _host.Draw(now.Item.Def, now.Item.Entry, now.Def, _down);
+                // In game the rows of a context menu do not light up, only those of its submenus.
+                now.Item.Picture = _host.Draw(now.Item.Def, now.Item.Entry, _context.FirstOrDefault() == now.Item ? null : now.Def, _down);
             InvalidateVisual();
         }
 
