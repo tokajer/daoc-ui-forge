@@ -2,7 +2,7 @@
 
 The state of the port from the HTML version to C#/.NET (Avalonia, SkiaSharp).
 The complete format findings of the original are included unchanged in
-[`ARCHITEKTUR-original.md`](ARCHITEKTUR-original.md); this document describes the
+`reference-original/ARCHITEKTUR-original.md` (not in git, last in commit add32e9); this document describes the
 desktop structure and points there and to the skill for the format details.
 
 ---
@@ -79,7 +79,7 @@ element tree and the inspection report.
 
 ## 4. Format quirks
 
-In full in [`ARCHITEKTUR-original.md`](ARCHITEKTUR-original.md) §3 and compactly
+In full in `reference-original/ARCHITEKTUR-original.md` (not in git, last in commit add32e9) §3 and compactly
 as a checklist in the skill (`.claude/skills/daoc-format/SKILL.md` §4). The most
 important ones, because the rendering port needs them immediately:
 

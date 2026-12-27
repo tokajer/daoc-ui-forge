@@ -17,7 +17,8 @@ non-obvious quirks of the DAoC UI format that have already been rediscovered the
 expensive way once.
 
 The authoritative reference for every behaviour is the original HTML version,
-`daoc-ui-editor.html`. When in doubt, look there rather than reconstructing from
+`reference-original/daoc-ui-editor.html` (not in git any more, last in commit
+add32e9). When in doubt, look there rather than reconstructing from
 memory.
 
 ## Principles

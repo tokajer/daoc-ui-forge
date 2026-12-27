@@ -19,7 +19,7 @@ Please work like this:
 2. Then read .claude/skills/daoc-format/SKILL.md (goal, source, format rules,
    decisions) and pruefung.md.
 3. The authoritative reference for every behaviour is the original app in
-   reference-original/daoc-ui-editor.html. When in doubt, look there instead of
+   reference-original/daoc-ui-editor.html (not in git, last in commit add32e9). When in doubt, look there instead of
    reconstructing from memory.
 
 Stick to the principles: Core stays free of UI and testable, every ported unit

@@ -49,6 +49,9 @@ coverage*.info
 !docs/**/*.zip
 /references-daoced
 
+# The HTML predecessor, fully ported. Kept locally, and in the history up to add32e9.
+/reference-original/
+
 # graphify
 graphify/
 graphify-out/
