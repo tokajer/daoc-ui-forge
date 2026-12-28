@@ -183,6 +183,7 @@ public partial class MainWindow : Window
 
         OpenFolderButton.Click += OnOpenFolder;
         OpenZipButton.Click += OnOpenZip;
+        ReloadButton.Click += OnReload;
 
         SaveWindowButton.Click += OnSaveWindow;
         SaveChangedButton.Click += OnSaveChanged;
@@ -468,6 +469,8 @@ public partial class MainWindow : Window
 
         OpenFolderButton.Content = T("Open folder…");
         OpenZipButton.Content = T("Open ZIP…");
+        ReloadButton.Content = T("Reload");
+        ToolTip.SetTip(ReloadButton, T("Read the package last opened from the disk again"));
 
         SaveWindowButton.Content = T("Save window…");
         ToolTip.SetTip(SaveWindowButton, T("Write the file this window lives in"));
@@ -761,6 +764,17 @@ public partial class MainWindow : Window
         LoadPackage(() => PackageLoader.LoadFromZip(path, _settings.SkipFolders), path);
     }
 
+    /// <summary>Read the package last opened again and come back to the same window.</summary>
+    private async void OnReload(object? sender, RoutedEventArgs e)
+    {
+        if (_settings.LastPackage is not string path) return;
+        if (!await ConfirmDiscardAsync()) return;
+
+        _wantedWindow = _current?.Id;
+        OpenPath(path);
+        _wantedWindow = null;       // still set when the load failed
+    }
+
     /// <summary>
     /// Where a picker opens: the package folder from the settings (DAoCEd's
     /// <c>CustomDir</c>), or wherever the platform would have started.
@@ -1029,6 +1043,7 @@ public partial class MainWindow : Window
         // disk is unsaved work too, and it has no document to be counted by.
         bool changed = loaded && PackageWriter.PendingFiles(_package!).Count > 0;
 
+        ReloadButton.IsEnabled = _settings.LastPackage is not null;
         SaveWindowButton.IsEnabled = loaded && _current is not null;
         SaveChangedButton.IsEnabled = changed;
 
@@ -1667,7 +1682,7 @@ public partial class MainWindow : Window
         if (files == 0) return true;
 
         return await AskAsync(
-            T("{0} changed {1} not been saved. Loading another package throws those changes away. Continue?", files, (files == 1 ? "file has" : "files have")));
+            T("{0} changed {1} not been saved. Loading throws those changes away. Continue?", files, (files == 1 ? "file has" : "files have")));
     }
 
     /// <summary>

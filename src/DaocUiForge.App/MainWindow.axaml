@@ -15,6 +15,8 @@
       <WrapPanel Orientation="Horizontal">
         <Button Margin="0,0,4,4" Name="OpenFolderButton" Classes="tool" Tag="{StaticResource IconFolderOpen}" Content="Open folder…" />
         <Button Margin="0,0,4,4" Name="OpenZipButton" Classes="tool" Tag="{StaticResource IconZip}" Content="Open ZIP…" />
+        <Button Margin="0,0,4,4" Name="ReloadButton" Classes="tool only" Tag="{StaticResource IconReload}" Content="Reload" IsEnabled="False"
+                ToolTip.Tip="Read the package last opened from the disk again" />
 
         <Border Width="1" Background="{x:Static app:Palette.Outline}" Margin="4,4,8,8" />
 
