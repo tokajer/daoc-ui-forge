@@ -1,22 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="248"><stop stop-color="#24343a"/><stop offset="1" stop-color="#0b1012"/></linearGradient>
-    <linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" y1="136" x2="0" y2="228"><stop stop-color="#7fe0d6"/><stop offset="1" stop-color="#1f6f69"/></linearGradient>
-    <linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="42" x2="0" y2="128"><stop stop-color="#ffd27a"/><stop offset="1" stop-color="#f2561d"/></linearGradient>
-    <linearGradient id="g3" gradientUnits="userSpaceOnUse" x1="0" y1="66" x2="0" y2="118"><stop stop-color="#2a1712"/><stop offset="1" stop-color="#170d0b"/></linearGradient>
-    <linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="0" y1="76" x2="0" y2="87"><stop stop-color="#ffb35c"/><stop offset="1" stop-color="#fd8f4d"/></linearGradient>
-    <linearGradient id="g5" gradientUnits="userSpaceOnUse" x1="0" y1="96" x2="0" y2="107"><stop stop-color="#5fd0c6"/><stop offset="1" stop-color="#38a59d"/></linearGradient>
-    <linearGradient id="g6" gradientUnits="userSpaceOnUse" x1="0" y1="79" x2="0" y2="113"><stop stop-color="#ffe3a3"/><stop offset="1" stop-color="#fd8f4d"/></linearGradient>
-    <linearGradient id="g7" gradientUnits="userSpaceOnUse" x1="0" y1="42" x2="0" y2="62"><stop stop-color="#ffe3a3"/><stop offset="1" stop-color="#fd8f4d"/></linearGradient>
-    <linearGradient id="g8" gradientUnits="userSpaceOnUse" x1="0" y1="93" x2="0" y2="115"><stop stop-color="#ffe3a3"/><stop offset="1" stop-color="#fd8f4d"/></linearGradient>
-  </defs>
-  <path fill="url(#g0)" stroke="#38a59d" stroke-width="6" d="M60 8 H196 A52 52 0 0 1 248 60 V196 A52 52 0 0 1 196 248 H60 A52 52 0 0 1 8 196 V60 A52 52 0 0 1 60 8 Z"/>
-  <path fill="url(#g1)" d="M22 146 H78 V136 H222 V164 H204 C182 164 168 173 165 187 C167 200 180 207 196 210 V228 H76 V210 C92 207 105 200 107 187 C104 175 88 174 72 170 C48 165 30 158 22 146 Z"/>
-  <path fill="url(#g2)" d="M84 42 H192 A10 10 0 0 1 202 52 V118 A10 10 0 0 1 192 128 H84 A10 10 0 0 1 74 118 V52 A10 10 0 0 1 84 42 Z"/>
-  <path fill="url(#g3)" d="M88 66 H188 A4 4 0 0 1 192 70 V114 A4 4 0 0 1 188 118 H88 A4 4 0 0 1 84 114 V70 A4 4 0 0 1 88 66 Z"/>
-  <path fill="url(#g4)" d="M97 76 H179 A3 3 0 0 1 182 79 V84 A3 3 0 0 1 179 87 H97 A3 3 0 0 1 94 84 V79 A3 3 0 0 1 97 76 Z"/>
-  <path fill="url(#g5)" d="M97 96 H149 A3 3 0 0 1 152 99 V104 A3 3 0 0 1 149 107 H97 A3 3 0 0 1 94 104 V99 A3 3 0 0 1 97 96 Z"/>
-  <path fill="url(#g6)" d="M46 79 Q46 96 63 96 Q46 96 46 113 Q46 96 29 96 Q46 96 46 79 Z"/>
-  <path fill="url(#g7)" d="M48 42 Q48 52 58 52 Q48 52 48 62 Q48 52 38 52 Q48 52 48 42 Z"/>
-  <path fill="url(#g8)" d="M222 93 Q222 104 233 104 Q222 104 222 115 Q222 104 211 104 Q222 104 222 93 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="DAoC UI Forge"><title>DAoC UI Forge</title>
+<g transform="translate(256 256) scale(1.1) translate(-256 -251)"><path d="M88 104 L256 74 L424 104 L424 268 L390 350 L256 474 L122 350 L88 268 Z" fill="#CCCDD2"/><path d="M88 104 L256 74 L424 104 L424 268 L390 350 L256 474 L122 350 L88 268 Z" fill="#0A0A0A" transform="translate(256 270) scale(.965) translate(-256 -270)"/>
+<path d="M104 118 L256 90 L408 118 L408 265 L377 341 L256 453 L135 341 L104 265 Z" fill="#1B1C1F"/><path d="M256 90 L408 118 L408 265 L377 341 L256 453 Z" fill="#131416"/>
+<path d="M188 314 H322 L294 336 V354 L316 374 V394 H196 V374 L218 354 V336 Z" fill="#B98B3A"/>
+<path d="M196 374 H316 V394 H196 Z" fill="#E2B862"/>
+<path d="M122 280 H384 L376 314 H188 Z" fill="#E2B862"/>
+<path d="M240 160 V66 H272 V160 Z" fill="#0A0A0A"/>
+<path d="M247 160 V60 H256 V160 Z" fill="#CCCDD2"/><path d="M265 160 V60 H256 V160 Z" fill="#85878F"/>
+<path d="M256 22 L280 46 L256 70 L232 46 Z" fill="#0A0A0A"/><path d="M256 28 L238 46 L256 64 Z" fill="#F2CF86"/><path d="M256 28 L274 46 L256 64 Z" fill="#B98B3A"/>
+<path d="M156 138 H256 V268 H156 L144 256 V150 Z" fill="#F0F1F4"/><path d="M356 138 H256 V268 H356 L368 256 V150 Z" fill="#9A9CA4"/>
+<path d="M160 180 H352 V252 H160 Z" fill="#0A0A0A"/>
+<path d="M174 194 H338 V210 H174 Z" fill="#E2B862"/><path d="M174 222 H280 V238 H174 Z" fill="#5CCBC2"/>
+<path d="M256 134 L280 158 L256 182 L232 158 Z" fill="#0A0A0A"/><path d="M256 141 L239 158 L256 175 Z" fill="#5CCBC2"/><path d="M256 141 L273 158 L256 175 Z" fill="#2B8079"/></g>
 </svg>
