@@ -1,0 +1,127 @@
+name: release
+
+# Manual only: Actions > release > Run workflow.
+# v1.2.3 becomes a release, v1.2.3-beta1 a pre-release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'v1.2.3 = release, v1.2.3-beta1 = pre-release'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - name: Check the tag
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          n='(0|[1-9][0-9]*)'
+          if [[ ! "$TAG" =~ ^v$n\.$n\.$n(-beta[1-9][0-9]*)?$ ]]; then
+            echo "::error::The tag must look like v1.2.3 or v1.2.3-beta1"
+            exit 1
+          fi
+          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -qxF "refs/tags/$TAG" <<< "$existing"; then
+            echo "::error::The tag $TAG already exists"
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG" == *-beta* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  package:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            exe: DaocUiForge
+            icon: logo.png
+          - os: windows-latest
+            rid: win-x64
+            exe: DaocUiForge.exe
+            icon: logo.ico
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set up the .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test --configuration Release
+
+      - name: Publish
+        run: >
+          dotnet publish src/DaocUiForge.App -c Release -r ${{ matrix.rid }}
+          --self-contained -p:Version="$VERSION" -o publish
+
+      - name: Install squashfs-tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools
+
+      # Keep the vpk version in step with the Velopack package of the app.
+      - name: Pack
+        env:
+          DOTNET_ROLL_FORWARD: Major
+        run: |
+          dotnet tool install vpk --version 0.0.1053 --tool-path vpk-tool
+          ./vpk-tool/vpk pack --packId DaocUiForge --packVersion "$VERSION" \
+            --packDir publish --mainExe ${{ matrix.exe }} \
+            --icon src/DaocUiForge.App/Assets/${{ matrix.icon }} -o Releases
+          rm Releases/assets.*.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.rid }}
+          path: Releases/
+          if-no-files-found: error
+
+  release:
+    needs: [check, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: Releases
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: >
+          gh release create "$TAG" Releases/*
+          --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          --prerelease=${{ needs.check.outputs.prerelease }}

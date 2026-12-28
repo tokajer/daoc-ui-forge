@@ -14,7 +14,7 @@ templates can be edited and written back out.
 - **Editor** for windows, controls, templates, textures, fonts and files, with undo
 - **Preview** compared pixel by pixel with a running game client
 - **Game view** that opens, moves and fills the windows as if you were playing
-- **Folder or ZIP** in, changed files or a ZIP out; untouched files stay byte for byte
+- **Folder, ZIP or 7z** in, changed files or a ZIP out; untouched files stay byte for byte
 - **English and German** interface
 
 The model is [DAoCEd](http://www.bradtownsend.com/daoced) by Brad Townsend. This
@@ -27,7 +27,7 @@ is the rewrite of the original single-file HTML app as a native application
 ```
 external/
   daoc-ui-forge-core/ submodule: DaocUiForge.Core, platform-free logic,
-                      SkiaSharp only, with its own xUnit tests (decoders,
+                      SkiaSharp and SharpCompress (7z) only, with its own xUnit tests (decoders,
                       ingest, editing, rendering)
 src/
   DaocUiForge.App/    Avalonia interface, Velopack updates
@@ -150,9 +150,8 @@ in the settings; without it placeholders stand in.
 ## Shipping with Velopack
 
 Updates run through [Velopack](https://velopack.io): a setup/exe on Windows, an
-AppImage on Linux. Before the first release, point the feed source in
-`src/DaocUiForge.App/UpdateService.cs` (`RepoUrl`) at the real GitHub
-repository.
+AppImage on Linux. The program reports a new version on start; the AppImage can
+install it itself, Windows opens the download page.
 
 ```bash
 # once

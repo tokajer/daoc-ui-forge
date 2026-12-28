@@ -14,7 +14,7 @@
     <Border DockPanel.Dock="Top" Padding="10,8,10,4" Background="{x:Static app:Palette.Surface}">
       <WrapPanel Orientation="Horizontal">
         <Button Margin="0,0,4,4" Name="OpenFolderButton" Classes="tool" Tag="{StaticResource IconFolderOpen}" Content="Open folder…" />
-        <Button Margin="0,0,4,4" Name="OpenZipButton" Classes="tool" Tag="{StaticResource IconZip}" Content="Open ZIP…" />
+        <Button Margin="0,0,4,4" Name="OpenArchiveButton" Classes="tool" Tag="{StaticResource IconZip}" Content="Open archive…" />
 
         <Border Width="1" Background="{x:Static app:Palette.Outline}" Margin="4,4,8,8" />
 
@@ -62,6 +62,17 @@
         <Button Margin="0,0,4,4" Name="SettingsButton" Classes="tool only" Tag="{StaticResource IconSettings}" Content="Settings…"
                 ToolTip.Tip="Folders, the game installation, preview colours, the language" />
       </WrapPanel>
+    </Border>
+
+    <!-- Not the status line: the next message there would overwrite it. -->
+    <Border Name="UpdateBar" DockPanel.Dock="Top" Padding="12,2,10,4" IsVisible="False"
+            Background="{x:Static app:Palette.Surface}">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Name="UpdateText" VerticalAlignment="Center" FontSize="12.5"
+                   Foreground="{x:Static app:Palette.AccentText}" />
+        <Button Name="UpdateButton" Classes="accent" />
+        <Button Name="UpdateHideButton" />
+      </StackPanel>
     </Border>
 
     <Border DockPanel.Dock="Bottom" Padding="12,5" Background="{x:Static app:Palette.Surface}">

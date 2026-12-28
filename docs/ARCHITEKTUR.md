@@ -10,7 +10,7 @@ desktop structure and points there and to the skill for the format details.
 ## 1. Overview
 
 ```
-package (folder or ZIP)
+package (folder, ZIP or 7z)
    |
    v
 PackageLoader.Load()          collect files, parse XML
@@ -43,7 +43,7 @@ nothing is tracked alongside.
 
 | Project | Purpose | Dependencies |
 |---|---|---|
-| `DaocUiForge.Core` | all format logic, platform-free, testable | SkiaSharp only |
+| `DaocUiForge.Core` | all format logic, platform-free, testable | SkiaSharp, SharpCompress (7z) |
 | `DaocUiForge.App` | Avalonia interface, Velopack updates | Core, Avalonia, Velopack |
 | `DaocUiForge.Tests` | xUnit tests of the format and drawing logic | Core |
 | `DaocUiForge.SmokeTest` | renders a real package, writes PNGs | Core |

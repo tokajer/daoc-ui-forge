@@ -1,49 +1,73 @@
+using DaocUiForge.Core.Diagnostics;
 using Velopack;
+using Velopack.Locators;
 using Velopack.Sources;
 
 namespace DaocUiForge.App;
 
 /// <summary>
-/// Wraps the Velopack update check. The feed source is deliberately
-/// configured in exactly one place. Default: GitHub releases.
+/// The update check against the GitHub releases, through Velopack.
 ///
-/// Set <see cref="RepoUrl"/> to the real repository before shipping. While
-/// the URL is empty the check does nothing, which is what local development
-/// wants.
+/// <para>On Linux the AppImage can replace itself. Everywhere else the program
+/// only says that there is a new version and opens its download page.</para>
 /// </summary>
 public static class UpdateService
 {
-    // TODO: point this at the actual GitHub repository, e.g.
-    // "https://github.com/YOUR_USER/daoc-ui-forge".
-    private const string RepoUrl = "";
+    private const string RepoUrl = "https://github.com/tokajer/daoc-ui-forge";
 
-    public static async Task CheckForUpdatesAsync()
+    private static UpdateManager? _manager;
+    private static UpdateInfo? _found;
+    private static bool _downloaded;
+
+    public static bool CanInstall => OperatingSystem.IsLinux();
+
+    /// <summary>The page of a release. The tag is the one release.yml creates.</summary>
+    public static Uri PageOf(string version) => new($"{RepoUrl}/releases/tag/v{version}");
+
+    /// <summary>The newer version, or null when there is none or the check failed.</summary>
+    public static async Task<string?> CheckAsync()
     {
-        if (string.IsNullOrWhiteSpace(RepoUrl))
-            return; // no feed source configured
-
         try
         {
-            var mgr = new UpdateManager(new GithubSource(RepoUrl, null, false));
+            // Whoever runs a beta hears about the next beta, everybody else
+            // only about releases.
+            bool beta = VelopackLocator.GetDefault(null).CurrentlyInstalledVersion?.IsPrerelease == true;
+            _manager = new UpdateManager(new GithubSource(RepoUrl, null, beta));
 
-            // Only if this instance was installed through Velopack at all.
-            if (!mgr.IsInstalled)
-                return;
+            // Not packed by Velopack, so a development build.
+            if (!_manager.IsInstalled) return null;
 
-            var info = await mgr.CheckForUpdatesAsync();
-            if (info == null)
-                return; // already up to date
-
-            await mgr.DownloadUpdatesAsync(info);
-
-            // Apply on next start. For an immediate restart use
-            // ApplyUpdatesAndRestart(info) instead — but then ask about
-            // unsaved changes first.
-            mgr.WaitExitThenApplyUpdates(info);
+            _found = await _manager.CheckForUpdatesAsync();
+            return _found?.TargetFullRelease.Version.ToString();
         }
-        catch
+        catch (Exception ex)
         {
-            // A failed update must never keep the program from starting.
+            // Being offline must not bother anybody at startup.
+            Log.Default.Info("Update", ex.Message);
+            return null;
+        }
+    }
+
+    public static async Task DownloadAsync(Action<int> progress)
+    {
+        await _manager!.DownloadUpdatesAsync(_found!, progress);
+        _downloaded = true;
+    }
+
+    /// <summary>
+    /// Hand a downloaded update to the updater. Only on the way out: it waits
+    /// 60 seconds for the program to end and then gives up.
+    /// </summary>
+    public static void ApplyOnExit()
+    {
+        if (!_downloaded) return;
+        try
+        {
+            _manager!.WaitExitThenApplyUpdates(_found!.TargetFullRelease, silent: true, restart: false);
+        }
+        catch (Exception ex)
+        {
+            Log.Default.Error("Update", ex.Message);
         }
     }
 }
