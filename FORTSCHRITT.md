@@ -1754,6 +1754,8 @@ Skia copied each mutable texture on every draw call. One `SetImmutable()`: below
 **Updates**: a bar reports a new version. The AppImage replaces itself when the
 program closes, Windows opens the release page. **Releases** are started by hand
 (`.github/workflows/release.yml`), `v1.2.3-beta1` becomes a pre-release.
+The setting "Report beta versions too" decides whether betas count; as long as
+nobody touched it, a beta reports betas and a release only releases.
 
 **Found, not fixed:**
 - The order of the files decides when a name fits several of them

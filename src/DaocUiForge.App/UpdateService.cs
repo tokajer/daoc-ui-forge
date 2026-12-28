@@ -21,18 +21,20 @@ public static class UpdateService
 
     public static bool CanInstall => OperatingSystem.IsLinux();
 
+    /// <summary>Whether the installed version is a beta itself.</summary>
+    public static bool IsBeta =>
+        VelopackLocator.GetDefault(null).CurrentlyInstalledVersion?.IsPrerelease == true;
+
     /// <summary>The page of a release. The tag is the one release.yml creates.</summary>
     public static Uri PageOf(string version) => new($"{RepoUrl}/releases/tag/v{version}");
 
     /// <summary>The newer version, or null when there is none or the check failed.</summary>
-    public static async Task<string?> CheckAsync()
+    /// <param name="betas">Betas too; null when the user never chose, see <see cref="IsBeta"/>.</param>
+    public static async Task<string?> CheckAsync(bool? betas)
     {
         try
         {
-            // Whoever runs a beta hears about the next beta, everybody else
-            // only about releases.
-            bool beta = VelopackLocator.GetDefault(null).CurrentlyInstalledVersion?.IsPrerelease == true;
-            _manager = new UpdateManager(new GithubSource(RepoUrl, null, beta));
+            _manager = new UpdateManager(new GithubSource(RepoUrl, null, betas ?? IsBeta));
 
             // Not packed by Velopack, so a development build.
             if (!_manager.IsInstalled) return null;

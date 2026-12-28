@@ -404,13 +404,7 @@ public partial class MainWindow : Window
 
         UpdateButton.Click += OnUpdate;
         UpdateHideButton.Click += (_, _) => UpdateBar.IsVisible = false;
-        Opened += async (_, _) =>
-        {
-            _newVersion = await UpdateService.CheckAsync();
-            if (_newVersion is null) return;
-            SayUpdate(() => T("Version {0} is available.", _newVersion));
-            UpdateBar.IsVisible = true;
-        };
+        Opened += async (_, _) => await CheckForUpdateAsync();
     }
 
     // -----------------------------------------------------------------
@@ -421,6 +415,18 @@ public partial class MainWindow : Window
 
     // Kept as a function so that a language change can ask for it again.
     private Func<string> _updateText = () => "";
+
+    private async Task CheckForUpdateAsync()
+    {
+        // Not while an update is being downloaded or waits to be installed.
+        if (!UpdateButton.IsEnabled || !UpdateButton.IsVisible) return;
+
+        UpdateBar.IsVisible = false;
+        _newVersion = await UpdateService.CheckAsync(_settings.IncludeBetas);
+        if (_newVersion is null) return;
+        SayUpdate(() => T("Version {0} is available.", _newVersion));
+        UpdateBar.IsVisible = true;
+    }
 
     private void SayUpdate(Func<string> text)
     {
@@ -708,6 +714,7 @@ public partial class MainWindow : Window
     {
         string? gameWas = _settings.GameFolder, pictureWas = _settings.BackdropImage;
         string languageWas = Core.Localization.Strings.Current;
+        bool? betasWas = _settings.IncludeBetas;
 
         if (await SettingsDialog.EditAsync(this, _settings) is not Core.Settings.AppSettings edited)
             return;
@@ -734,6 +741,8 @@ public partial class MainWindow : Window
         StatusText.Text = _settings.Save()
             ? T("Settings saved.")
             : T("Settings could not be written to {0}.", Core.Settings.AppSettings.DefaultPath);
+
+        if (betasWas != _settings.IncludeBetas) await CheckForUpdateAsync();
     }
 
     /// <summary>

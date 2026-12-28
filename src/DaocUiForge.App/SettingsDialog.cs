@@ -119,6 +119,15 @@ public sealed class SettingsDialog : Window
         reopen.IsCheckedChanged += (_, _) => s.ReopenLastPackage = reopen.IsChecked == true;
         Wide(g, reopen);
 
+        var betas = new CheckBox
+        {
+            Content = T("Report beta versions too"),
+            IsChecked = s.IncludeBetas ?? UpdateService.IsBeta,
+            FontSize = 12,
+        };
+        betas.IsCheckedChanged += (_, _) => s.IncludeBetas = betas.IsChecked == true;
+        Wide(g, betas);
+
         return g;
     }
 

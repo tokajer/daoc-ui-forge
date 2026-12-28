@@ -35,7 +35,7 @@ dotnet run --project src/DaocUiForge.App
 
 1. Install the Velopack tool:
    ```bash
-   dotnet tool install -g vpk
+   dotnet tool install -g vpk --version 0.0.1053   # same version as the Velopack package
    ```
 2. A fork sets its own repository in `src/DaocUiForge.App/UpdateService.cs`
    (`RepoUrl`).
@@ -95,7 +95,8 @@ betas per version.
 On start the application asks GitHub for a newer version (`UpdateService`) and
 shows a bar when there is one. Windows opens the release page; the AppImage on
 Linux can download the update and replace itself when the program closes. A
-pre-release also reports newer pre-releases, a release only releases.
+pre-release also reports newer pre-releases, a release only releases, unless
+"Report beta versions too" in the settings says otherwise.
 
 The check runs without a token, so it only works while the repository is public.
 
