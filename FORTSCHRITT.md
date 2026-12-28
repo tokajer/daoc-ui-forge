@@ -10,7 +10,7 @@
 
 ## Where things stand
 
-**Last updated:** 2026-12-28 (session 22)
+**Last updated:** 2026-12-28 (session 23)
 **Current phase:** **Text, lists and window chrome were measured against the
 running client, and the editor can be used like the game.**
 A local OpenDAoC server and client were available for the first time, so the
@@ -1734,6 +1734,22 @@ ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-12-28 (23) - reload, a new logo, the display name
+
+**Reload** in the toolbar reads the package last opened from the disk again and
+comes back to the same window. Unsaved changes are asked about first.
+
+**Logo** redrawn in the style of the TokaZerk emblem, same file names.
+
+**The program shows itself as "TokaZerk DAoC UI Forge"**: window titles, assembly
+title, `vpk --packTitle`. Repository, namespaces, file names, package id and the
+settings folder stay `DaocUiForge` / `daoc-ui-forge`, or installed versions would
+no longer find their updates and settings.
+
+**Releases**: `release.yml` puts the version into the names of setup, portable ZIP
+and AppImage. The feed only names the `.nupkg` files. The self-update of the
+AppImage was tried from 1.0.0 to 1.0.1; it keeps the file name it had.
 
 ### 2026-12-28 (22) - 7z, far less memory, updates and releases
 

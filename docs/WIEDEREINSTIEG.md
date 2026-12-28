@@ -9,7 +9,7 @@ message. It brings Claude to exactly the state we were last in.
 ## To copy
 
 ```
-We are working together on "DAoC UI Forge" — a desktop port (C#/.NET, Avalonia,
+We are working together on "TokaZerk DAoC UI Forge" — a desktop port (C#/.NET, Avalonia,
 SkiaSharp) of an editor for Dark Age of Camelot user-interface packages. I have
 uploaded the repository for you.
 

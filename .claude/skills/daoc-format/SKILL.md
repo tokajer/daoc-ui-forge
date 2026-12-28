@@ -1,7 +1,7 @@
 ---
 name: daoc-format
 description: >
-  The knowledge store for developing DAoC UI Forge (a desktop port to
+  The knowledge store for developing TokaZerk DAoC UI Forge (a desktop port to
   C#/.NET, Avalonia, SkiaSharp). Holds the goal, the source, the
   architectural decisions and the hard-won quirks of the DAoC UI format.
   ALWAYS consult it before working on ingest, rendering, decoders or
@@ -9,7 +9,7 @@ description: >
   rediscovered the expensive way once.
 ---
 
-# DAoC UI Forge — developer skill
+# TokaZerk DAoC UI Forge — developer skill
 
 ## 1. Goal
 

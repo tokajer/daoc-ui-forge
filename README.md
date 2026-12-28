@@ -1,6 +1,6 @@
 <img src="src/DaocUiForge.App/Assets/logo.svg" width="96" alt="">
 
-# DAoC UI Forge
+# TokaZerk DAoC UI Forge
 
 Preview and editor for user-interface packages of *Dark Age of Camelot* — a
 cross-platform desktop application for Windows and Linux.
@@ -15,6 +15,7 @@ templates can be edited and written back out.
 - **Preview** compared pixel by pixel with a running game client
 - **Game view** that opens, moves and fills the windows as if you were playing
 - **Folder, ZIP or 7z** in, changed files or a ZIP out; untouched files stay byte for byte
+- **Reload** the package last opened with one click
 - **English and German** interface
 - **Reports new versions**; the AppImage updates itself
 
@@ -175,11 +176,11 @@ dotnet tool install -g vpk --version 0.0.1053   # same version as the Velopack p
 
 # Windows
 dotnet publish src/DaocUiForge.App -c Release -r win-x64 --self-contained -o publish
-vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge.exe --icon src/DaocUiForge.App/Assets/logo.ico
+vpk pack --packId DaocUiForge --packTitle "TokaZerk DAoC UI Forge" --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge.exe --icon src/DaocUiForge.App/Assets/logo.ico
 
 # Linux
 dotnet publish src/DaocUiForge.App -c Release -r linux-x64 --self-contained -o publish
-vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge --icon src/DaocUiForge.App/Assets/logo.png
+vpk pack --packId DaocUiForge --packTitle "TokaZerk DAoC UI Forge" --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge --icon src/DaocUiForge.App/Assets/logo.png
 ```
 
 Details in [`docs/RELEASE.md`](docs/RELEASE.md).
@@ -208,7 +209,7 @@ picks the work up exactly where it stopped — the state comes from
 
 ## Licence
 
-Copyright (C) 2026 DAoC UI Forge contributors.
+Copyright (C) 2026 TokaZerk DAoC UI Forge contributors.
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License version 3 as published by the Free

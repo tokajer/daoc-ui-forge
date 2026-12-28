@@ -46,6 +46,7 @@ dotnet run --project src/DaocUiForge.App
 dotnet publish src/DaocUiForge.App -c Release -r win-x64 --self-contained -o publish
 vpk pack \
   --packId DaocUiForge \
+  --packTitle "TokaZerk DAoC UI Forge" \
   --packVersion 0.1.0 \
   --packDir publish \
   --mainExe DaocUiForge.exe \
@@ -61,6 +62,7 @@ Produces, in the `Releases/` folder: a setup, a full and a delta package, plus
 dotnet publish src/DaocUiForge.App -c Release -r linux-x64 --self-contained -o publish
 vpk pack \
   --packId DaocUiForge \
+  --packTitle "TokaZerk DAoC UI Forge" \
   --packVersion 0.1.0 \
   --packDir publish \
   --mainExe DaocUiForge \
@@ -84,7 +86,9 @@ saving a draft, builds nothing.
 
 The tag alone decides, the pre-release checkbox is set to match. The workflow
 (`.github/workflows/release.yml`) tests, packs Windows and Linux, and attaches
-the files a few minutes later, once both have succeeded. With a tag of any other
+the files a few minutes later, once both have succeeded. The setup, the
+portable ZIP and the AppImage get the version into their names there; `vpk` leaves
+it out. With a tag of any other
 form, or a failed build, the release stays without files. "Re-run failed jobs"
 repeats a build; after a fix in the code, delete release and tag and publish
 again, because the workflow and the code are taken from the tag.
