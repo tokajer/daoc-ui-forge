@@ -35,11 +35,10 @@ dotnet run --project src/DaocUiForge.App
 
 1. Install the Velopack tool:
    ```bash
-   dotnet tool install -g vpk
+   dotnet tool install -g vpk --version 0.0.1053   # same version as the Velopack package
    ```
-2. Set the feed source: in `src/DaocUiForge.App/UpdateService.cs`, point the
-   constant `RepoUrl` at the GitHub repository, e.g.
-   `https://github.com/YOUR_USER/daoc-ui-forge`.
+2. A fork sets its own repository in `src/DaocUiForge.App/UpdateService.cs`
+   (`RepoUrl`).
 
 ## Windows
 
@@ -74,14 +73,38 @@ updated by the built-in update check.
 
 ## Publishing
 
-Upload the files from `Releases/` as a GitHub release. On start the running
-application checks against that feed through `UpdateService`, downloads an update
-in the background and applies it on the next start.
+On GitHub: **Releases > Draft a new release**, enter a new tag, choose `main` as
+target, write the text and **Publish release**. Pushing a commit or a tag, or
+saving a draft, builds nothing.
+
+| Tag            | Result      |
+|----------------|-------------|
+| `v1.2.3`       | release     |
+| `v1.2.3-beta1` | pre-release |
+
+The tag alone decides, the pre-release checkbox is set to match. The workflow
+(`.github/workflows/release.yml`) tests, packs Windows and Linux, and attaches
+the files a few minutes later, once both have succeeded. With a tag of any other
+form, or a failed build, the release stays without files. "Re-run failed jobs"
+repeats a build; after a fix in the code, delete release and tag and publish
+again, because the workflow and the code are taken from the tag.
+
+SemVer compares `beta10` as text, so it sorts before `beta2`. Stay below ten
+betas per version.
+
+On start the application asks GitHub for a newer version (`UpdateService`) and
+shows a bar when there is one. Windows opens the release page; the AppImage on
+Linux can download the update and replace itself when the program closes. A
+pre-release also reports newer pre-releases, a release only releases, unless
+"Report beta versions too" in the settings says otherwise.
+
+The check runs without a token, so it only works while the repository is public.
 
 ## Version number
 
-Centrally in `Directory.Build.props` (`<Version>`). Pass a matching
-`--packVersion` when packing. Convention: [SemVer](https://semver.org).
+The release workflow takes it from the tag. For local builds it is in
+`Directory.Build.props` (`<Version>`); pass a matching `--packVersion` when
+packing. Convention: [SemVer](https://semver.org).
 
 ## Signing (later)
 

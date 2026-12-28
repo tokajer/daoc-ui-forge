@@ -14,20 +14,36 @@ templates can be edited and written back out.
 - **Editor** for windows, controls, templates, textures, fonts and files, with undo
 - **Preview** compared pixel by pixel with a running game client
 - **Game view** that opens, moves and fills the windows as if you were playing
-- **Folder or ZIP** in, changed files or a ZIP out; untouched files stay byte for byte
+- **Folder, ZIP or 7z** in, changed files or a ZIP out; untouched files stay byte for byte
 - **English and German** interface
+- **Reports new versions**; the AppImage updates itself
 
 The model is [DAoCEd](http://www.bradtownsend.com/daoced) by Brad Townsend. This
 is the rewrite of the original single-file HTML app as a native application
 (C# / .NET, Avalonia, SkiaSharp).
 
 
+## Download and updates
+
+Setup for Windows and AppImage for Linux are on the
+[releases page](https://github.com/tokajer/daoc-ui-forge/releases). Versions with
+`-beta` in their name are pre-releases.
+
+On start the program looks for a newer version and reports it in a bar. The AppImage
+can install it itself when it closes, Windows opens the download page. "Report beta
+versions too" in the settings decides whether pre-releases count. Until you change it,
+a beta reports betas and a release only releases.
+
+An opened ZIP or 7z is unpacked into a cache on the disk (`~/.cache/daoc-ui-forge`,
+on Windows the temp folder), which keeps the memory use low. The cache is deleted
+when another package is opened or the program ends. A folder is read in place.
+
 ## Layout of the repository
 
 ```
 external/
   daoc-ui-forge-core/ submodule: DaocUiForge.Core, platform-free logic,
-                      SkiaSharp only, with its own xUnit tests (decoders,
+                      SkiaSharp and SharpCompress (7z) only, with its own xUnit tests (decoders,
                       ingest, editing, rendering)
 src/
   DaocUiForge.App/    Avalonia interface, Velopack updates
@@ -149,21 +165,20 @@ in the settings; without it placeholders stand in.
 
 ## Shipping with Velopack
 
-Updates run through [Velopack](https://velopack.io): a setup/exe on Windows, an
-AppImage on Linux. Before the first release, point the feed source in
-`src/DaocUiForge.App/UpdateService.cs` (`RepoUrl`) at the real GitHub
-repository.
+Setup, AppImage and updates are made with [Velopack](https://velopack.io). Publishing
+a release on GitHub with a tag like `v1.2.3` or `v1.2.3-beta1` builds both and attaches
+them. To pack by hand:
 
 ```bash
 # once
-dotnet tool install -g vpk
+dotnet tool install -g vpk --version 0.0.1053   # same version as the Velopack package
 
 # Windows
-dotnet publish src/DaocUiForge.App -c Release -r win-x64 -o publish
+dotnet publish src/DaocUiForge.App -c Release -r win-x64 --self-contained -o publish
 vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge.exe --icon src/DaocUiForge.App/Assets/logo.ico
 
 # Linux
-dotnet publish src/DaocUiForge.App -c Release -r linux-x64 -o publish
+dotnet publish src/DaocUiForge.App -c Release -r linux-x64 --self-contained -o publish
 vpk pack --packId DaocUiForge --packVersion 0.1.0 --packDir publish --mainExe DaocUiForge --icon src/DaocUiForge.App/Assets/logo.png
 ```
 
@@ -175,8 +190,8 @@ The current state is always in [`FORTSCHRITT.md`](FORTSCHRITT.md) — that file
 grows with every working session and is the entry point should a session get
 lost.
 
-Done and tested: TGA/DDS decoders, TTF line height, package ingest (folder +
-ZIP) with every format rule, reference data, the complete drawing layer
+Done and tested: TGA/DDS decoders, TTF line height, package ingest (folder,
+ZIP and 7z) with every format rule, reference data, the complete drawing layer
 (`ElementRenderer`, `WindowRenderer`), editing in the preview and in the
 property editor, undo, saving and export, and the game view.
 

@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using DaocUiForge.Core.Editing;
 using DaocUiForge.Core.Ingest;
 using DaocUiForge.Core.Inspection;
@@ -165,6 +166,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _settings = Core.Settings.AppSettings.Load();
+        PackageLoader.CleanCache();
 
         // Before anything builds a label. Everything below this line asks the
         // catalogue, and everything declared in the XAML is set by
@@ -182,7 +184,7 @@ public partial class MainWindow : Window
         FileList.ItemTemplate = new FuncDataTemplate<PackageFile>((f, _) => FileRow(f), true);
 
         OpenFolderButton.Click += OnOpenFolder;
-        OpenZipButton.Click += OnOpenZip;
+        OpenArchiveButton.Click += OnOpenArchive;
         ReloadButton.Click += OnReload;
 
         SaveWindowButton.Click += OnSaveWindow;
@@ -387,6 +389,7 @@ public partial class MainWindow : Window
             _settings.ListPaneWidth = (int)Panes.ColumnDefinitions[0].ActualWidth;
             if (_settings.ShowInspector) _settings.InspectorPaneWidth = (int)Panes.ColumnDefinitions[4].ActualWidth;
             _settings.Save();
+            _package?.Dispose();
         };
 
         // Opening from the constructor would be too early: setting
@@ -399,6 +402,64 @@ public partial class MainWindow : Window
         string? start = initialPackage
                         ?? (_settings.ReopenLastPackage ? _settings.LastPackage : null);
         if (start is not null) Opened += (_, _) => OpenPath(start);
+
+        UpdateButton.Click += OnUpdate;
+        UpdateHideButton.Click += (_, _) => UpdateBar.IsVisible = false;
+        Opened += async (_, _) => await CheckForUpdateAsync();
+    }
+
+    // -----------------------------------------------------------------
+    // Updates
+    // -----------------------------------------------------------------
+
+    private string? _newVersion;
+
+    // Kept as a function so that a language change can ask for it again.
+    private Func<string> _updateText = () => "";
+
+    private async Task CheckForUpdateAsync()
+    {
+        // Not while an update is being downloaded or waits to be installed.
+        if (!UpdateButton.IsEnabled || !UpdateButton.IsVisible) return;
+
+        UpdateBar.IsVisible = false;
+        _newVersion = await UpdateService.CheckAsync(_settings.IncludeBetas);
+        if (_newVersion is null) return;
+        SayUpdate(() => T("Version {0} is available.", _newVersion));
+        UpdateBar.IsVisible = true;
+    }
+
+    private void SayUpdate(Func<string> text)
+    {
+        _updateText = text;
+        UpdateText.Text = text();
+    }
+
+    private async void OnUpdate(object? sender, RoutedEventArgs e)
+    {
+        if (!UpdateService.CanInstall)
+        {
+            await Launcher.LaunchUriAsync(UpdateService.PageOf(_newVersion!));
+            return;
+        }
+
+        UpdateButton.IsEnabled = false;
+        SayUpdate(() => T("Downloading version {0}…", _newVersion));
+        try
+        {
+            await UpdateService.DownloadAsync(percent => Dispatcher.UIThread.Post(() =>
+            {
+                if (!UpdateButton.IsEnabled && UpdateButton.IsVisible)
+                    SayUpdate(() => T("Downloading version {0}… {1}%", _newVersion, percent));
+            }));
+            UpdateButton.IsVisible = false;
+            SayUpdate(() => T("Version {0} will be installed when you close the program.", _newVersion));
+        }
+        catch (Exception ex)
+        {
+            UpdateButton.IsEnabled = true;
+            SayUpdate(() => T("Could not download the update: ") + ex.Message);
+        }
     }
 
     // -----------------------------------------------------------------
@@ -468,7 +529,7 @@ public partial class MainWindow : Window
         Title = T("DAoC UI Forge");
 
         OpenFolderButton.Content = T("Open folder…");
-        OpenZipButton.Content = T("Open ZIP…");
+        OpenArchiveButton.Content = T("Open archive…");
         ReloadButton.Content = T("Reload");
         ToolTip.SetTip(ReloadButton, T("Read the package last opened from the disk again"));
 
@@ -550,6 +611,10 @@ public partial class MainWindow : Window
         // "+ Window" tooltip depends on how many names are free.
         ShowList(_listPane);
         UpdateSaveButtons();
+
+        UpdateText.Text = _updateText();
+        UpdateButton.Content = UpdateService.CanInstall ? T("Update") : T("Open download page");
+        UpdateHideButton.Content = T("Hide");
 
         if (_package is null) StatusText.Text = T("No package loaded.");
     }
@@ -652,6 +717,7 @@ public partial class MainWindow : Window
     {
         string? gameWas = _settings.GameFolder, pictureWas = _settings.BackdropImage;
         string languageWas = Core.Localization.Strings.Current;
+        bool? betasWas = _settings.IncludeBetas;
 
         if (await SettingsDialog.EditAsync(this, _settings) is not Core.Settings.AppSettings edited)
             return;
@@ -678,6 +744,8 @@ public partial class MainWindow : Window
         StatusText.Text = _settings.Save()
             ? T("Settings saved.")
             : T("Settings could not be written to {0}.", Core.Settings.AppSettings.DefaultPath);
+
+        if (betasWas != _settings.IncludeBetas) await CheckForUpdateAsync();
     }
 
     /// <summary>
@@ -715,13 +783,13 @@ public partial class MainWindow : Window
     private Task<bool> ConfirmDeleteAsync(string question) =>
         _settings.WarnBeforeDeleting ? AskAsync(question) : Task.FromResult(true);
 
-    /// <summary>Open a folder or a ZIP, whichever the path points at.</summary>
+    /// <summary>Open a folder or an archive, whichever the path points at.</summary>
     private void OpenPath(string path)
     {
         if (Directory.Exists(path))
             LoadPackage(() => PackageLoader.LoadFromDirectory(path, _settings.SkipFolders), path);
         else if (File.Exists(path))
-            LoadPackage(() => PackageLoader.LoadFromZip(path, _settings.SkipFolders), path);
+            LoadPackage(() => PackageLoader.LoadFromArchive(path, _settings.SkipFolders), path);
         else
             StatusText.Text = T("Not found: ") + path;
     }
@@ -745,23 +813,23 @@ public partial class MainWindow : Window
         LoadPackage(() => PackageLoader.LoadFromDirectory(path, _settings.SkipFolders), path);
     }
 
-    private async void OnOpenZip(object? sender, RoutedEventArgs e)
+    private async void OnOpenArchive(object? sender, RoutedEventArgs e)
     {
         if (!await ConfirmDiscardAsync()) return;
 
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = T("Choose a UI package (ZIP)"),
+            Title = T("Choose a UI package (ZIP or 7z)"),
             AllowMultiple = false,
             SuggestedStartLocation = await StartFolderAsync(),
             FileTypeFilter = new[]
             {
-                new FilePickerFileType(T("ZIP archive")) { Patterns = new[] { "*.zip" } },
+                new FilePickerFileType(T("ZIP or 7z archive")) { Patterns = new[] { "*.zip", "*.7z" } },
             },
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not string path) return;
 
-        LoadPackage(() => PackageLoader.LoadFromZip(path, _settings.SkipFolders), path);
+        LoadPackage(() => PackageLoader.LoadFromArchive(path, _settings.SkipFolders), path);
     }
 
     /// <summary>Read the package last opened again and come back to the same window.</summary>
@@ -796,6 +864,9 @@ public partial class MainWindow : Window
             _rendered = null;
             _context?.Dispose();
 
+            // Only now, so that a package that will not load leaves the open one
+            // usable. Deletes the cache of an archive.
+            _package?.Dispose();
             _package = pkg;
             _undo.Watch(pkg);
             _reachable = IncludeChain.Reachable(pkg);

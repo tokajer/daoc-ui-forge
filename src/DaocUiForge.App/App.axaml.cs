@@ -38,8 +38,7 @@ public partial class App : Application
                 Option("font"),
                 Option("file"));
 
-            // Check for updates in the background, without delaying startup.
-            _ = UpdateService.CheckForUpdatesAsync();
+            desktop.Exit += (_, _) => UpdateService.ApplyOnExit();
         }
 
         base.OnFrameworkInitializationCompleted();

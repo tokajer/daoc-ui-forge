@@ -106,7 +106,7 @@ The ported counterparts in the current repository:
   decisive point. Tauri/WebView was rejected because Windows (WebView2) and Linux
   (WebKitGTK) differ in exactly that: presentation.
 - **Core without a UI reference.** `DaocUiForge.Core` references only
-  SkiaSharp, never Avalonia. That is what lets format tests run headless, and it
+  SkiaSharp and SharpCompress (7z), never Avalonia. That is what lets format tests run headless, and it
   is the regression check that uncovered a silent loss of function in the original
   (see `features.js`). Do not soften this separation.
 - **The target framework centrally** in `Directory.Build.props`. Moving to a new
@@ -115,6 +115,12 @@ The ported counterparts in the current repository:
   are large and pure data.
 - **The standard library rather than third-party packages** where possible:
   `System.IO.Compression` (ZIP), `System.Xml.Linq` (XML).
+- **Package files stay on disk** (`Model/PackageFiles.cs`). Only XML and
+  imported files are in memory. A folder is read in place, an archive is
+  unpacked into `Ingest/PackageCache.cs` and that goes with `Package.Dispose`.
+  Use `Files.Keys`/`SizeOf`; going through the pairs reads every file.
+- **SharpCompress 0.50.12, not 1.0.0**: 1.0.0 is older and unpacks a solid 7z
+  again for every file.
 - **Updates through Velopack.** Windows = setup/exe, Linux = AppImage.
   `VelopackApp.Build().Run()` MUST run before any Avalonia initialisation in
   `Program.Main`. Feed source (GitHub releases) in `App/UpdateService.cs`,
@@ -619,6 +625,10 @@ In `Reference/client.json` and `ClientData`, measured or taken from the game.
   community window looked odd for a whole session before anyone measured it.
   Whenever a drawn box comes out smaller than the numbers say, suspect the
   source rectangle before the layout.
+- **A bitmap drawn into an `SKPicture` must be immutable.** Skia puts a full
+  copy of a mutable one into the recording on every draw call. Tiled
+  backgrounds took one window to 2.6 GB. `TextureCache.Load` calls
+  `SetImmutable()`.
 - **Refilling a `ListBox` reports a pick.** Rows are records, so the list finds
   its old selection again among the new ones and raises `SelectionChanged`. In
   `ElementTreeView.Fill` that pulled the selection back from a fresh copy to the

@@ -19,7 +19,7 @@ using SkiaSharp;
 if (args.Length == 0)
 {
     Console.Error.WriteLine(
-        "Usage: smoketest <packageFolder|zip> [pngFolder] [window …]\n" +
+        "Usage: smoketest <packageFolder|zip|7z> [pngFolder] [window …]\n" +
         "Example: dotnet run --project tools/DaocUiForge.SmokeTest -- \\\n" +
         "            ui-files/custom /tmp/preview chat merchant custom3_window");
     return 2;
@@ -34,8 +34,8 @@ string? pngDir = args.Length > 1 ? args[1] : null;
 var wanted = args.Skip(2).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
 var t0 = System.Diagnostics.Stopwatch.StartNew();
-Package pkg = File.Exists(source) ? PackageLoader.LoadFromZip(source)
-                                  : PackageLoader.LoadFromDirectory(source);
+using Package pkg = File.Exists(source) ? PackageLoader.LoadFromArchive(source)
+                                        : PackageLoader.LoadFromDirectory(source);
 
 Console.WriteLine($"Package: {source}");
 Console.WriteLine($"  {pkg.Windows.Count} windows, {pkg.ByNameLc.Count} templates in " +

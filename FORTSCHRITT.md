@@ -10,14 +10,14 @@
 
 ## Where things stand
 
-**Last updated:** 2026-12-27 (session 21)
+**Last updated:** 2026-12-28 (session 22)
 **Current phase:** **Text, lists and window chrome were measured against the
 running client, and the editor can be used like the game.**
 A local OpenDAoC server and client were available for the first time, so the
 drawing layer was compared with the game window by window instead of with single
 screenshots. What that changed is in the log entry below and in SKILL §4. New in
 the app: the game view (F11) and editing with the mouse in the preview.
-**Core 599/599, forge 16/16 green**, smoke test on the current
+**Core 604/604, forge 16/16 green**, smoke test on the current
 `ui-files/custom`: 105 windows, 3837 elements, 0 exceptions, 0 missing templates.
 
 **Earlier phase:** **A settings file is now repaired rather than only read, and
@@ -1734,6 +1734,35 @@ ticked so the reasoning stays findable.
 ---
 
 ## Session log (newest first)
+
+### 2026-12-28 (22) - 7z, far less memory, updates and releases
+
+**7z packages** open like a ZIP (`PackageLoader.LoadFromArchive`, SharpCompress
+0.50.12). The content decides which of the two it is.
+
+**Memory.** Files stay on disk (`PackageFiles`): a folder is read in place, an
+archive is unpacked into `~/.cache/daoc-ui-forge` (Windows: the temp folder).
+The cache goes when another package is opened or the program ends, and leftovers
+of a crash go at the next start. mxn-ui in the smoke test: 447 MB after loading
+before, about 70 MB now. Unpacking its 7z needs about 600 MB for a moment, half
+of it the archive's 256 MB dictionary being doubled.
+
+**Drawing every window** took 3.2 GB (BT-DAoC) and over 7.8 GB (mxn-ui), because
+Skia copied each mutable texture on every draw call. One `SetImmutable()`: below
+130 MB now, the images are identical.
+
+**Updates**: a bar reports a new version. The AppImage replaces itself when the
+program closes, Windows opens the release page. **Releases** are started by hand
+(`.github/workflows/release.yml`), `v1.2.3-beta1` becomes a pre-release.
+The setting "Report beta versions too" decides whether betas count; as long as
+nobody touched it, a beta reports betas and a release only releases.
+
+**Found, not fixed:**
+- The order of the files decides when a name fits several of them
+  (`FileResolver.Find`, duplicate templates). mxn-ui draws 12 windows differently
+  from a folder than from an archive; it did before this session too.
+- `Adding_a_window_writes_a_file_and_one_include_line` fails on a package with
+  CRLF line endings (BT-DAoC). The test splits at LF only.
 
 ### 2026-12-27 (21) - a logo, a property grid, clicking and dragging in F11
 

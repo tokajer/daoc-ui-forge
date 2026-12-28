@@ -270,7 +270,7 @@ public class RealPackageTests
         PackageWriter.WriteZip(pkg, ms);
         ms.Position = 0;
 
-        var again = PackageLoader.LoadFromZip(ms);
+        using var again = PackageLoader.LoadFromZip(ms);
 
         Assert.Equal(pkg.Files.Count, again.Files.Count);
         Assert.Equal(pkg.Windows.Count, again.Windows.Count);
@@ -562,7 +562,7 @@ public class RealPackageTests
             PackageWriter.WriteZip(pkg, stream);
             stream.Position = 0;
 
-            var back = PackageLoader.LoadFromZip(stream);
+            using var back = PackageLoader.LoadFromZip(stream);
             Assert.True(back.Files.ContainsKey(added.Key));
             Assert.Equal(tga.Length, back.Files[added.Key].Length);
         }
