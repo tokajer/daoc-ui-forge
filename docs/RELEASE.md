@@ -73,18 +73,21 @@ updated by the built-in update check.
 
 ## Publishing
 
-Releases are only ever started by hand: on GitHub, **Actions > release > Run
-workflow**, choose the branch and enter the tag. Pushing a commit or a tag
-releases nothing.
+On GitHub: **Releases > Draft a new release**, enter a new tag, choose `main` as
+target, write the text and **Publish release**. Pushing a commit or a tag, or
+saving a draft, builds nothing.
 
 | Tag            | Result      |
 |----------------|-------------|
 | `v1.2.3`       | release     |
 | `v1.2.3-beta1` | pre-release |
 
-Any other form, or a tag that already exists, stops the run. The workflow
-(`.github/workflows/release.yml`) tests, packs Windows and Linux, and only when
-both have succeeded creates the tag and the GitHub release with all files.
+The tag alone decides, the pre-release checkbox is set to match. The workflow
+(`.github/workflows/release.yml`) tests, packs Windows and Linux, and attaches
+the files a few minutes later, once both have succeeded. With a tag of any other
+form, or a failed build, the release stays without files. "Re-run failed jobs"
+repeats a build; after a fix in the code, delete release and tag and publish
+again, because the workflow and the code are taken from the tag.
 
 SemVer compares `beta10` as text, so it sorts before `beta2`. Stay below ten
 betas per version.

@@ -1,14 +1,10 @@
 name: release
 
-# Manual only: Actions > release > Run workflow.
-# v1.2.3 becomes a release, v1.2.3-beta1 a pre-release.
+# Runs when a release is published by hand: Releases > Draft a new release.
+# The tag decides: v1.2.3 is a release, v1.2.3-beta1 a pre-release.
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'v1.2.3 = release, v1.2.3-beta1 = pre-release'
-        required: true
-        type: string
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -19,33 +15,27 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Check the tag
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           n='(0|[1-9][0-9]*)'
           if [[ ! "$TAG" =~ ^v$n\.$n\.$n(-beta[1-9][0-9]*)?$ ]]; then
             echo "::error::The tag must look like v1.2.3 or v1.2.3-beta1"
             exit 1
           fi
-          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
-          if grep -qxF "refs/tags/$TAG" <<< "$existing"; then
-            echo "::error::The tag $TAG already exists"
-            exit 1
-          fi
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-          if [[ "$TAG" == *-beta* ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
+          # Whatever the checkbox says, so that a beta is never offered as a release.
+          if [[ "$TAG" == *-beta* ]]; then pre=true; else pre=false; fi
+          gh release edit "$TAG" --prerelease=$pre
 
   package:
     needs: check
@@ -116,12 +106,9 @@ jobs:
           path: Releases
           merge-multiple: true
 
-      - name: Create the release
+      - name: Attach the files
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
-        run: >
-          gh release create "$TAG" Releases/*
-          --target "$GITHUB_SHA" --title "$TAG" --generate-notes
-          --prerelease=${{ needs.check.outputs.prerelease }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" Releases/* --clobber
