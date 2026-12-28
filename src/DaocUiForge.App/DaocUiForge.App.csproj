@@ -4,6 +4,8 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>DaocUiForge.App</RootNamespace>
     <AssemblyName>DaocUiForge</AssemblyName>
+    <!-- The name Windows shows, in the task manager for one. -->
+    <AssemblyTitle>TokaZerk DAoC UI Forge</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
     <!-- WinExe suppresses the console window on Windows; on Linux and macOS

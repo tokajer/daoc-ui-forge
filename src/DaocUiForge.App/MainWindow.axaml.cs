@@ -526,7 +526,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void ApplyLanguage()
     {
-        Title = T("DAoC UI Forge");
+        Title = T("TokaZerk DAoC UI Forge");
 
         OpenFolderButton.Content = T("Open folder…");
         OpenArchiveButton.Content = T("Open archive…");
@@ -2865,7 +2865,7 @@ public partial class MainWindow : Window
 
         var dialog = new Window
         {
-            Title = T("DAoC UI Forge"),
+            Title = T("TokaZerk DAoC UI Forge"),
             Width = 380,
             SizeToContent = SizeToContent.Height,
             CanResize = false,

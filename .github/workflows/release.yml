@@ -84,10 +84,15 @@ jobs:
           DOTNET_ROLL_FORWARD: Major
         run: |
           dotnet tool install vpk --version 0.0.1053 --tool-path vpk-tool
-          ./vpk-tool/vpk pack --packId DaocUiForge --packVersion "$VERSION" \
+          ./vpk-tool/vpk pack --packId DaocUiForge --packTitle "TokaZerk DAoC UI Forge" \
+            --packVersion "$VERSION" \
             --packDir publish --mainExe ${{ matrix.exe }} \
             --icon src/DaocUiForge.App/Assets/${{ matrix.icon }} -o Releases
           rm Releases/assets.*.json
+          # Only the downloads for people. The feed names the .nupkg files.
+          for f in Releases/*.AppImage Releases/*-Setup.exe Releases/*-Portable.zip; do
+            if [ -e "$f" ]; then mv "$f" "${f/DaocUiForge/DaocUiForge-$VERSION}"; fi
+          done
 
       - uses: actions/upload-artifact@v7
         with:

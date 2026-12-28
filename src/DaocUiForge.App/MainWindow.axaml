@@ -3,7 +3,7 @@
         xmlns:app="clr-namespace:DaocUiForge.App"
         x:Class="DaocUiForge.App.MainWindow"
         Width="1360" Height="820"
-        Title="DAoC UI Forge">
+        Title="TokaZerk DAoC UI Forge">
 
   <DockPanel>
 
