@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml.Linq;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -164,6 +165,10 @@ public partial class MainWindow : Window
         _wantedFile = initialFile;
 
         InitializeComponent();
+
+        // Behind the plus is the commit the SDK appends.
+        VersionText.Text = "v" + typeof(MainWindow).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 
         _settings = Core.Settings.AppSettings.Load();
         PackageLoader.CleanCache();

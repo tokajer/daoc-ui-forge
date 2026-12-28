@@ -78,8 +78,12 @@
     </Border>
 
     <Border DockPanel.Dock="Bottom" Padding="12,5" Background="{x:Static app:Palette.Surface}">
-      <TextBlock Name="StatusText" Classes="hint" Text="No package loaded."
-                 TextTrimming="CharacterEllipsis" />
+      <DockPanel>
+        <TextBlock Name="VersionText" DockPanel.Dock="Left" Classes="hint" Margin="0,0,14,0"
+                   Foreground="{x:Static app:Palette.AccentText}" />
+        <TextBlock Name="StatusText" Classes="hint" Text="No package loaded."
+                   TextTrimming="CharacterEllipsis" />
+      </DockPanel>
     </Border>
 
     <!-- The two side panes are draggable. A property row is a label and a box,
