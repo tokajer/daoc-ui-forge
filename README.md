@@ -31,7 +31,7 @@ Setup for Windows and AppImage for Linux are on the
 `-beta` in their name are pre-releases.
 
 On start the program looks for a newer version and reports it in a bar. The AppImage
-can install it itself when it closes, Windows opens the download page. "Report beta
+can install it itself when it closes or with "Restart now", Windows opens the download page. "Report beta
 versions too" in the settings decides whether pre-releases count. Until you change it,
 a beta reports betas and a release only releases.
 

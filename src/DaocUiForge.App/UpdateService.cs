@@ -17,7 +17,11 @@ public static class UpdateService
 
     private static UpdateManager? _manager;
     private static UpdateInfo? _found;
-    private static bool _downloaded;
+
+    public static bool Downloaded { get; private set; }
+
+    /// <summary>Whether the updater starts the program again.</summary>
+    public static bool RestartAfterExit { get; set; }
 
     public static bool CanInstall => OperatingSystem.IsLinux();
 
@@ -53,7 +57,7 @@ public static class UpdateService
     public static async Task DownloadAsync(Action<int> progress)
     {
         await _manager!.DownloadUpdatesAsync(_found!, progress);
-        _downloaded = true;
+        Downloaded = true;
     }
 
     /// <summary>
@@ -62,10 +66,10 @@ public static class UpdateService
     /// </summary>
     public static void ApplyOnExit()
     {
-        if (!_downloaded) return;
+        if (!Downloaded) return;
         try
         {
-            _manager!.WaitExitThenApplyUpdates(_found!.TargetFullRelease, silent: true, restart: false);
+            _manager!.WaitExitThenApplyUpdates(_found!.TargetFullRelease, silent: true, restart: RestartAfterExit);
         }
         catch (Exception ex)
         {

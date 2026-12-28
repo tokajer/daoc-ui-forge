@@ -425,7 +425,7 @@ public partial class MainWindow : Window
     private async Task CheckForUpdateAsync()
     {
         // Not while an update is being downloaded or waits to be installed.
-        if (!UpdateButton.IsEnabled || !UpdateButton.IsVisible) return;
+        if (!UpdateButton.IsEnabled || UpdateService.Downloaded) return;
 
         UpdateBar.IsVisible = false;
         _newVersion = await UpdateService.CheckAsync(_settings.IncludeBetas);
@@ -433,6 +433,11 @@ public partial class MainWindow : Window
         SayUpdate(() => T("Version {0} is available.", _newVersion));
         UpdateBar.IsVisible = true;
     }
+
+    private static string UpdateLabel() =>
+        UpdateService.Downloaded ? T("Restart now")
+        : UpdateService.CanInstall ? T("Update")
+        : T("Open download page");
 
     private void SayUpdate(Func<string> text)
     {
@@ -448,16 +453,25 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (UpdateService.Downloaded)
+        {
+            if (!await ConfirmDiscardAsync()) return;
+            UpdateService.RestartAfterExit = true;
+            Close();
+            return;
+        }
+
         UpdateButton.IsEnabled = false;
         SayUpdate(() => T("Downloading version {0}…", _newVersion));
         try
         {
             await UpdateService.DownloadAsync(percent => Dispatcher.UIThread.Post(() =>
             {
-                if (!UpdateButton.IsEnabled && UpdateButton.IsVisible)
+                if (!UpdateService.Downloaded)
                     SayUpdate(() => T("Downloading version {0}… {1}%", _newVersion, percent));
             }));
-            UpdateButton.IsVisible = false;
+            UpdateButton.Content = UpdateLabel();
+            UpdateButton.IsEnabled = true;
             SayUpdate(() => T("Version {0} will be installed when you close the program.", _newVersion));
         }
         catch (Exception ex)
@@ -618,7 +632,7 @@ public partial class MainWindow : Window
         UpdateSaveButtons();
 
         UpdateText.Text = _updateText();
-        UpdateButton.Content = UpdateService.CanInstall ? T("Update") : T("Open download page");
+        UpdateButton.Content = UpdateLabel();
         UpdateHideButton.Content = T("Hide");
 
         if (_package is null) StatusText.Text = T("No package loaded.");
@@ -1758,7 +1772,7 @@ public partial class MainWindow : Window
         if (files == 0) return true;
 
         return await AskAsync(
-            T("{0} changed {1} not been saved. Loading throws those changes away. Continue?", files, (files == 1 ? "file has" : "files have")));
+            T("{0} changed {1} not been saved. Those changes will be lost. Continue?", files, (files == 1 ? "file has" : "files have")));
     }
 
     /// <summary>
