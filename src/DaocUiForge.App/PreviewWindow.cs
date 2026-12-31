@@ -413,6 +413,7 @@ public sealed partial class PreviewWindow : Window
             _ctx.Reference = values.With(texts, null, texts).With(_values);
             (o.Look, o.MenuLook) = (entry.Look, _menuOwner?.Look ?? new WindowLook());
             (o.ChatInput, o.ChatLines) = (entry.Input, entry.Lines);
+            o.ChatWindowAlpha = entry.Looks.FirstOrDefault()?.WindowAlpha ?? 100;
             (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) =
                 (entry.ActiveTab ?? (WindowStack.IsCustom(def.Id) ? "" : null), false, false, false, true);
             (o.Hovered, o.MouseDown) = (hovered, down);
@@ -426,6 +427,7 @@ public sealed partial class PreviewWindow : Window
             (o.ActiveTab, o.ShowEditorHints, o.ShowZones, o.MarkMissing, o.FourthQuickbar) = was;
             (o.Hovered, o.MouseDown) = (null, false);
             (o.Look, o.ChatInput, o.ChatLines) = (null, true, Array.Empty<string>());
+            o.ChatWindowAlpha = null;
             _ctx.Reference = values;
         }
     }

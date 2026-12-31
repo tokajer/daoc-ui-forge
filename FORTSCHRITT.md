@@ -1951,6 +1951,8 @@ concentration and group effects were compared with the running client.
 
 **The chat in the game view works** (`App/PreviewWindow.Chat.cs`): typing,
 channels, emoticons, context menus, chat windows, colours, transparency.
+The log has the alpha of the open tab, the rest of the window keeps that of its first
+tab (`RenderOptions.ChatWindowAlpha`, measured in game on 2026-12-31).
 
 **The stand-in colours are grey** (`Placeholders.Neutral`), the brown ones came
 from the HTML original.
