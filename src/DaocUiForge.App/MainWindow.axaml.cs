@@ -41,9 +41,11 @@ public partial class MainWindow : Window
     {
         (T("healthy"), 0),
         (T("mesmerized (mez)"), 1),
-        (T("stunned (diz)"), 2),
+        (T("diseased (diz)"), 2),
         (T("poisoned"), 3),
         (T("nearsighted"), 4),
+        (T("stunned"), 7),
+        (T("rooted"), 8),
     };
 
     private Package? _package;
